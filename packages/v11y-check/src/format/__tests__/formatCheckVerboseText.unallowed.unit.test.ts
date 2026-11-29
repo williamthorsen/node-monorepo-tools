@@ -190,8 +190,8 @@ describe(formatCheckVerboseText, () => {
       'Merging user-controlled objects into a plain object can lead to prototype pollution, enabling attackers to modify Object.prototype.';
 
     expect(listDescriptionLines(description, 'plain')).toStrictEqual([
-      '        Merging user-controlled objects into a plain object can lead to',
-      '        prototype pollution, enabling attackers to modify Object.prototype.',
+      '         Merging user-controlled objects into a plain object can lead to',
+      '         prototype pollution, enabling attackers to modify Object.prototype.',
     ]);
   });
 
@@ -265,18 +265,18 @@ describe(`${formatCheckVerboseText.name} in plain style`, () => {
 
     expect(output.split('\n').slice(0, 9)).toStrictEqual([
       '-- prod -- (threshold: moderate)',
-      '  FAIL  GHSA-prod-unallowed  high',
-      '        Unallowed advisory',
-      '        path: lodash',
-      '        link: https://github.com/advisories/GHSA-prod-unallowed',
+      '  FAIL   GHSA-prod-unallowed  high',
+      '         Unallowed advisory',
+      '         path: lodash',
+      '         link: https://github.com/advisories/GHSA-prod-unallowed',
       '',
-      '        An unallowed advisory.',
+      '         An unallowed advisory.',
       '',
-      '  PASS  GHSA-prod-allowed  moderate  allowed 2 weeks ago (2026-04-01T00:00:00.000Z)',
+      '  PASS   GHSA-prod-allowed  moderate  allowed 2 weeks ago (2026-04-01T00:00:00.000Z)',
     ]);
-    expect(output).toContain('\n        reason: No fix is published.\n');
-    expect(output).toContain('\n  STALE GHSA-prod-stale  not needed\n');
-    expect(output).toContain('\n  SKIP  GHSA-prod-low  low  ignored (below threshold)\n');
+    expect(output).toContain('\n         reason: No fix is published.\n');
+    expect(output).toContain('\n  STALE  GHSA-prod-stale  not needed\n');
+    expect(output).toContain('\n  SKIP   GHSA-prod-low  low  ignored (below threshold)\n');
   });
 });
 

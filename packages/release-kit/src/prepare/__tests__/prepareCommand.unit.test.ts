@@ -263,7 +263,7 @@ describe(prepareCommand, () => {
     await prepareCommand(makePrepareOptions({ styles: { stderr: 'plain', stdout: 'rich' } }));
 
     expect(listConsoleLines(silencedConsole.warn)).toContainEqual(
-      expect.stringMatching(/^ {2}WARN {2}releaseNotes\.shouldInjectIntoReadme/),
+      expect.stringMatching(/^ {2}WARN {3}releaseNotes\.shouldInjectIntoReadme/),
     );
   });
 

@@ -316,7 +316,7 @@ describe(checkCommand, () => {
       dependencies,
     );
 
-    expect(capture.stdout).toContain('PASS  GHSA-allowed');
+    expect(capture.stdout).toContain('PASS   GHSA-allowed');
   });
 
   it('returns 0 when every vulnerability is below the threshold', async () => {

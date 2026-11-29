@@ -304,7 +304,7 @@ describe(reportPrepare, () => {
           dim('  [dry-run] Would generate changelog: CHANGELOG.md'),
           dim('    Kept from the existing changelog: 0.9.0, 0.8.0'),
           dim('  [dry-run] Would generate changelog: docs/CHANGELOG.md'),
-          '    WARN  Dropped 2 sections without a version: ## Unreleased, ## Notes',
+          '    WARN   Dropped 2 sections without a version: ## Unreleased, ## Notes',
         ].join('\n'),
       );
     });
@@ -368,7 +368,7 @@ describe(reportPrepare, () => {
         [
           dim('    Generating changelog: CHANGELOG.md'),
           dim('      Kept from the existing changelog: 0.5.0'),
-          '      WARN  Dropped 1 section without a version: ## Credits',
+          '      WARN   Dropped 1 section without a version: ## Credits',
         ].join('\n'),
       );
     });
