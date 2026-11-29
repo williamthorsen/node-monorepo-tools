@@ -171,15 +171,15 @@ describe(showTagPrefixesCommand, () => {
         'Workspace tag prefixes',
         '',
         'packages/nmr-core (@s/nmr-core)',
-        '  derived prefix    PASS  nmr-core-v     36 tags',
-        '  legacy identity   PASS  core-v          7 tags  @s/node-monorepo-core',
+        '  derived prefix    PASS   nmr-core-v     36 tags',
+        '  legacy identity   PASS   core-v          7 tags  @s/node-monorepo-core',
         '',
         'packages/release-kit (@s/release-kit)',
-        '  derived prefix    PASS  release-kit-v   5 tags',
+        '  derived prefix    PASS   release-kit-v   5 tags',
         '',
         'Retired packages',
         '',
-        '  PASS  preflight-v     8 tags  @s/preflight, successor: readyup',
+        '  PASS   preflight-v     8 tags  @s/preflight, successor: readyup',
         '',
         'Undeclared tag prefixes',
         '',
@@ -197,7 +197,7 @@ describe(showTagPrefixesCommand, () => {
 
     expect(exitCode).toBe(0);
     expect(stdioCapture.stdout).toContain(
-      'packages/core (@s/nmr-core)\n  derived prefix    PASS  nmr-core-v  2 tags\n',
+      'packages/core (@s/nmr-core)\n  derived prefix    PASS   nmr-core-v  2 tags\n',
     );
   });
 
@@ -226,8 +226,8 @@ describe(showTagPrefixesCommand, () => {
 
     await showTagPrefixesCommand(PLAIN_STYLES);
 
-    expect(stdioCapture.stdout).toContain('  legacy identity   WARN  obsolete-v  0 tags  @old/core\n');
-    expect(stdioCapture.stdout).toContain('\n  WARN  dead-v      0 tags  @s/dead\n');
+    expect(stdioCapture.stdout).toContain('  legacy identity   WARN   obsolete-v  0 tags  @old/core\n');
+    expect(stdioCapture.stdout).toContain('\n  WARN   dead-v      0 tags  @s/dead\n');
   });
 
   it('omits the retired section when the config does not declare any retired package', async () => {
@@ -248,9 +248,9 @@ describe(showTagPrefixesCommand, () => {
     const exitCode = await showTagPrefixesCommand(PLAIN_STYLES);
 
     expect(exitCode).toBe(0);
-    expect(stdioCapture.stdout).toContain('  derived prefix    WARN  new-v  0 tags  no derived tags yet\n');
+    expect(stdioCapture.stdout).toContain('  derived prefix    WARN   new-v  0 tags  no derived tags yet\n');
     expect(stdioCapture.stdout).toContain(
-      '\nINFO  A workspace marked "no derived tags yet" has not been released under its derived prefix. `release-kit tag` creates its first tag from the tags file that `release-kit prepare` writes.\n',
+      '\nINFO   A workspace marked "no derived tags yet" has not been released under its derived prefix. `release-kit tag` creates its first tag from the tags file that `release-kit prepare` writes.\n',
     );
   });
 
@@ -282,7 +282,7 @@ describe(showTagPrefixesCommand, () => {
 
     expect(exitCode).toBe(1);
     expect(stdioCapture.stdout).toContain(
-      "packages/broken\n  derived prefix    FAIL  derivation failed: packages/broken/package.json is missing a 'name' field\n",
+      "packages/broken\n  derived prefix    FAIL   derivation failed: packages/broken/package.json is missing a 'name' field\n",
     );
     expect(stdioCapture.stdout).not.toContain('INFO');
   });
@@ -303,10 +303,10 @@ describe(showTagPrefixesCommand, () => {
 
     expect(exitCode).toBe(1);
     expect(stdioCapture.stdout).toContain(
-      'packages/a-foo (@s/a-foo)\n  derived prefix    FAIL  foo-v  1 tags  collides with packages/b-foo\n',
+      'packages/a-foo (@s/a-foo)\n  derived prefix    FAIL   foo-v  1 tags  collides with packages/b-foo\n',
     );
     expect(stdioCapture.stdout).toContain(
-      'packages/b-foo (@s/b-foo)\n  derived prefix    FAIL  foo-v  1 tags  collides with packages/a-foo\n',
+      'packages/b-foo (@s/b-foo)\n  derived prefix    FAIL   foo-v  1 tags  collides with packages/a-foo\n',
     );
   });
 
@@ -325,7 +325,7 @@ describe(showTagPrefixesCommand, () => {
 
     expect(exitCode).toBe(0);
     expect(stdioCapture.stdout).toContain(
-      "Undeclared tag prefixes\n\n  WARN  'core-v': 2 tags (e.g., core-v0.2.7, core-v0.2.8)\n",
+      "Undeclared tag prefixes\n\n  WARN   'core-v': 2 tags (e.g., core-v0.2.7, core-v0.2.8)\n",
     );
     expect(stdioCapture.stdout).toContain(
       "{ dir: 'core', legacyIdentities: [{ name: 'TODO-fill-in-legacy-npm-name', tagPrefix: 'core-v' }] },",

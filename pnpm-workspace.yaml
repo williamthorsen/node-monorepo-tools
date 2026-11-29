@@ -7,7 +7,7 @@ catalog:
   '@williamthorsen/toolbelt.errors': 0.11.4
   '@williamthorsen/toolbelt.filesystem': 0.12.0
   '@williamthorsen/toolbelt.packaging': 0.10.0
-  '@williamthorsen/toolbelt.terminal': 0.3.2
+  '@williamthorsen/toolbelt.terminal': 0.4.0
   '@williamthorsen/toolbelt.testing': 0.9.0
   '@williamthorsen/toolbelt.vitest': 0.14.0
   esbuild: 0.28.2

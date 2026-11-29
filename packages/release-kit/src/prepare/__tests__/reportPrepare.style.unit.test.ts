@@ -130,14 +130,14 @@ describe(reportPrepare, () => {
 
       const output = reportPrepare(result, { applied: true, formatError: 'exit code 2', style: 'plain' });
 
-      expect(output).toContain('  WARN  1 commit could not be parsed');
-      expect(output).toContain('  WARN  1 policy violation:');
+      expect(output).toContain('  WARN   1 commit could not be parsed');
+      expect(output).toContain('  WARN   1 policy violation:');
       expect(output).toContain(`BUMP 1.0.0 → ${bold('1.0.1')} (patch)`);
       expect(output).toContain(
-        '\n  WARN  Format command failed: npx prettier --write package.json\n        exit code 2',
+        '\n  WARN   Format command failed: npx prettier --write package.json\n         exit code 2',
       );
-      expect(output).toContain('\nWARN  README.md not found');
-      expect(output).toContain(`PASS  Release preparation complete.\n   TAG ${bold('v1.0.1')}`);
+      expect(output).toContain('\nWARN   README.md not found');
+      expect(output).toContain(`PASS   Release preparation complete.\n   TAG ${bold('v1.0.1')}`);
     });
 
     it('marks a skip with the plain skip marker', () => {
@@ -157,7 +157,7 @@ describe(reportPrepare, () => {
 
       const output = reportPrepare(result, { applied: true, style: 'plain' });
 
-      expect(output).toContain('SKIP  No changes. Skipping.');
+      expect(output).toContain('SKIP   No changes. Skipping.');
     });
   });
 });

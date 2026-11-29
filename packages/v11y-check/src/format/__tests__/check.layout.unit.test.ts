@@ -294,11 +294,11 @@ describe(`${formatCheckText.name} in plain style`, () => {
 
     expect(output.split('\n').slice(0, 6)).toStrictEqual([
       'Auditing prod dependencies (threshold: moderate) ...',
-      '  \u{2022} FAIL  GHSA-prod-unallowed: lodash  high',
-      '  \u{2022} PASS  GHSA-prod-allowed: express  moderate \u{2022} allowed since 2 weeks ago (2026-04-01T00:00:00.000Z)',
-      '  \u{2022} PASS  1002: qs  info \u{2022} allowed (not-a-date)',
-      '  \u{2022} STALE GHSA-prod-stale \u{2022} not needed',
-      '  \u{2022} SKIP  GHSA-prod-low: brace-expansion  low \u{2022} ignored',
+      '  \u{2022} FAIL   GHSA-prod-unallowed: lodash  high',
+      '  \u{2022} PASS   GHSA-prod-allowed: express  moderate \u{2022} allowed since 2 weeks ago (2026-04-01T00:00:00.000Z)',
+      '  \u{2022} PASS   1002: qs  info \u{2022} allowed (not-a-date)',
+      '  \u{2022} STALE  GHSA-prod-stale \u{2022} not needed',
+      '  \u{2022} SKIP   GHSA-prod-low: brace-expansion  low \u{2022} ignored',
     ]);
   });
 

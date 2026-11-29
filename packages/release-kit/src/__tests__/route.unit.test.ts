@@ -298,7 +298,7 @@ describe(routeCommand, () => {
       const stdio = disposeOnTestFinished(captureStdio());
 
       await expect(routeCommand(['prepare'])).resolves.toBe(1);
-      expect(stdio.stderr).toMatch(/^Invalid config:\n {2}FAIL {2}Unknown field: 'unknownField'\n$/);
+      expect(stdio.stderr).toMatch(/^Invalid config:\n {2}FAIL {3}Unknown field: 'unknownField'\n$/);
     });
 
     it('reports a UserError from a command, and exits 1', async () => {

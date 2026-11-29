@@ -81,7 +81,7 @@ describe(formatValidateOverridesResult, () => {
     expect(formatValidateOverridesResult(findings, 'rich').message).toContain(
       '  ❌ file.json: error a\n  🟠 file.json: warn a',
     );
-    expect(plainResult.message).toContain('  FAIL  file.json: error a\n  WARN  file.json: warn a');
+    expect(plainResult.message).toContain('  FAIL   file.json: error a\n  WARN   file.json: warn a');
     expect(plainResult.message).not.toMatch(/\p{Extended_Pictographic}/u);
   });
 

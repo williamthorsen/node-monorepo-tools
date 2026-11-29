@@ -24,14 +24,14 @@ describe(formatMarkedLine, () => {
   });
 
   it('pads a plain marker so that messages align across markers', () => {
-    expect(formatMarkedLine('plain', 'failed', 'GHSA-1')).toBe('FAIL  GHSA-1');
-    expect(formatMarkedLine('plain', 'stale', '1234')).toBe('STALE 1234');
+    expect(formatMarkedLine('plain', 'failed', 'GHSA-1')).toBe('FAIL   GHSA-1');
+    expect(formatMarkedLine('plain', 'stale', '1234')).toBe('STALE  1234');
   });
 });
 
 describe(measureRowMarkerColumn, () => {
   it('reports the widest row marker of each style', () => {
     expect(measureRowMarkerColumn('rich')).toBe(2);
-    expect(measureRowMarkerColumn('plain')).toBe(5);
+    expect(measureRowMarkerColumn('plain')).toBe(6);
   });
 });

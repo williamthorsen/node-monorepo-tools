@@ -131,7 +131,7 @@ describe(reportWriteResult, () => {
   });
 
   it.each([
-    { style: 'plain', success: '  PASS  Created some/file.ts', skip: '  WARN  some/file.ts (already exists)' },
+    { style: 'plain', success: '  PASS   Created some/file.ts', skip: '  WARN   some/file.ts (already exists)' },
     { style: 'rich', success: '  ✅ Created some/file.ts', skip: '  🟠 some/file.ts (already exists)' },
   ] as const)('passes the $style style of stdout to the stdout helpers', ({ style, success, skip }) => {
     using silent = silenceConsole(['info']);
@@ -145,7 +145,7 @@ describe(reportWriteResult, () => {
   });
 
   it.each([
-    { style: 'plain', expected: '  FAIL  Failed to write some/file.ts\n' },
+    { style: 'plain', expected: '  FAIL   Failed to write some/file.ts\n' },
     { style: 'rich', expected: '  ❌ Failed to write some/file.ts\n' },
   ] as const)('passes the $style style of stderr to the stderr helper', ({ style, expected }) => {
     using capture = captureStdio();

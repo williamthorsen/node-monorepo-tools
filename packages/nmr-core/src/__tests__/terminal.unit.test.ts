@@ -56,12 +56,12 @@ describe(formatStatusLine, () => {
   });
 
   it.each([
-    { status: 'blocked', expected: 'BLOCK message' },
-    { status: 'failed', expected: 'FAIL  message' },
-    { status: 'info', expected: 'INFO  message' },
-    { status: 'passed', expected: 'PASS  message' },
-    { status: 'skipped', expected: 'SKIP  message' },
-    { status: 'warning', expected: 'WARN  message' },
+    { status: 'blocked', expected: 'BLOCK  message' },
+    { status: 'failed', expected: 'FAIL   message' },
+    { status: 'info', expected: 'INFO   message' },
+    { status: 'passed', expected: 'PASS   message' },
+    { status: 'skipped', expected: 'SKIP   message' },
+    { status: 'warning', expected: 'WARN   message' },
   ] as const)('pads the plain $status marker to the widest marker', ({ status, expected }) => {
     expect(formatStatusLine('plain', status, 'message')).toBe(expected);
   });
@@ -93,7 +93,7 @@ describe('print helpers', () => {
 
       printError('it broke', 'plain');
 
-      expect(capture.stderr).toBe('  FAIL  it broke\n');
+      expect(capture.stderr).toBe('  FAIL   it broke\n');
     });
 
     it('detects plain when stderr is not a terminal, whatever stdout is', () => {
@@ -103,7 +103,7 @@ describe('print helpers', () => {
 
       printError('it broke');
 
-      expect(capture.stderr).toBe('  FAIL  it broke\n');
+      expect(capture.stderr).toBe('  FAIL   it broke\n');
     });
 
     it('detects rich when stderr is a terminal, whatever stdout is', () => {
@@ -123,13 +123,13 @@ describe('print helpers', () => {
 
       printError('it broke');
 
-      expect(capture.stderr).toBe('  FAIL  it broke\n');
+      expect(capture.stderr).toBe('  FAIL   it broke\n');
     });
   });
 
   describe.each([
-    { print: printSkip, plain: '  WARN  heads up', rich: '  🟠 heads up' },
-    { print: printSuccess, plain: '  PASS  heads up', rich: '  ✅ heads up' },
+    { print: printSkip, plain: '  WARN   heads up', rich: '  🟠 heads up' },
+    { print: printSuccess, plain: '  PASS   heads up', rich: '  ✅ heads up' },
   ])('$print.name', ({ print, plain, rich }) => {
     it('prints the rich marker to stdout when given the rich style', () => {
       using silent = silenceConsole(['info']);
