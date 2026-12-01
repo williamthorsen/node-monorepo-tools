@@ -47,6 +47,38 @@ describe(listGitIgnoredPaths, () => {
     expect(listGitIgnoredPaths(tree.dir)).toStrictEqual(['out/']);
   });
 
+  it('lists an ignored directory and an ignored file inside an untracked directory', () => {
+    const tree = disposeOnTestFinished(
+      createTempTree({ '.gitignore': '.venv/\n*.log\n' }, { prefix: 'nmr-git-ignored-' }),
+    );
+    stageFixtureFiles(tree.dir);
+    tree.write('newproj/.venv/lib/site.py', '');
+    tree.write('newproj/debug.log', '');
+    tree.write('newproj/src/main.py', '');
+
+    expect(listGitIgnoredPaths(tree.dir)).toStrictEqual(['newproj/.venv/', 'newproj/debug.log']);
+  });
+
+  it('omits an untracked directory that is not ignored, even when everything in it is ignored', () => {
+    const tree = disposeOnTestFinished(createTempTree({ '.gitignore': '.venv/\n' }, { prefix: 'nmr-git-ignored-' }));
+    stageFixtureFiles(tree.dir);
+    tree.write('scratch/.venv/bin/python', '');
+    tree.write('scratch/deep/nested/.venv/bin/python', '');
+
+    expect(listGitIgnoredPaths(tree.dir)).toStrictEqual(['scratch/.venv/', 'scratch/deep/nested/.venv/']);
+  });
+
+  it('omits a path that a negated pattern re-includes', () => {
+    const tree = disposeOnTestFinished(
+      createTempTree({ '.gitignore': 'logs/*\n!logs/keep.log\n' }, { prefix: 'nmr-git-ignored-' }),
+    );
+    stageFixtureFiles(tree.dir);
+    tree.write('logs/debug.log', '');
+    tree.write('logs/keep.log', '');
+
+    expect(listGitIgnoredPaths(tree.dir)).toStrictEqual(['logs/debug.log']);
+  });
+
   it('lists paths relative to a subdirectory that it is given', () => {
     const dir = buildRepo({
       '.gitignore': 'dist/\n',
