@@ -14,7 +14,7 @@
         "@williamthorsen/toolbelt.packaging": "0.10.0",
         "@williamthorsen/toolbelt.sets": "3.1.1",
         "@williamthorsen/toolbelt.strings": "11.0.0",
-        "@williamthorsen/toolbelt.terminal": "0.3.2",
+        "@williamthorsen/toolbelt.terminal": "0.4.0",
         "ansi-regex": "6.6.0",
         "ansi-styles": "6.2.3, 7.0.0",
         "cli-truncate": "6.2.0",
@@ -313,7 +313,7 @@
           "path": "../src/helpers/reportClosing.ts"
         },
         {
-          "hash": "b58621ab",
+          "hash": "3e6ffad6",
           "kind": "module",
           "path": "../src/listGitIgnoredPaths.ts"
         },
@@ -368,7 +368,7 @@
       "readyupVersion": "0.47.2",
       "source": "kits/default.ts",
       "sourceHash": "9fd61bf4",
-      "targetHash": "3b1f78cf"
+      "targetHash": "22c6e07e"
     }
   ]
 }

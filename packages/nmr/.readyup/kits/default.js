@@ -9182,12 +9182,21 @@ import path7 from "node:path";
 
 // src/listGitIgnoredPaths.ts
 function listGitIgnoredPaths(dir) {
-  const result = runGit(
-    ["ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory", "--no-empty-directory"],
-    dir
-  );
+  const listing = runGit(["ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory"], dir);
+  if (!listing.ok || listing.stdout === "") return [];
+  return filterIgnoredPaths(listing.stdout, dir).toSorted();
+}
+function filterIgnoredPaths(listing, dir) {
+  const result = runGit(["check-ignore", "--verbose", "--non-matching", "--stdin", "-z"], dir, listing);
   if (!result.ok) return [];
-  return result.stdout.split("\0").filter((entry) => entry !== "").toSorted();
+  const fields = result.stdout.split("\0");
+  const ignoredPaths = [];
+  for (let index = 0; index + 3 < fields.length; index += 4) {
+    const pattern = fields[index + 2] ?? "";
+    const path9 = fields[index + 3] ?? "";
+    if (pattern !== "" && !pattern.startsWith("!")) ignoredPaths.push(path9);
+  }
+  return ignoredPaths;
 }
 
 // src/tiers.ts
