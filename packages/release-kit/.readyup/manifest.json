@@ -3,12 +3,12 @@
   "kits": [
     {
       "bundledDependencies": {
-        "@williamthorsen/toolbelt.datetime": "5.1.0",
+        "@williamthorsen/toolbelt.datetime": "5.2.0",
         "@williamthorsen/toolbelt.errors": "0.11.4",
         "@williamthorsen/toolbelt.filesystem": "0.12.0",
         "@williamthorsen/toolbelt.objects": "5.0.0",
         "@williamthorsen/toolbelt.packaging": "0.10.0",
-        "@williamthorsen/toolbelt.terminal": "0.3.2",
+        "@williamthorsen/toolbelt.terminal": "0.4.0",
         "ansi-regex": "6.6.0",
         "ansi-styles": "6.2.3, 7.0.0",
         "cli-truncate": "6.2.0",
@@ -221,12 +221,12 @@
     },
     {
       "bundledDependencies": {
-        "@williamthorsen/toolbelt.datetime": "5.1.0",
+        "@williamthorsen/toolbelt.datetime": "5.2.0",
         "@williamthorsen/toolbelt.errors": "0.11.4",
         "@williamthorsen/toolbelt.filesystem": "0.12.0",
         "@williamthorsen/toolbelt.objects": "5.0.0",
         "@williamthorsen/toolbelt.packaging": "0.10.0",
-        "@williamthorsen/toolbelt.terminal": "0.3.2",
+        "@williamthorsen/toolbelt.terminal": "0.4.0",
         "ansi-regex": "6.6.0",
         "ansi-styles": "6.2.3, 7.0.0",
         "cli-truncate": "6.2.0",
