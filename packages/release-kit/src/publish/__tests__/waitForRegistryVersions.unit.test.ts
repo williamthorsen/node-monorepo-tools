@@ -100,7 +100,7 @@ describe(waitForRegistryVersions, () => {
 
     expect(error.message).toBe(
       [
-        'The publish succeeded, but these versions did not appear on the registry within 5 minutes:',
+        'The publish succeeded, but these versions did not appear on the registry within 15 minutes:',
         '  - @scope/arrays@1.2.0',
         '  - @scope/mirrored@2.0.0: Cannot reach the npm registry (ETIMEDOUT)',
       ].join('\n'),

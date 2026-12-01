@@ -33,7 +33,7 @@ Before it publishes any package, and in a dry run as well, `publish` packs every
 
 ### Registry wait
 
-npm processes a publish asynchronously, so a version can be missing from the registry for a minute or more after `npm publish` reports success. After it publishes, `publish` therefore queries the registry for each published version every 10 seconds, revalidating npm's local cache, and returns once every version appears. When a version is still missing after 5 minutes, `publish` fails and names each missing version, together with the registry's error when the query itself failed. A dry run does not wait.
+npm processes a publish asynchronously, so a version can be missing from the registry for a minute or more after `npm publish` reports success. After it publishes, `publish` therefore queries the registry for each published version every 10 seconds, revalidating npm's local cache, and returns once every version appears. When a version is still missing after 15 minutes, `publish` fails and names each missing version, together with the registry's error when the query itself failed. A dry run does not wait.
 
 ### Dry run
 
