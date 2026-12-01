@@ -9,7 +9,7 @@ import { readNpmCandidate } from './readNpmCandidate.ts';
 export const REGISTRY_POLL_INTERVAL_MS = 10_000;
 
 /** How long after the first query a version may take to appear before the wait fails. */
-export const REGISTRY_WAIT_TIMEOUT_MS = 5 * 60_000;
+export const REGISTRY_WAIT_TIMEOUT_MS = 15 * 60_000;
 
 /** The clock and the npm client that the wait uses, each replaceable for a test. */
 export interface RegistryWaitDependencies {

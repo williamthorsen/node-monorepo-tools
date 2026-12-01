@@ -3,6 +3,7 @@ import { createCli } from '@williamthorsen/nmr-core/cli';
 import { commitCommand } from '../prepare/commitCommand.ts';
 import { prepareCommand } from '../prepare/prepareCommand.ts';
 import { publishCommand } from '../publish/publishCommand.ts';
+import { REGISTRY_WAIT_TIMEOUT_MS } from '../publish/waitForRegistryVersions.ts';
 import { pushCommand } from '../push/pushCommand.ts';
 import { createGithubReleaseCommand } from '../release-notes/createGithubReleaseCommand.ts';
 import { parseRequestedTags } from '../tags/parseRequestedTags.ts';
@@ -129,8 +130,7 @@ export const push = defineCommand({
 
 export const publish = defineCommand({
   summary: 'Publish packages with release tags on HEAD',
-  description:
-    'Publish packages that have release tags on HEAD. Operates only on workspaces whose package.json#private is absent or false. Without --tags, unpublishable workspaces are silently filtered out. With --tags, an unpublishable tag is skipped with a warning while any publishable tags are still published. A project tag is never published. After publishing, waits up to 5 minutes for the registry to list each published version, and fails if one does not appear; a dry run does not wait. A dry run on a HEAD without release tags previews every publishable workspace at its manifest version.',
+  description: `Publish packages that have release tags on HEAD. Operates only on workspaces whose package.json#private is absent or false. Without --tags, unpublishable workspaces are silently filtered out. With --tags, an unpublishable tag is skipped with a warning while any publishable tags are still published. A project tag is never published. After publishing, waits up to ${REGISTRY_WAIT_TIMEOUT_MS / 60_000} minutes for the registry to list each published version, and fails if one does not appear; a dry run does not wait. A dry run on a HEAD without release tags previews every publishable workspace at its manifest version.`,
   flags: {
     ...CONFIG_FLAG,
     isDryRun: { type: 'boolean', long: 'dry-run', description: 'Preview without publishing' },
