@@ -1,5 +1,22 @@
 [
   {
+    "version": "18.7.3",
+    "date": "2026-12-01",
+    "sections": [
+      {
+        "title": "🐛 Bug fixes",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Fixes the issue that `release-kit publish` failed a successful publish when npm took more than 5 minutes to list the new version, by extending the registry wait to 15 minutes. (#1390)",
+            "hash": "59835094205775f828bb1cbba041a126155380fd",
+            "entry": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "18.7.2",
     "date": "2026-12-01",
     "sections": [

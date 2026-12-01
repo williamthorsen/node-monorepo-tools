@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 18.7.3 — 2026-12-01
+
+### 🐛 Bug fixes
+
+- Fixes the issue that `release-kit publish` failed a successful publish when npm took more than 5 minutes to list the new version, by extending the registry wait to 15 minutes. (#1390)
+
 ## 18.7.2 — 2026-12-01
 
 ### 📦 Dependencies
