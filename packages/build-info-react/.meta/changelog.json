@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.2.3",
+    "date": "2026-12-01",
+    "sections": [
+      {
+        "title": "📦 Dependencies",
+        "audience": "dev",
+        "items": [{ "description": "Bumped `@williamthorsen/build-info` to 0.4.2" }]
+      }
+    ]
+  },
+  {
     "version": "0.2.2",
     "date": "2026-11-12",
     "sections": [

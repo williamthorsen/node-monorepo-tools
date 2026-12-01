@@ -1,5 +1,22 @@
 [
   {
+    "version": "0.16.5",
+    "date": "2026-12-01",
+    "sections": [
+      {
+        "title": "📦 Dependencies",
+        "audience": "dev",
+        "items": [
+          {
+            "description": "Upgrades `@williamthorsen/toolbelt.terminal` from 0.3.2 to 0.4.0, whose wider plain marker column adds one space after the marker on every plain status line printed by nmr-core, release-kit, and v11y-check. (#1386)",
+            "hash": "11a1b3b2cc94e2374a712e4a40299fd3a7d99ae0",
+            "entry": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.16.4",
     "date": "2026-11-21",
     "sections": [

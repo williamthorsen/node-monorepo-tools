@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2.3.2 — 2026-12-01
+
+### 🐛 Bug fixes
+
+- Fixes the issue that the `@williamthorsen/nmr` Vitest config factories and the test-file conventions check did not exclude git-ignored paths inside an untracked directory, such as `newproj/.venv/` before `newproj/` is staged, and collected or reported test files beneath them. (#1388)
+
+### 📦 Dependencies
+
+- Upgrades `eslint` to 10.16.0, `vite` to 8.4.0, `lefthook` to 2.2.4, `@types/node` to 24.19.4, and `@williamthorsen/eslint-config-typescript` to 23.1.1. (#1386)
+
 ## 2.3.1 — 2026-11-21
 
 ### 📦 Dependencies

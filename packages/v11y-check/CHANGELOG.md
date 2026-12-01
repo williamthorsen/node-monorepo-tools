@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.0.5 — 2026-12-01
+
+### 📦 Dependencies
+
+- Upgrade dependencies to latest compatible versions (#1386)
+
+  Upgrades `@williamthorsen/toolbelt.terminal` to 0.4.0, along with `eslint`, `vite`, `lefthook`, `@types/node`, and `@williamthorsen/eslint-config-typescript`. The `toolbelt.terminal` release widens the plain status-marker column from five cells to six, which adds one space after the marker on every plain status line printed by nmr-core, release-kit, and v11y-check.
+
 ## 1.0.4 — 2026-11-21
 
 ### 📦 Dependencies

@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.16.5 — 2026-12-01
+
+### 📦 Dependencies
+
+- Upgrades `@williamthorsen/toolbelt.terminal` from 0.3.2 to 0.4.0, whose wider plain marker column adds one space after the marker on every plain status line printed by nmr-core, release-kit, and v11y-check. (#1386)
+
 ## 0.16.4 — 2026-11-21
 
 ### 📦 Dependencies

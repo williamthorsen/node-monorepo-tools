@@ -1,5 +1,22 @@
 [
   {
+    "version": "0.4.2",
+    "date": "2026-12-01",
+    "sections": [
+      {
+        "title": "📦 Dependencies",
+        "audience": "dev",
+        "items": [
+          {
+            "description": "Upgrades `eslint` to 10.16.0, `vite` to 8.4.0, `lefthook` to 2.2.4, `@types/node` to 24.19.4, and `@williamthorsen/eslint-config-typescript` to 23.1.1. (#1386)",
+            "hash": "11a1b3b2cc94e2374a712e4a40299fd3a7d99ae0",
+            "entry": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.4.1",
     "date": "2026-11-12",
     "sections": [
