@@ -172,7 +172,13 @@ Check the `nodejs` pin of `.tool-versions` in the working directory, by the rule
 With several files, the highest status wins.
 
 ```bash
-nmr upgrade:node --json --file .tool-versions --file machines/ci.tool-versions
+nmr upgrade:node --write
+```
+
+A script that parses the document runs the bin itself, because `nmr` adds its own [verdict line](reporting.md#what-nmr-reports) to stdout and withholds a command's output in a quiet run:
+
+```bash
+pnpm exec nmr-upgrade-node --json --file .tool-versions --file machines/ci.tool-versions
 ```
 
 ## `nmr-taze`

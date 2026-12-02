@@ -78,15 +78,24 @@ describe(resolveDelegationTarget, () => {
       );
     });
 
-    it.for(['build', 'clean', 'compile', 'fix', 'fmt', 'lint', 'test:watch', 'upgrade', 'root:fmt', 'root:test:watch'])(
-      'refuses `%s`',
-      async (command) => {
-        await expect(resolve({ command, flagValue: 'box' })).resolves.toStrictEqual({
-          kind: 'refused',
-          error: `\`${command}\` cannot be delegated: it rewrites the working tree or runs until stopped. Run it without --delegate-to.`,
-        });
-      },
-    );
+    it.for([
+      'build',
+      'clean',
+      'compile',
+      'fix',
+      'fmt',
+      'lint',
+      'test:watch',
+      'upgrade',
+      'upgrade:node',
+      'root:fmt',
+      'root:test:watch',
+    ])('refuses `%s`', async (command) => {
+      await expect(resolve({ command, flagValue: 'box' })).resolves.toStrictEqual({
+        kind: 'refused',
+        error: `\`${command}\` cannot be delegated: it rewrites the working tree or runs until stopped. Run it without --delegate-to.`,
+      });
+    });
 
     it('refuses --log, naming the flag that asked', async () => {
       await expect(resolve({ envValue: 'box', isReading: true, shouldDelegate: true })).resolves.toStrictEqual({

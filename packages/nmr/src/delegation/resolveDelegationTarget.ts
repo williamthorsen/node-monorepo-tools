@@ -102,7 +102,17 @@ const INSTALL_HOOKS: ReadonlySet<string> = new Set([
 ]);
 
 /** Commands that rewrite the working tree or run until stopped, which a delegation could not report back. */
-const NON_DELEGABLE_BASE_COMMANDS = ['build', 'clean', 'compile', 'fix', 'fmt', 'lint', 'test:watch', 'upgrade'];
+const NON_DELEGABLE_BASE_COMMANDS = [
+  'build',
+  'clean',
+  'compile',
+  'fix',
+  'fmt',
+  'lint',
+  'test:watch',
+  'upgrade',
+  'upgrade:node',
+];
 
 const NON_DELEGABLE_COMMANDS: ReadonlySet<string> = new Set([
   ...NON_DELEGABLE_BASE_COMMANDS,
