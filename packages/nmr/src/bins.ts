@@ -10,4 +10,5 @@ export const NMR_REPORT_CATALOG_BIN = 'nmr-report-catalog';
 export const NMR_REPORT_OVERRIDES_BIN = 'nmr-report-overrides';
 export const NMR_SHELLCHECK_BIN = 'nmr-shellcheck';
 export const NMR_TAZE_BIN = 'nmr-taze';
+export const NMR_UPGRADE_NODE_BIN = 'nmr-upgrade-node';
 export const NMR_VITEST_BIN = 'nmr-vitest';
