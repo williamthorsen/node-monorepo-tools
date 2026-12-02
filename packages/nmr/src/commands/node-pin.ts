@@ -52,6 +52,38 @@ export interface CheckNodePinOptions {
   style: OutputStyle;
 }
 
+export interface EvaluateNodePinOptions {
+  /** The directory against which a relative path resolves. */
+  cwd: string;
+  /** The current time, against which the soak is measured. Defaults to the present. */
+  now?: Date;
+  shouldWrite: boolean;
+  sources: NodePinSources;
+}
+
+/** Why a check could not run or complete. */
+export type NodePinFailureReason =
+  | 'index-invalid'
+  | 'index-unreachable'
+  | 'missing-file'
+  | 'no-nodejs-entry'
+  | 'node-build-unreachable'
+  | 'read-failed'
+  | 'write-failed';
+
+/** The outcome of checking the `nodejs` pin of one `.tool-versions` file, identified by its path as given. */
+export type NodePinResult =
+  | { status: 'current'; path: string; pin: string; heldBack?: string }
+  | { status: 'failed'; path: string; pin?: string; reason: NodePinFailureReason; detail: string }
+  | { status: 'skipped'; path: string; pin: string; reason: 'unsupported-pin' }
+  | { status: 'update-available' | 'updated'; path: string; pin: string; target: string; heldBack?: string };
+
+/** The release index and node-build definitions that a run reads, each fetched at most once per version. */
+export interface NodePinSources {
+  fetchReleases: () => Promise<unknown>;
+  isNodeBuildDefined: (version: string) => Promise<boolean>;
+}
+
 /**
  * Reports the newest release in the major line of the `nodejs` pin in `dir`'s `.tool-versions` that is newer than
  * the pin, at least 24 hours old, and defined by node-build, and rewrites the pin to it when `shouldWrite` is set.
@@ -62,82 +94,130 @@ export interface CheckNodePinOptions {
  */
 export async function checkNodePin(dir: string, options: CheckNodePinOptions): Promise<void> {
   const stderr = options.stderr ?? process.stderr;
-  function report(message: string): void {
-    stderr.write(`${formatGlyphLine(NMR_GLYPHS, options.style, 'pin', message)}\n`);
+  const result = await evaluateNodePin(TOOL_VERSIONS_FILE, {
+    cwd: dir,
+    ...(options.now && { now: options.now }),
+    shouldWrite: options.shouldWrite,
+    sources: createNodePinSources(options),
+  });
+
+  if (result.status === 'current' && result.heldBack === undefined) return;
+  if (result.status === 'failed') {
+    if (result.reason === 'missing-file' || result.reason === 'no-nodejs-entry') return;
+  } else if (options.isSilent) {
+    return;
   }
-  function warn(detail: string): void {
-    report(`WARN: Could not check the nodejs pin: ${detail}`);
+  const lines = renderNodePinText(result, { shouldReportCurrent: false });
+  for (const line of lines) {
+    stderr.write(`${formatGlyphLine(NMR_GLYPHS, options.style, 'pin', line)}\n`);
+  }
+}
+
+/**
+ * Returns sources that fetch the release index once and probe node-build once per version, however many files share
+ * them. A failed fetch is kept too, so that every file reports the same failure.
+ */
+export function createNodePinSources(overrides: Partial<NodePinSources> = {}): NodePinSources {
+  const fetchReleases = overrides.fetchReleases ?? fetchNodeReleaseIndex;
+  const isNodeBuildDefined = overrides.isNodeBuildDefined ?? requestNodeBuildDefinition;
+  let releases: Promise<unknown> | undefined;
+  const definitions = new Map<string, Promise<boolean>>();
+
+  return {
+    fetchReleases: () => (releases ??= fetchReleases()),
+    isNodeBuildDefined: (version) => {
+      let definition = definitions.get(version);
+      if (definition === undefined) {
+        definition = isNodeBuildDefined(version);
+        definitions.set(version, definition);
+      }
+      return definition;
+    },
+  };
+}
+
+/**
+ * Checks the `nodejs` pin of the `.tool-versions` file at `filePath` against the newest release in its major line
+ * that is at least 24 hours old and defined by node-build, rewriting the pin under `shouldWrite`. Never prints and
+ * never throws for a failure that it anticipates; it returns the failure instead.
+ */
+export async function evaluateNodePin(filePath: string, options: EvaluateNodePinOptions): Promise<NodePinResult> {
+  const absolutePath = path.resolve(options.cwd, filePath);
+  function fail(reason: NodePinFailureReason, detail: string, pin?: string): NodePinResult {
+    return { status: 'failed', path: filePath, ...(pin !== undefined && { pin }), reason, detail };
   }
 
-  const filePath = path.join(dir, TOOL_VERSIONS_FILE);
   let content: string;
   try {
-    content = fs.readFileSync(filePath, 'utf8');
+    content = fs.readFileSync(absolutePath, 'utf8');
   } catch (error: unknown) {
-    if (isMissingFileError(error)) return;
-    warn(describeError(error));
-    return;
+    if (isMissingFileError(error)) return fail('missing-file', `${filePath} does not exist`);
+    return fail('read-failed', describeError(error));
   }
 
-  const pin = findNodePin(content);
-  if (pin === undefined) return;
-  if (!PLAIN_VERSION_PATTERN.test(pin.version)) {
-    if (!options.isSilent) {
-      report(`Skipped the nodejs pin '${pin.version}' in ${TOOL_VERSIONS_FILE}: Only an X.Y.Z version is checked.`);
-    }
-    return;
-  }
+  const entry = findNodePin(content);
+  if (entry === undefined) return fail('no-nodejs-entry', `${filePath} does not contain a nodejs entry`);
+  const pin = entry.version;
+  if (!PLAIN_VERSION_PATTERN.test(pin)) return { status: 'skipped', path: filePath, pin, reason: 'unsupported-pin' };
 
   let releases: unknown;
   try {
-    releases = await (options.fetchReleases ?? fetchNodeReleaseIndex)();
+    releases = await options.sources.fetchReleases();
   } catch (error: unknown) {
-    warn(`${NODE_RELEASE_INDEX_URL} is unreachable (${describeError(error)})`);
-    return;
+    return fail('index-unreachable', `${NODE_RELEASE_INDEX_URL} is unreachable (${describeError(error)})`, pin);
   }
   if (!Array.isArray(releases)) {
-    warn(`${NODE_RELEASE_INDEX_URL} did not return a list of releases`);
-    return;
+    return fail('index-invalid', `${NODE_RELEASE_INDEX_URL} did not return a list of releases`, pin);
   }
 
-  const candidates = selectNodeUpgradeCandidates(pin.version, releases, options.now ?? new Date());
+  const candidates = selectNodeUpgradeCandidates(pin, releases, options.now ?? new Date());
   let target: string | undefined;
   try {
-    target = await findNewestDefined(candidates, options.isNodeBuildDefined ?? requestNodeBuildDefinition);
+    target = await findNewestDefined(candidates, options.sources.isNodeBuildDefined);
   } catch (error: unknown) {
-    warn(`${NODE_BUILD_DEFINITION_URL} is unreachable (${describeError(error)})`);
-    return;
+    return fail('node-build-unreachable', `${NODE_BUILD_DEFINITION_URL} is unreachable (${describeError(error)})`, pin);
   }
 
-  const heldBack = candidates[0] === target ? undefined : candidates[0];
-  function reportHeldBack(): void {
-    if (heldBack !== undefined && !options.isSilent) {
-      report(`nodejs ${heldBack} is held back: node-build does not define it yet.`);
-    }
-  }
+  const newest = candidates[0];
+  const heldBack = newest === target ? undefined : newest;
+  const heldBackField = heldBack === undefined ? {} : { heldBack };
+  if (target === undefined) return { status: 'current', path: filePath, pin, ...heldBackField };
+  if (!options.shouldWrite) return { status: 'update-available', path: filePath, pin, target, ...heldBackField };
 
-  if (target === undefined) {
-    reportHeldBack();
-    return;
-  }
-
-  if (!options.shouldWrite) {
-    if (!options.isSilent) {
-      report(`nodejs ${pin.version} → ${target} is available. Run with --write to update ${TOOL_VERSIONS_FILE}.`);
-    }
-    reportHeldBack();
-    return;
-  }
-
-  const updated = content.slice(0, pin.start) + target + content.slice(pin.start + pin.version.length);
+  const updated = content.slice(0, entry.start) + target + content.slice(entry.start + pin.length);
   try {
-    fs.writeFileSync(filePath, updated);
+    fs.writeFileSync(absolutePath, updated);
   } catch (error: unknown) {
-    warn(describeError(error));
-    return;
+    return fail('write-failed', describeError(error), pin);
   }
-  if (!options.isSilent) report(`Updated nodejs ${pin.version} → ${target} in ${TOOL_VERSIONS_FILE}.`);
-  reportHeldBack();
+  return { status: 'updated', path: filePath, pin, target, ...heldBackField };
+}
+
+/**
+ * Returns the report lines for `result`, the line for a current pin only under `shouldReportCurrent`. A failure
+ * renders as a `WARN:` line.
+ */
+export function renderNodePinText(result: NodePinResult, options: { shouldReportCurrent: boolean }): string[] {
+  const lines: string[] = [];
+  switch (result.status) {
+    case 'current':
+      if (options.shouldReportCurrent) lines.push(`nodejs ${result.pin} in ${result.path} is current.`);
+      break;
+    case 'failed':
+      return [`WARN: Could not check the nodejs pin: ${result.detail}`];
+    case 'skipped':
+      return [`Skipped the nodejs pin '${result.pin}' in ${result.path}: Only an X.Y.Z version is checked.`];
+    case 'update-available':
+      lines.push(`nodejs ${result.pin} → ${result.target} is available. Run with --write to update ${result.path}.`);
+      break;
+    case 'updated':
+      lines.push(`Updated nodejs ${result.pin} → ${result.target} in ${result.path}.`);
+      break;
+  }
+  if (result.heldBack !== undefined) {
+    lines.push(`nodejs ${result.heldBack} is held back: node-build does not define it yet.`);
+  }
+  return lines;
 }
 
 /**
