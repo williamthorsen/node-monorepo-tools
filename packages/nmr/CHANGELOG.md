@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2.4.0 — 2026-12-02
+
+### 🎉 Features
+
+- Adds the `nmr upgrade:node` command and its `nmr-upgrade-node` bin, which check the `nodejs` pin of one or more `.tool-versions` files named by `--file`, rewrite each pin under `--write`, print a JSON document under `--json`, and exit 1 when an update is available and 3 when a check cannot run or complete. (#1392)
+
 ## 2.3.2 — 2026-12-01
 
 ### 🐛 Bug fixes
