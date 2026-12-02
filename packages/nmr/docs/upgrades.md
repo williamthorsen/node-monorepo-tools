@@ -1,6 +1,6 @@
 # Dependency upgrades
 
-What `nmr upgrade` covers from each scope, how to declare the upgrade policy and its ceilings, how it checks the Node version pin, and the subcommands and binary that the upgrade chains run.
+What `nmr upgrade` covers from each scope, how to declare the upgrade policy and its ceilings, how it checks the Node version pin, `upgrade:node`, which runs that check on its own, and the subcommands and binary that the upgrade chains run.
 
 `nmr upgrade` reports the dependency upgrades available to the repo. What it covers depends on where it runs:
 
@@ -104,6 +104,8 @@ nodejs 24.22.1 → 24.22.3 is available. Run with --write to update .tool-versio
 - An unreachable index, node-build definitions that cannot be read, or a file that cannot be read or written produces a warning and does not fail the upgrade. The check writes nothing when it cannot read the definitions.
 - `--silent` suppresses the report but not the warnings. The report goes to stderr, so `--json` output is unaffected.
 
+[`upgrade:node`](#upgradenode) runs the same check without the dependency upgrade, with an exit status and JSON output for a scheduled job.
+
 ## Request timeout
 
 Every `upgrade` script calls the upgrade tool with a 30-second request timeout, in place of the tool's own 5 seconds.
@@ -150,6 +152,27 @@ A `pnpm.overrides` block in the root `package.json` fails the command, which nam
 
 ```bash
 nmr report-overrides
+```
+
+### `upgrade:node`
+
+Check the `nodejs` pin of `.tool-versions` in the working directory, by the rules of the [Node version pin](#node-version-pin) check, and rewrite it under `--write`. Unlike that check, it reports a current pin too, and it fails rather than skipping silently when the file or its `nodejs` entry is missing, so that a job pointed at the wrong path does not pass. The subcommand belongs to the root registry.
+
+- `--file <path>` checks that file in place of `./.tool-versions`. Repeat it to check several files, such as per-machine copies that must track the same pin; the release index is fetched once for all of them.
+- `--write` rewrites each pin that has an update.
+- `--json` prints one document on stdout and nothing on stderr. Each entry of `files` contains the file's `path` as given and its `status`: `current`, `update-available`, `updated`, `skipped` (a pin other than `X.Y.Z`), or `failed`. It also contains the `pin` once the file has a `nodejs` entry, the proposed `target` of an update, any `heldBack` release, and, for a skip or a failure, a `reason` code and, for a failure, its `detail`. A key that does not apply to the status is left out.
+
+| Exit status | Meaning                                                                                                                                                      |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 0           | Every pin is current, was updated under `--write`, or was skipped                                                                                            |
+| 1           | An update is available                                                                                                                                       |
+| 2           | Usage error                                                                                                                                                  |
+| 3           | A check could not run or complete: a missing or unreadable file, a missing `nodejs` entry, an unreachable index or node-build definitions, or a failed write |
+
+With several files, the highest status wins.
+
+```bash
+nmr upgrade:node --json --file .tool-versions --file machines/ci.tool-versions
 ```
 
 ## `nmr-taze`
