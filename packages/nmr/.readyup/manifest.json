@@ -268,7 +268,7 @@
           "path": "../src/config.ts"
         },
         {
-          "hash": "463c7bbd",
+          "hash": "05391d72",
           "kind": "module",
           "path": "../src/default-scripts.ts"
         },
@@ -368,7 +368,7 @@
       "readyupVersion": "0.47.2",
       "source": "kits/default.ts",
       "sourceHash": "9fd61bf4",
-      "targetHash": "10611ee5"
+      "targetHash": "99fa631b"
     }
   ]
 }

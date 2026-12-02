@@ -66,6 +66,7 @@
     "nmr-report-overrides": "bin/nmr-report-overrides.js",
     "nmr-shellcheck": "bin/nmr-shellcheck.js",
     "nmr-taze": "bin/nmr-taze.js",
+    "nmr-upgrade-node": "bin/nmr-upgrade-node.js",
     "nmr-vitest": "bin/nmr-vitest.js"
   },
   "files": [

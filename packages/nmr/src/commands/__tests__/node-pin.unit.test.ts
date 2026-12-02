@@ -7,7 +7,12 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   checkNodePin,
   type CheckNodePinOptions,
+  createNodePinSources,
+  evaluateNodePin,
   NODE_BUILD_DEFINITION_URL,
+  type NodePinResult,
+  type NodePinSources,
+  renderNodePinText,
   selectNodeUpgradeCandidates,
 } from '../node-pin.ts';
 
@@ -221,6 +226,119 @@ describe(checkNodePin, () => {
   });
 });
 
+describe(evaluateNodePin, () => {
+  it('returns a current pin with nothing held back', async () => {
+    const tree = disposeOnTestFinished(createTempTree({ '.tool-versions': 'nodejs 24.22.3\n' }));
+
+    await expect(evaluate(tree.dir)).resolves.toStrictEqual({
+      status: 'current',
+      path: '.tool-versions',
+      pin: '24.22.3',
+    });
+  });
+
+  it('returns a current pin with the newer release that node-build does not define yet', async () => {
+    const tree = disposeOnTestFinished(createTempTree({ '.tool-versions': 'nodejs 24.22.2\n' }));
+
+    await expect(evaluate(tree.dir, { isNodeBuildDefined: definedOnly() })).resolves.toStrictEqual({
+      status: 'current',
+      path: '.tool-versions',
+      pin: '24.22.2',
+      heldBack: '24.22.3',
+    });
+  });
+
+  it('returns an available update and its held-back release without writing', async () => {
+    const tree = disposeOnTestFinished(createTempTree({ '.tool-versions': 'nodejs 24.22.1\n' }));
+
+    await expect(evaluate(tree.dir, { isNodeBuildDefined: definedOnly('24.22.2') })).resolves.toStrictEqual({
+      status: 'update-available',
+      path: '.tool-versions',
+      pin: '24.22.1',
+      target: '24.22.2',
+      heldBack: '24.22.3',
+    });
+    expect(tree.read('.tool-versions')).toBe('nodejs 24.22.1\n');
+  });
+
+  it('returns an update and rewrites the pin under shouldWrite, keeping the path as given', async () => {
+    const tree = disposeOnTestFinished(createTempTree({ 'machines/a.tool-versions': 'nodejs 24.22.1\n' }));
+
+    await expect(evaluate(tree.dir, {}, 'machines/a.tool-versions', true)).resolves.toStrictEqual({
+      status: 'updated',
+      path: 'machines/a.tool-versions',
+      pin: '24.22.1',
+      target: '24.22.3',
+    });
+    expect(tree.read('machines/a.tool-versions')).toBe('nodejs 24.22.3\n');
+  });
+
+  it('skips a pin that is not a plain version', async () => {
+    const tree = disposeOnTestFinished(createTempTree({ '.tool-versions': 'nodejs lts\n' }));
+
+    await expect(evaluate(tree.dir)).resolves.toStrictEqual({
+      status: 'skipped',
+      path: '.tool-versions',
+      pin: 'lts',
+      reason: 'unsupported-pin',
+    });
+  });
+
+  it.each([
+    ['missing-file', {}, {}],
+    ['no-nodejs-entry', { '.tool-versions': 'python 3.13.1\n' }, {}],
+    ['read-failed', { '.tool-versions/nested': 'x' }, {}],
+    [
+      'index-unreachable',
+      { '.tool-versions': 'nodejs 24.22.1\n' },
+      { fetchReleases: () => Promise.reject(new Error('offline')) },
+    ],
+    ['index-invalid', { '.tool-versions': 'nodejs 24.22.1\n' }, { fetchReleases: () => Promise.resolve({}) }],
+    [
+      'node-build-unreachable',
+      { '.tool-versions': 'nodejs 24.22.1\n' },
+      { isNodeBuildDefined: () => Promise.reject(new Error('HTTP 503')) },
+    ],
+  ] satisfies Array<[string, Record<string, string>, Partial<NodePinSources>]>)(
+    'fails with %s',
+    async (reason, entries, sources) => {
+      const tree = disposeOnTestFinished(createTempTree(entries));
+
+      await expect(evaluate(tree.dir, sources)).resolves.toMatchObject({ status: 'failed', reason });
+    },
+  );
+
+  it('fetches the release index once for every file that shares the sources', async () => {
+    const tree = disposeOnTestFinished(
+      createTempTree({ 'a.tool-versions': 'nodejs 24.22.1\n', 'b.tool-versions': 'nodejs 24.22.2\n' }),
+    );
+    let fetchCount = 0;
+    const sources = createNodePinSources({
+      fetchReleases: () => {
+        fetchCount++;
+        return Promise.resolve(RELEASES);
+      },
+      isNodeBuildDefined: () => Promise.resolve(true),
+    });
+
+    await evaluateNodePin('a.tool-versions', { cwd: tree.dir, now: NOW, shouldWrite: false, sources });
+    await evaluateNodePin('b.tool-versions', { cwd: tree.dir, now: NOW, shouldWrite: false, sources });
+
+    expect(fetchCount).toBe(1);
+  });
+});
+
+describe(renderNodePinText, () => {
+  const current: NodePinResult = { status: 'current', path: '.tool-versions', pin: '24.22.3' };
+
+  it('reports a current pin only when asked to', () => {
+    expect(renderNodePinText(current, { shouldReportCurrent: true })).toStrictEqual([
+      'nodejs 24.22.3 in .tool-versions is current.',
+    ]);
+    expect(renderNodePinText(current, { shouldReportCurrent: false })).toStrictEqual([]);
+  });
+});
+
 // region | Helpers
 
 /** Runs the check with the fixture releases, a fixed clock, and `overrides`, returning what it wrote to stderr. */
@@ -247,6 +365,25 @@ async function captureCheck(dir: string, overrides: Partial<CheckNodePinOptions>
 /** Returns a node-build probe that defines only `versions`. */
 function definedOnly(...versions: string[]): (version: string) => Promise<boolean> {
   return (version) => Promise.resolve(versions.includes(version));
+}
+
+/** Evaluates `filePath` in `dir` with the fixture releases, a fixed clock, and every candidate defined by default. */
+async function evaluate(
+  dir: string,
+  sources: Partial<NodePinSources> = {},
+  filePath = '.tool-versions',
+  shouldWrite = false,
+): Promise<NodePinResult> {
+  return evaluateNodePin(filePath, {
+    cwd: dir,
+    now: NOW,
+    shouldWrite,
+    sources: createNodePinSources({
+      fetchReleases: () => Promise.resolve(RELEASES),
+      isNodeBuildDefined: () => Promise.resolve(true),
+      ...sources,
+    }),
+  });
 }
 
 /** Runs the check against `dir` with the fixture releases and a fixed clock, returning what it wrote to stderr. */

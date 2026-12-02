@@ -7725,7 +7725,8 @@ function buildRootScripts(workspaceGlobs) {
     typecheck: [ROOT_TYPECHECK_STEP, { run: "-R typecheck", shouldDeclineArguments: true }],
     // The command is a string because neither half names an nmr command: Both are binaries, and a composite
     // element can name only a command.
-    upgrade: "nmr-report-overrides && nmr-taze --recursive"
+    upgrade: "nmr-report-overrides && nmr-taze --recursive",
+    "upgrade:node": "nmr-upgrade-node"
   };
 }
 
