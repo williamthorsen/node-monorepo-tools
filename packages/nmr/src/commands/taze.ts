@@ -42,7 +42,7 @@ const REQUEST_TIMEOUT_MS = 30_000;
 const NODE_PIN_SKIP_FLAGS = ['--no-node-version', '--help', '-h', '--version', '-v'];
 
 export interface RunTazeOptions {
-  /** Checks the `.tool-versions` Node pin in a directory. Injected by tests. */
+  /** Checks the Node pin files that apply to a directory. Injected by tests. */
   checkNodePin?: (dir: string, options: CheckNodePinOptions) => Promise<void>;
   /** Returns the `packageMaturityPeriod` that the taze config governing a directory declares. Injected by tests. */
   loadConfig?: (cwd: string) => Promise<unknown>;
@@ -71,8 +71,9 @@ export interface RunTazeOptions {
  * consumer root, and nmr resolves taze from the tree that it does control.
  *
  * Before the passes, checks the `nodejs` pin in the `.tool-versions` of the directory from which taze resolves its
- * config, reporting a newer release in the pin's major line and rewriting the pin under `--write`. The check only
- * warns on failure, so it does not affect the exit code.
+ * config, or in the pin files that the root config declares when that directory is the monorepo root, reporting a
+ * newer release in the pin's major line and rewriting the pin under `--write`. The check only warns on failure, so
+ * it does not affect the exit code.
  *
  * Every pass also receives a request timeout, unless `args` sets one. Neither other site can declare it: Because
  * an invocation's trailing arguments are appended to the resolved command string, the same flag in the `upgrade`
