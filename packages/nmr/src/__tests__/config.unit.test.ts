@@ -65,8 +65,8 @@ describe(loadConfig, () => {
     writeConfig(tree, `export default { bild: { extraIgnorePatterns: ['**/fixtures/**'] } };`);
 
     await expect(loadConfig(tree.dir)).rejects.toThrow(
-      'unrecognized key `bild`. Recognized: `build`, `checkCache`, `delegate`, `fanOut`, `output`, `rootScripts`, ' +
-        '`selfHostedRunner`, `workspaceScripts`.',
+      'unrecognized key `bild`. Recognized: `build`, `checkCache`, `delegate`, `fanOut`, `nodeVersionPin`, ' +
+        '`output`, `rootScripts`, `selfHostedRunner`, `workspaceScripts`.',
     );
   });
 
@@ -392,8 +392,8 @@ describe(loadRootConfig, () => {
     writeConfig(tree, `export default { build: { extraIgnorePatterns: ['**/fixtures/**'] } };`);
 
     await expect(loadRootConfig(tree.dir)).rejects.toThrow(
-      'honors checkCache, delegate, fanOut, output, rootScripts, selfHostedRunner, workspaceScripts alone, not build. ' +
-        "Move those keys to the package's own config.",
+      'honors checkCache, delegate, fanOut, nodeVersionPin, output, rootScripts, selfHostedRunner, workspaceScripts ' +
+        "alone, not build. Move those keys to the package's own config.",
     );
   });
 });

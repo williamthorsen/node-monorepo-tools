@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import { isRecord, UserError } from '@williamthorsen/nmr-core';
 
-import { assertRecognizedKeys } from '../config-validation.ts';
+import { assertRecognizedKeys } from '../assertRecognizedKeys.ts';
 import { importConfigDefault } from '../helpers/importConfigDefault.ts';
 import { resolveXdgBaseDir } from '../helpers/resolveXdgBaseDir.ts';
 import type { HostList } from './remote-run.ts';

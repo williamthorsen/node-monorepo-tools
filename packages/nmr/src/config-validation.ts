@@ -1,5 +1,6 @@
 import { isRecord, UserError } from '@williamthorsen/nmr-core';
 
+import { assertRecognizedKeys } from './assertRecognizedKeys.ts';
 import { assertResolvableCommandLists } from './assertResolvableCommandLists.ts';
 import { findUnexpressibleToken } from './steps.ts';
 import type {
@@ -12,6 +13,7 @@ import type {
   SelfHostedRunnerConfig,
   StepSpec,
 } from './types.ts';
+import { validateNodeVersionPinField } from './validateNodeVersionPinField.ts';
 import { formatVerbosityRejection, isCommandVerbosity } from './verbosity.ts';
 
 /**
@@ -21,7 +23,16 @@ import { formatVerbosityRejection, isCommandVerbosity } from './verbosity.ts';
 export const CONFIG_TIERS: Record<'root' | 'workspace', ConfigTier> = {
   root: {
     label: 'a monorepo-root config',
-    honoredKeys: ['checkCache', 'delegate', 'fanOut', 'output', 'rootScripts', 'selfHostedRunner', 'workspaceScripts'],
+    honoredKeys: [
+      'checkCache',
+      'delegate',
+      'fanOut',
+      'nodeVersionPin',
+      'output',
+      'rootScripts',
+      'selfHostedRunner',
+      'workspaceScripts',
+    ],
     elsewhere: "the package's own config",
   },
   workspace: {
@@ -50,22 +61,6 @@ const RECOGNIZED_STEP_KEYS = ['run', 'shouldDeclineArguments', 'shouldRunInBackg
 /** Maps each retired step key to the key that replaced it. */
 const RETIRED_STEP_KEYS: ReadonlyMap<string, string> = new Map([['declinesArgs', 'shouldDeclineArguments']]);
 
-/**
- * Throws on any key outside the recognized set, naming the offenders and the file. An unrecognized key is a
- * typo or a stale spelling, and the setting that it appears to make is one that nothing reads.
- */
-export function assertRecognizedKeys(value: object, recognizedKeys: string[], configPath: string, prefix = ''): void {
-  const unrecognizedKeys = Object.keys(value).filter((key) => !recognizedKeys.includes(key));
-  if (unrecognizedKeys.length === 0) {
-    return;
-  }
-
-  throw new UserError(
-    `Invalid nmr config at ${configPath}: unrecognized ${unrecognizedKeys.length === 1 ? 'key' : 'keys'} ` +
-      `${formatKeyList(unrecognizedKeys, prefix)}. Recognized: ${formatKeyList(recognizedKeys, prefix)}.`,
-  );
-}
-
 /** Validates that a loaded value conforms to the expected `NmrConfig` shape. */
 export function validateConfig(value: unknown, configPath: string, baseDir: string): NmrConfig {
   if (!isRecord(value)) {
@@ -85,6 +80,9 @@ export function validateConfig(value: unknown, configPath: string, baseDir: stri
 
   const fanOut = validateFanOutField(value, configPath);
   if (fanOut) config.fanOut = fanOut;
+
+  const nodeVersionPin = validateNodeVersionPinField(value, configPath);
+  if (nodeVersionPin) config.nodeVersionPin = nodeVersionPin;
 
   const output = validateOutputField(value, configPath);
   if (output) config.output = output;
@@ -152,14 +150,6 @@ function assertValidElements(scripts: Record<string, ScriptValue>, fieldName: st
       );
     }
   }
-}
-
-/** Renders config keys as a sorted, backtick-quoted list, each with the prefix of the field containing them. */
-function formatKeyList(keys: string[], prefix: string): string {
-  return keys
-    .toSorted()
-    .map((key) => `\`${prefix}${key}\``)
-    .join(', ');
 }
 
 /** Reports whether a value is absent or a boolean. */

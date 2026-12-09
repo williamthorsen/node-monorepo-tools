@@ -8,6 +8,7 @@ import { defineCommand, runCli } from '@williamthorsen/nmr-core/cli';
 import { NMR_UPGRADE_NODE_BIN } from '../bins.ts';
 import { NMR_GLYPHS } from '../glyphs.ts';
 import { resolveBinStyles } from '../resolveBinStyles.ts';
+import { loadNodeVersionHolds } from './loadNodeVersionHolds.ts';
 import {
   createNodePinSources,
   evaluateNodePin,
@@ -25,6 +26,11 @@ export const UPDATE_AVAILABLE_EXIT_CODE = 1;
 export const CHECK_FAILED_EXIT_CODE = 3;
 
 export interface RunUpgradeNodeOptions {
+  /**
+   * Releases that the check never proposes, each mapped to the reason for holding it. Defaults to the holds that the
+   * root config of the monorepo containing `cwd` declares, which apply to every file checked.
+   */
+  holds?: Readonly<Record<string, string>>;
   /** The current time, against which the soak is measured. Injected by tests. */
   now?: Date;
   /** The release index and node-build definitions. Injected by tests; defaults to fetching both. */
@@ -50,8 +56,9 @@ export async function runUpgradeNode(
   const command = defineCommand({
     summary: "Check the nodejs pin in .tool-versions against the newest release in the pin's major line",
     description:
-      'Proposes the newest release in the major line of each nodejs pin that is at least 24 hours old and that ' +
-      'node-build defines, and rewrites the pin under --write. A newer major line is never proposed.',
+      'Proposes the newest release in the major line of each nodejs pin that is at least 24 hours old, that the ' +
+      "repo's nodeVersionPin.holds does not hold, and that node-build defines, and rewrites the pin under --write. " +
+      'A newer major line is never proposed.',
     flags: {
       file: {
         type: 'string',
@@ -76,6 +83,7 @@ export async function runUpgradeNode(
     run: async ({ flags }) => {
       const style = options.stderrStyle ?? resolveBinStyles().stderr;
       const results = await checkFiles(flags.file.length > 0 ? flags.file : [DEFAULT_FILE], cwd, {
+        holds: options.holds ?? (await loadNodeVersionHolds(cwd)),
         now: options.now,
         shouldWrite: flags.write,
         sources: createNodePinSources(options.sources),
@@ -103,7 +111,12 @@ export async function runUpgradeNode(
 async function checkFiles(
   filePaths: readonly string[],
   cwd: string,
-  options: { now: Date | undefined; shouldWrite: boolean; sources: NodePinSources },
+  options: {
+    holds: Readonly<Record<string, string>>;
+    now: Date | undefined;
+    shouldWrite: boolean;
+    sources: NodePinSources;
+  },
 ): Promise<NodePinResult[]> {
   const seen = new Set<string>();
   const results: NodePinResult[] = [];
@@ -114,6 +127,7 @@ async function checkFiles(
     results.push(
       await evaluateNodePin(filePath, {
         cwd,
+        holds: options.holds,
         ...(options.now && { now: options.now }),
         shouldWrite: options.shouldWrite,
         sources: options.sources,
