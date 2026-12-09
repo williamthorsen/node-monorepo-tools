@@ -258,7 +258,7 @@
           "path": "../src/commands/ensure-prepublish-hooks.ts"
         },
         {
-          "hash": "4ab792b6",
+          "hash": "b15448f9",
           "kind": "module",
           "path": "../src/config-validation.ts"
         },
@@ -301,6 +301,11 @@
           "hash": "62caa37e",
           "kind": "module",
           "path": "../src/helpers/package-json.ts"
+        },
+        {
+          "hash": "f16e9eed",
+          "kind": "module",
+          "path": "../src/helpers/plain-version.ts"
         },
         {
           "hash": "61629be6",
@@ -368,7 +373,7 @@
       "readyupVersion": "0.47.3",
       "source": "kits/default.ts",
       "sourceHash": "9fd61bf4",
-      "targetHash": "6d737da3"
+      "targetHash": "f35ff70b"
     }
   ]
 }

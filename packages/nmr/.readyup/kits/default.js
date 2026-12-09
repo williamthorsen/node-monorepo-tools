@@ -8829,6 +8829,23 @@ function readPackageScripts(packageDir) {
   }
 }
 
+// src/helpers/escapeControlCharacters.ts
+var NAMED_ESCAPES = /* @__PURE__ */ new Map([
+  ["\n", String.raw`\n`],
+  ["\r", String.raw`\r`],
+  ["	", String.raw`\t`]
+]);
+function escapeControlCharacters(text) {
+  let escapedText = text;
+  for (const [char, escape] of NAMED_ESCAPES) {
+    escapedText = escapedText.split(char).join(escape);
+  }
+  return escapedText;
+}
+
+// src/helpers/plain-version.ts
+var PLAIN_VERSION_PATTERN = /^\d+\.\d+\.\d+$/;
+
 // src/verbosity.ts
 var COMMAND_VERBOSITIES = ["full", "quiet"];
 function formatVerbosityRejection(source, value) {
@@ -8843,7 +8860,16 @@ function isCommandVerbosity(value) {
 var CONFIG_TIERS = {
   root: {
     label: "a monorepo-root config",
-    honoredKeys: ["checkCache", "delegate", "fanOut", "output", "rootScripts", "selfHostedRunner", "workspaceScripts"],
+    honoredKeys: [
+      "checkCache",
+      "delegate",
+      "fanOut",
+      "nodeVersionPin",
+      "output",
+      "rootScripts",
+      "selfHostedRunner",
+      "workspaceScripts"
+    ],
     elsewhere: "the package's own config"
   },
   workspace: {
@@ -8856,6 +8882,7 @@ var RECOGNIZED_KEYS = [...CONFIG_TIERS.root.honoredKeys, ...CONFIG_TIERS.workspa
 var RECOGNIZED_BUILD_KEYS = ["extraIgnorePatterns"];
 var RECOGNIZED_CHECK_CACHE_KEYS = ["enabled", "excludeCommands", "extraCommands"];
 var RECOGNIZED_FAN_OUT_KEYS = ["extraSortedCommands"];
+var RECOGNIZED_NODE_VERSION_PIN_KEYS = ["holds"];
 var RECOGNIZED_OUTPUT_KEYS = ["commandVerbosity", "extraAgentEnvVars"];
 var RECOGNIZED_SELF_HOSTED_RUNNER_KEYS = ["exempt"];
 var RECOGNIZED_STEP_KEYS = ["run", "shouldDeclineArguments", "shouldRunInBackground"];
@@ -8882,6 +8909,8 @@ function validateConfig(value, configPath, baseDir) {
   if (value["delegate"] !== void 0) config.delegate = validateDelegateField(value["delegate"], configPath);
   const fanOut = validateFanOutField(value, configPath);
   if (fanOut) config.fanOut = fanOut;
+  const nodeVersionPin = validateNodeVersionPinField(value, configPath);
+  if (nodeVersionPin) config.nodeVersionPin = nodeVersionPin;
   const output = validateOutputField(value, configPath);
   if (output) config.output = output;
   const workspaceScripts2 = validateScriptField(value, "workspaceScripts", configPath);
@@ -9011,6 +9040,38 @@ function validateFanOutField(value, configPath) {
   }
   return { extraSortedCommands };
 }
+function validateNodeVersionPinField(value, configPath) {
+  const nodeVersionPin = value["nodeVersionPin"];
+  if (nodeVersionPin === void 0) {
+    return void 0;
+  }
+  if (!isRecord2(nodeVersionPin)) {
+    throw new UserError(`Invalid nmr config at ${configPath}: \`nodeVersionPin\` must be an object`);
+  }
+  assertRecognizedKeys(nodeVersionPin, RECOGNIZED_NODE_VERSION_PIN_KEYS, configPath, "nodeVersionPin.");
+  const holds = nodeVersionPin["holds"];
+  if (holds === void 0) {
+    return {};
+  }
+  if (!isRecord2(holds) || Array.isArray(holds)) {
+    throw new UserError(`Invalid nmr config at ${configPath}: \`nodeVersionPin.holds\` must be an object`);
+  }
+  const validated = {};
+  for (const [version, reason] of Object.entries(holds)) {
+    if (!PLAIN_VERSION_PATTERN.test(version)) {
+      throw new UserError(
+        `Invalid nmr config at ${configPath}: \`nodeVersionPin.holds\` key '${escapeControlCharacters(version)}' must be an X.Y.Z version`
+      );
+    }
+    if (typeof reason !== "string" || reason.trim() === "") {
+      throw new UserError(
+        `Invalid nmr config at ${configPath}: \`nodeVersionPin.holds['${version}']\` must be a non-empty string giving the reason`
+      );
+    }
+    validated[version] = reason;
+  }
+  return { holds: validated };
+}
 function validateOutputField(value, configPath) {
   const output = value["output"];
   if (output === void 0) {
@@ -9069,20 +9130,6 @@ function validateSelfHostedRunnerField(value, configPath) {
     );
   }
   return { exempt };
-}
-
-// src/helpers/escapeControlCharacters.ts
-var NAMED_ESCAPES = /* @__PURE__ */ new Map([
-  ["\n", String.raw`\n`],
-  ["\r", String.raw`\r`],
-  ["	", String.raw`\t`]
-]);
-function escapeControlCharacters(text) {
-  let escapedText = text;
-  for (const [char, escape] of NAMED_ESCAPES) {
-    escapedText = escapedText.split(char).join(escape);
-  }
-  return escapedText;
 }
 
 // src/helpers/importConfigDefault.ts
