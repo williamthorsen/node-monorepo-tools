@@ -12,7 +12,7 @@ const FIXED_NOW = new Date('2026-04-15T00:00:00Z');
 describe(formatCheckVerboseText, () => {
   it('renders "(none)" for an empty scope', () => {
     const result = makeCheckResult();
-    const output = formatCheckVerboseText(result, ['prod'], 'rich', FIXED_NOW);
+    const output = formatCheckVerboseText(result, ['prod'], 'rich', { now: FIXED_NOW });
     expect(output).toContain('-- \u{1F4E6} prod --');
     expect(output).toContain('  (none)');
   });
@@ -37,7 +37,7 @@ describe(formatCheckVerboseText, () => {
       },
     });
 
-    const output = formatCheckVerboseText(result, ['prod'], 'rich', FIXED_NOW);
+    const output = formatCheckVerboseText(result, ['prod'], 'rich', { now: FIXED_NOW });
     expect(output).toContain('\u{274C} GHSA-unallowed');
     expect(output).toContain('\u{1F534} high');
     expect(output).toContain('Prototype pollution in lodash');
@@ -62,7 +62,7 @@ describe(formatCheckVerboseText, () => {
       },
     });
 
-    const output = formatCheckVerboseText(result, ['prod'], 'rich', FIXED_NOW);
+    const output = formatCheckVerboseText(result, ['prod'], 'rich', { now: FIXED_NOW });
     expect(output).toContain('\u{274C} 1234');
   });
 
@@ -84,7 +84,7 @@ describe(formatCheckVerboseText, () => {
       },
     });
 
-    const output = formatCheckVerboseText(result, ['prod'], 'rich', FIXED_NOW);
+    const output = formatCheckVerboseText(result, ['prod'], 'rich', { now: FIXED_NOW });
     expect(output).toContain('paths:');
     expect(output).toContain('- app>some-lib>lodash');
     expect(output).toContain('- app>other-lib>lodash');
@@ -108,7 +108,7 @@ describe(formatCheckVerboseText, () => {
       },
     });
 
-    const output = formatCheckVerboseText(result, ['prod'], 'rich', FIXED_NOW);
+    const output = formatCheckVerboseText(result, ['prod'], 'rich', { now: FIXED_NOW });
     expect(output).toContain('path: pkg');
     expect(output).not.toMatch(/paths:\s*\n/);
   });
@@ -133,7 +133,7 @@ describe(formatCheckVerboseText, () => {
       },
     });
 
-    const output = formatCheckVerboseText(result, ['prod'], 'rich', FIXED_NOW);
+    const output = formatCheckVerboseText(result, ['prod'], 'rich', { now: FIXED_NOW });
     expect(output).toContain('     Merging');
     // Check that the output does not put the whole description on a single line.
     const lines = output.split('\n');
@@ -214,7 +214,7 @@ describe(formatCheckVerboseText, () => {
       },
     });
 
-    const output = formatCheckVerboseText(result, ['prod'], 'rich', FIXED_NOW);
+    const output = formatCheckVerboseText(result, ['prod'], 'rich', { now: FIXED_NOW });
     expect(output).toContain('First paragraph.');
     expect(output).toContain('Second paragraph.');
     const firstIndex = output.indexOf('First paragraph.');
@@ -240,7 +240,7 @@ describe(formatCheckVerboseText, () => {
       },
     });
 
-    const output = formatCheckVerboseText(result, ['prod'], 'rich', FIXED_NOW);
+    const output = formatCheckVerboseText(result, ['prod'], 'rich', { now: FIXED_NOW });
     // Link is the last content line, followed by scope newline, not a description.
     expect(output).toContain('link: https://example.com/nodesc');
   });
@@ -250,17 +250,23 @@ describe(formatCheckVerboseText, () => {
 
 describe(`${formatCheckVerboseText.name} in plain style`, () => {
   it('does not print any pictographic character', () => {
-    const output = formatCheckVerboseText(buildPopulatedCheckResult(), ['prod', 'dev'], 'plain', FIXED_NOW, {
-      dev: 'high',
-      prod: 'moderate',
+    const output = formatCheckVerboseText(buildPopulatedCheckResult(), ['prod', 'dev'], 'plain', {
+      now: FIXED_NOW,
+      thresholds: {
+        dev: 'high',
+        prod: 'moderate',
+      },
     });
 
     expect(output).not.toMatch(/\p{Extended_Pictographic}/u);
   });
 
   it('states each status in words and indents detail lines under the text after the marker', () => {
-    const output = formatCheckVerboseText(buildPopulatedCheckResult(), ['prod'], 'plain', FIXED_NOW, {
-      prod: 'moderate',
+    const output = formatCheckVerboseText(buildPopulatedCheckResult(), ['prod'], 'plain', {
+      now: FIXED_NOW,
+      thresholds: {
+        prod: 'moderate',
+      },
     });
 
     expect(output.split('\n').slice(0, 9)).toStrictEqual([
@@ -282,8 +288,11 @@ describe(`${formatCheckVerboseText.name} in plain style`, () => {
 
 describe(`${formatCheckVerboseText.name} in rich style`, () => {
   it('marks each block with one glyph, its status', () => {
-    const output = formatCheckVerboseText(buildPopulatedCheckResult(), ['prod'], 'rich', FIXED_NOW, {
-      prod: 'moderate',
+    const output = formatCheckVerboseText(buildPopulatedCheckResult(), ['prod'], 'rich', {
+      now: FIXED_NOW,
+      thresholds: {
+        prod: 'moderate',
+      },
     });
 
     expect(output).toContain('\n  \u{274C} GHSA-prod-unallowed  \u{1F534} high\n     Unallowed advisory\n');
@@ -304,7 +313,7 @@ function listDescriptionLines(description: string, style: OutputStyle = 'rich'):
       unallowed: [{ description, id: 'GHSA-wrap', path: 'pkg', paths: ['pkg'], url: 'https://example.com/wrap' }],
     },
   });
-  const lines = formatCheckVerboseText(result, ['prod'], style, FIXED_NOW).split('\n');
+  const lines = formatCheckVerboseText(result, ['prod'], style, { now: FIXED_NOW }).split('\n');
   const linkIndex = lines.findIndex((line) => line.includes('link: '));
   // A blank line separates the link from the description, and another ends the block.
   return lines.slice(linkIndex + 2, lines.indexOf('', linkIndex + 2));

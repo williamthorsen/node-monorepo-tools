@@ -77,7 +77,7 @@ describe(createGithubReleaseCommand, () => {
       [{ tag: 'v1.0.0', kind: 'package', dir: '.', workspacePath: '.', isPublishable: true }],
       '.meta/changelog.json',
       false,
-      ['Bug fixes', 'Features'],
+      { sectionOrder: ['Bug fixes', 'Features'] },
     );
   });
 
@@ -527,7 +527,7 @@ describe(createGithubReleaseCommand, () => {
         [{ tag: 'core-v1.3.0', kind: 'package', dir: 'core', workspacePath: 'packages/core', isPublishable: true }],
         '.meta/changelog.json',
         false,
-        ['Bug fixes', 'Features'],
+        { sectionOrder: ['Bug fixes', 'Features'] },
       );
     });
   });
@@ -544,10 +544,9 @@ describe(createGithubReleaseCommand, () => {
       await createGithubReleaseCommand(makeCreateGithubReleaseOptions({ styles: RICH_STYLES }));
 
       expect(silent.warn).not.toHaveBeenCalled();
-      expect(mockCreateGithubReleases).toHaveBeenCalledWith([PROJECT_TAG], '.meta/changelog.json', false, [
-        'Bug fixes',
-        'Features',
-      ]);
+      expect(mockCreateGithubReleases).toHaveBeenCalledWith([PROJECT_TAG], '.meta/changelog.json', false, {
+        sectionOrder: ['Bug fixes', 'Features'],
+      });
     });
 
     it('creates a Release for the project tag and still skips a private workspace tag', async () => {
@@ -564,10 +563,9 @@ describe(createGithubReleaseCommand, () => {
       expect(listConsoleLines(silent.warn)).toStrictEqual([
         'Skipping basic-v1.0.0 (packages/basic): package.json#private is true.',
       ]);
-      expect(mockCreateGithubReleases).toHaveBeenCalledWith([PROJECT_TAG], '.meta/changelog.json', false, [
-        'Bug fixes',
-        'Features',
-      ]);
+      expect(mockCreateGithubReleases).toHaveBeenCalledWith([PROJECT_TAG], '.meta/changelog.json', false, {
+        sectionOrder: ['Bug fixes', 'Features'],
+      });
     });
   });
 

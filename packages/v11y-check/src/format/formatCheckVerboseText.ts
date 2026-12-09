@@ -23,12 +23,11 @@ export function formatCheckVerboseText(
   result: CheckResult,
   scopes: AuditScope[],
   style: OutputStyle,
-  now?: Date,
-  thresholds?: Partial<Record<AuditScope, SeverityThreshold>>,
+  options: { now?: Date; thresholds?: Partial<Record<AuditScope, SeverityThreshold>> | undefined } = {},
 ): string {
-  const effectiveNow = now ?? new Date();
+  const { now = new Date(), thresholds } = options;
   const sections: string[] = Array.from(scopes, (scope) =>
-    formatScopeVerbose(scope, result[scope], effectiveNow, style, thresholds?.[scope]),
+    formatScopeVerbose(scope, result[scope], now, style, thresholds?.[scope]),
   );
 
   const actionHints = formatActionHints(result, scopes);

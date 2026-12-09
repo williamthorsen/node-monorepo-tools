@@ -67,8 +67,7 @@ export async function readEntry(repo: string): Promise<CheckCacheEntry | undefin
 export async function runNmr(
   argString: string,
   cwd: string,
-  extraEnv: Record<string, string> = {},
-  options: { terminalFd?: number } = {},
+  options: { env?: Record<string, string>; terminalFd?: number } = {},
 ): Promise<{ stdout: string; stderr: string; exitCode: number }> {
   const ambientEnv = readAmbientEnv();
   const stdoutChunks: Buffer[] = [];
@@ -85,7 +84,7 @@ export async function runNmr(
   const { exitCode } = await runCli({
     args: argString.split(/\s+/).filter((argument) => argument.length > 0),
     cwd,
-    env: { ...ambientEnv, ...extraEnv },
+    env: { ...ambientEnv, ...options.env },
     stdout,
     stderr,
   });

@@ -18,7 +18,7 @@ export type SnapshotResult =
  * refused: Its content is in a repository that the snapshot does not include.
  */
 export function createSnapshot(cwd: string, env: NodeJS.ProcessEnv): SnapshotResult {
-  const toplevelResult = runGit(['rev-parse', '--show-toplevel'], cwd, undefined, env);
+  const toplevelResult = runGit(['rev-parse', '--show-toplevel'], cwd, { env });
   if (!toplevelResult.ok) {
     return { ok: false, isUnsupported: true, reason: `not a git repository: ${toplevelResult.error}` };
   }
@@ -28,7 +28,7 @@ export function createSnapshot(cwd: string, env: NodeJS.ProcessEnv): SnapshotRes
     return { ok: false, isUnsupported: true, reason: 'the repository declares submodules' };
   }
 
-  const indexPathResult = runGit(['rev-parse', '--git-path', 'index'], toplevel, undefined, env);
+  const indexPathResult = runGit(['rev-parse', '--git-path', 'index'], toplevel, { env });
   if (!indexPathResult.ok) {
     return { ok: false, isUnsupported: false, reason: indexPathResult.error };
   }
@@ -44,12 +44,12 @@ export function createSnapshot(cwd: string, env: NodeJS.ProcessEnv): SnapshotRes
     }
     const indexEnv = { ...env, GIT_INDEX_FILE: tempIndex };
 
-    const addResult = runGit(['add', '--all'], toplevel, undefined, indexEnv);
+    const addResult = runGit(['add', '--all'], toplevel, { env: indexEnv });
     if (!addResult.ok) {
       return { ok: false, isUnsupported: false, reason: addResult.error };
     }
 
-    const stageResult = runGit(['ls-files', '--stage', '-z'], toplevel, undefined, indexEnv);
+    const stageResult = runGit(['ls-files', '--stage', '-z'], toplevel, { env: indexEnv });
     if (!stageResult.ok) {
       return { ok: false, isUnsupported: false, reason: stageResult.error };
     }
@@ -57,20 +57,17 @@ export function createSnapshot(cwd: string, env: NodeJS.ProcessEnv): SnapshotRes
       return { ok: false, isUnsupported: true, reason: 'the working tree contains a submodule or a nested repository' };
     }
 
-    const treeResult = runGit(['write-tree'], toplevel, undefined, indexEnv);
+    const treeResult = runGit(['write-tree'], toplevel, { env: indexEnv });
     if (!treeResult.ok) {
       return { ok: false, isUnsupported: false, reason: treeResult.error };
     }
 
-    const headResult = runGit(['rev-parse', '--verify', '--quiet', 'HEAD^{commit}'], toplevel, undefined, env);
+    const headResult = runGit(['rev-parse', '--verify', '--quiet', 'HEAD^{commit}'], toplevel, { env });
     const parentArgs = headResult.ok ? ['-p', headResult.stdout.trim()] : [];
     const treeId = treeResult.stdout.trim();
-    const commitResult = runGit(
-      ['commit-tree', treeId, ...parentArgs, '-m', 'nmr delegate snapshot'],
-      toplevel,
-      undefined,
-      { ...env, ...SNAPSHOT_IDENTITY_ENV },
-    );
+    const commitResult = runGit(['commit-tree', treeId, ...parentArgs, '-m', 'nmr delegate snapshot'], toplevel, {
+      env: { ...env, ...SNAPSHOT_IDENTITY_ENV },
+    });
     if (!commitResult.ok) {
       return { ok: false, isUnsupported: false, reason: commitResult.error };
     }

@@ -55,7 +55,7 @@ describe(previewTagPrefixes, () => {
       'arrays-v': ['arrays-v0.1.0'],
     });
 
-    const result = previewTagPrefixes(undefined, git);
+    const result = previewTagPrefixes({ git });
 
     expect(result.workspaces).toStrictEqual([
       {
@@ -88,7 +88,7 @@ describe(previewTagPrefixes, () => {
       'core-v': ['core-v1', 'core-v1.2', 'core-v1.2.0', 'core-v1.3.0-beta.1', 'core-vnext'],
     });
 
-    const result = previewTagPrefixes(undefined, git);
+    const result = previewTagPrefixes({ git });
 
     expect(result.workspaces[0]?.derivedTagCount).toBe(2);
   });
@@ -102,7 +102,7 @@ describe(previewTagPrefixes, () => {
     mockDetectUndeclared.mockReturnValue([]);
     stubTagCounts(git, {});
 
-    const result = previewTagPrefixes(undefined, git);
+    const result = previewTagPrefixes({ git });
 
     expect(result.workspaces[0]?.derivedPrefix).toBe('good-v');
     expect(result.workspaces[0]?.derivationError).toBeNull();
@@ -133,7 +133,7 @@ describe(previewTagPrefixes, () => {
       'old-core-v': [],
     });
 
-    const result = previewTagPrefixes(config, git);
+    const result = previewTagPrefixes({ config, git });
 
     expect(result.workspaces[0]?.legacyEntries).toStrictEqual([
       { name: '@old-scope/core', prefix: 'core-v', tagCount: 2 },
@@ -152,7 +152,7 @@ describe(previewTagPrefixes, () => {
     mockDetectUndeclared.mockReturnValue([]);
     stubTagCounts(git, { 'nmr-core-v': [], 'core-v': ['core-v0.2.7'] });
 
-    const result = previewTagPrefixes(config, git);
+    const result = previewTagPrefixes({ config, git });
 
     expect(result.workspaces[0]?.legacyEntries).toStrictEqual([{ name: '@old/core', prefix: 'core-v', tagCount: 1 }]);
   });
@@ -171,8 +171,8 @@ describe(previewTagPrefixes, () => {
     mockDetectUndeclared.mockReturnValue([]);
     stubTagCounts(git, { 'app-v': ['app-v1.0.0'] });
 
-    const result = previewTagPrefixes(
-      {
+    const result = previewTagPrefixes({
+      config: {
         releases: {
           core: { path: 'packages/core' },
           app: { path: './apps/app', tagPrefix: 'app-v' },
@@ -180,7 +180,7 @@ describe(previewTagPrefixes, () => {
         },
       },
       git,
-    );
+    });
 
     expect(
       result.workspaces.map(({ workspacePath, name, derivedPrefix, derivedTagCount }) => [
@@ -203,7 +203,7 @@ describe(previewTagPrefixes, () => {
     mockDetectUndeclared.mockReturnValue([]);
     stubTagCounts(git, {});
 
-    const result = previewTagPrefixes(undefined, git);
+    const result = previewTagPrefixes({ git });
 
     expect(result.collisions).toStrictEqual([
       { tagPrefix: 'foo-v', workspacePaths: ['packages/a-foo', 'packages/b-foo'] },
@@ -219,7 +219,7 @@ describe(previewTagPrefixes, () => {
     mockDetectUndeclared.mockReturnValue([]);
     stubTagCounts(git, {});
 
-    previewTagPrefixes(config, git);
+    previewTagPrefixes({ config, git });
 
     expect(mockDetectUndeclared).toHaveBeenCalledWith(expect.arrayContaining(['nmr-core-v', 'core-v']), git);
   });
@@ -233,7 +233,7 @@ describe(previewTagPrefixes, () => {
     mockDetectUndeclared.mockReturnValue([]);
     stubTagCounts(git, {});
 
-    previewTagPrefixes(config, git);
+    previewTagPrefixes({ config, git });
 
     expect(mockDetectUndeclared).toHaveBeenCalledWith(expect.arrayContaining(['core-v', 'suite-v']), git);
   });
@@ -242,7 +242,7 @@ describe(previewTagPrefixes, () => {
   it("throws when the workspace doesn't resolve to any package", () => {
     mockDiscoverWorkspaces.mockReturnValue(makeEmptyWorkspace('all-excluded'));
 
-    expect(() => previewTagPrefixes(undefined, git)).toThrow('No workspace package to preview.');
+    expect(() => previewTagPrefixes({ git })).toThrow('No workspace package to preview.');
   });
 
   it('returns detection results as undeclaredCandidates in the preview', () => {
@@ -252,7 +252,7 @@ describe(previewTagPrefixes, () => {
     ]);
     stubTagCounts(git, {});
 
-    const result = previewTagPrefixes(undefined, git);
+    const result = previewTagPrefixes({ git });
 
     expect(result.undeclaredCandidates).toStrictEqual([
       { prefix: 'orphan-v', tagCount: 1, exampleTags: ['orphan-v1.0.0'], suggestedDir: 'orphan' },
@@ -273,7 +273,7 @@ describe(previewTagPrefixes, () => {
       'dead-v': [],
     });
 
-    const result = previewTagPrefixes(config, git);
+    const result = previewTagPrefixes({ config, git });
 
     expect(result.retiredPackages).toStrictEqual([
       { name: '@scope/preflight', tagPrefix: 'preflight-v', successor: 'readyup', tagCount: 3 },
@@ -290,7 +290,7 @@ describe(previewTagPrefixes, () => {
     mockDetectUndeclared.mockReturnValue([]);
     stubTagCounts(git, {});
 
-    previewTagPrefixes(config, git);
+    previewTagPrefixes({ config, git });
 
     expect(mockDetectUndeclared).toHaveBeenCalledWith(expect.arrayContaining(['nmr-core-v', 'preflight-v']), git);
   });
@@ -300,7 +300,7 @@ describe(previewTagPrefixes, () => {
     mockDetectUndeclared.mockReturnValue([]);
     stubTagCounts(git, {});
 
-    const result = previewTagPrefixes({}, git);
+    const result = previewTagPrefixes({ config: {}, git });
 
     expect(result.retiredPackages).toStrictEqual([]);
   });

@@ -49,7 +49,7 @@ export async function createGithubReleaseCommand({
 
   let outcome;
   try {
-    outcome = createGithubReleases(releasableTags, changelogJsonOutputPath, isDryRun, sectionOrder);
+    outcome = createGithubReleases(releasableTags, changelogJsonOutputPath, isDryRun, { sectionOrder });
   } catch (error: unknown) {
     throw prefixUserError('Failed to create GitHub Releases', error);
   }

@@ -28,14 +28,18 @@ const VERSION_PATTERN = /^v\d+\.\d+\.\d+/;
 /** Pattern matching a bare semver suffix like `1.2.3` or `0.10.0-beta.1` (no leading `v`). */
 const SEMVER_SUFFIX_PATTERN = /^\d+\.\d+\.\d+/;
 
-/** Discriminated argument to `resolveReleaseTags`: exactly one of the two keys is meaningful. */
-type ResolveReleaseTagsArgs =
+/**
+ * Argument to `resolveReleaseTags`: `workspaces` selects monorepo mode, and otherwise `singleWorkspace`, when present,
+ * describes the single package. `git` replaces the real client.
+ */
+type ResolveReleaseTagsArgs = (
   | {
       workspaces: readonly WorkspaceConfig[];
       directories?: readonly DirectoryConfig[];
       project?: Pick<ResolvedProjectConfig, 'tagPrefix' | 'name'>;
     }
-  | { singleWorkspace: WorkspaceConfig };
+  | { singleWorkspace?: WorkspaceConfig }
+) & { git?: Git };
 
 /**
  * Resolves release tags pointing at HEAD into publishable package descriptors.
@@ -50,11 +54,12 @@ type ResolveReleaseTagsArgs =
  * Pass `{ singleWorkspace }` for single-package mode: Tags like `v1.2.3` are matched and
  * each has the workspace's `isPublishable` bit derived from `./package.json#private`.
  *
- * The no-arg form is a test-isolation convenience for unit tests that exercise tag
+ * The form without either key is a test-isolation convenience for unit tests that exercise tag
  * matching without needing `isPublishable` propagation; resolved tags default to
  * `isPublishable: true`. Production callers should pass one of the named forms.
  */
-export function resolveReleaseTags(args?: ResolveReleaseTagsArgs, git: Git = realGit): ResolvedTag[] {
+export function resolveReleaseTags(args: ResolveReleaseTagsArgs = {}): ResolvedTag[] {
+  const { git = realGit } = args;
   let tags: string[];
   try {
     tags = git.listTagsAtHead();
@@ -62,9 +67,6 @@ export function resolveReleaseTags(args?: ResolveReleaseTagsArgs, git: Git = rea
     throw asUserError(error);
   }
 
-  if (args === undefined) {
-    return resolveSinglePackageTags(tags);
-  }
   if ('workspaces' in args) {
     return resolveMonorepoTags(tags, args.workspaces, args.directories ?? [], args.project);
   }
@@ -141,8 +143,8 @@ function resolveMonorepoTags(
 /**
  * Matches single-package tags of the form `v{semver}`, warning if multiple are found.
  *
- * `singleWorkspace` is undefined when invoked via the `resolveReleaseTags()` no-arg
- * test form; resolved tags default to `isPublishable: true` in that case.
+ * `singleWorkspace` is undefined when invoked via the `resolveReleaseTags()` form without a mode
+ * key; resolved tags default to `isPublishable: true` in that case.
  */
 function resolveSinglePackageTags(tags: string[], singleWorkspace?: WorkspaceConfig): ResolvedTag[] {
   const matchedTags = tags.filter((tag) => VERSION_PATTERN.test(tag));

@@ -61,7 +61,7 @@ describe(showTagPrefixesCommand, () => {
 
     await showTagPrefixesCommand(RICH_STYLES);
 
-    expect(mockPreview).toHaveBeenCalledWith(config);
+    expect(mockPreview).toHaveBeenCalledWith({ config });
   });
 
   it('forwards the config path to the loader ahead of the repo-type branch', async () => {
@@ -81,7 +81,7 @@ describe(showTagPrefixesCommand, () => {
     const exitCode = await showTagPrefixesCommand(RICH_STYLES);
 
     expect(exitCode).toBe(0);
-    expect(mockPreview).toHaveBeenCalledWith(undefined);
+    expect(mockPreview).toHaveBeenCalledWith({ config: undefined });
     expect(stdioCapture.stdout).toContain('Workspace tag prefixes');
   });
 

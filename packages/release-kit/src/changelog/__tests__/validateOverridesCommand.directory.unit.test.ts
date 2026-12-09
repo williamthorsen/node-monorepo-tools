@@ -28,7 +28,7 @@ describe(validateOverridesCommand, () => {
       const calls: GenerateChangelogOptions[] = [];
       let workspaceFilePaths: string[] = [];
 
-      await validateOverridesCommand(RICH_STYLES, undefined, {
+      await validateOverridesCommand(RICH_STYLES, {
         discoverWorkspaces: () => makeResolvedPackages(['packages/foo']),
         loadValidatedConfig: () =>
           Promise.resolve({

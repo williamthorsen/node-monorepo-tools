@@ -152,7 +152,9 @@ describe('prepareReleaseTargets for a monorepo', () => {
     });
 
     it('titles the synthetic changelog with the configured deps header', () => {
-      const config = stubPropagationWorkspaces({ workTypes: { ...workTypes, deps: { header: '📦 Deps' } } });
+      const config = stubPropagationWorkspaces({
+        overrides: { workTypes: { ...workTypes, deps: { header: '📦 Deps' } } },
+      });
 
       stubHistoryByPrefix({
         'core-v': { previousTag: 'core-v1.0.0', commits: [['fix: bug fix', 'abc123']], bump: 'patch' },
@@ -362,10 +364,12 @@ describe('prepareReleaseTargets for a monorepo', () => {
     });
 
     it('applies an explicit version alongside --force and --bump, which govern the other workspaces', () => {
-      const config = stubPropagationWorkspaces(
-        { workspaces: [makeRoutedWorkspace('core'), makeRoutedWorkspace('app'), makeRoutedWorkspace('util')] },
-        { 'packages/util/package.json': JSON.stringify({ name: '@test/util', version: '0.1.0' }) },
-      );
+      const config = stubPropagationWorkspaces({
+        overrides: {
+          workspaces: [makeRoutedWorkspace('core'), makeRoutedWorkspace('app'), makeRoutedWorkspace('util')],
+        },
+        files: { 'packages/util/package.json': JSON.stringify({ name: '@test/util', version: '0.1.0' }) },
+      });
       stubHistoryByPrefix({
         'core-v': { previousTag: 'core-v1.0.0' },
         'app-v': { previousTag: 'app-v2.0.0' },
@@ -385,11 +389,11 @@ describe('prepareReleaseTargets for a monorepo', () => {
   describe('--only', () => {
     /** Stubs `core`, `app` depending on it, `cli` depending on `app`, and the unrelated `util`. */
     function stubChainWorkspaces(): MonorepoReleaseConfig {
-      return stubPropagationWorkspaces(
-        {
+      return stubPropagationWorkspaces({
+        overrides: {
           workspaces: ['core', 'app', 'cli', 'util'].map((dir) => makeRoutedWorkspace(dir)),
         },
-        {
+        files: {
           'packages/cli/package.json': JSON.stringify({
             name: '@test/cli',
             version: '3.0.0',
@@ -397,7 +401,7 @@ describe('prepareReleaseTargets for a monorepo', () => {
           }),
           'packages/util/package.json': JSON.stringify({ name: '@test/util', version: '0.1.0' }),
         },
-      );
+      });
     }
 
     it('releases every transitive dependent of the named workspaces and leaves the others out', () => {

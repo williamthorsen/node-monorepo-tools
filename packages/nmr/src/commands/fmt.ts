@@ -57,11 +57,7 @@ const MODE_ARGS: Record<FormatMode, string[]> = {
  * success over an empty selection. Every argument after `--` is a pathspec, even one that starts
  * with `-`.
  */
-export async function runFmt(
-  argv: string[],
-  cwd: string = process.cwd(),
-  env: NodeJS.ProcessEnv = process.env,
-): Promise<number> {
+export async function runFmt(argv: string[], cwd: string, env: NodeJS.ProcessEnv = process.env): Promise<number> {
   const command = defineCommand({
     summary: 'Format or check the files that git lists',
     flags: {

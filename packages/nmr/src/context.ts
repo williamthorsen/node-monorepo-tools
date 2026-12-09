@@ -48,11 +48,11 @@ export function findContainingPackageDir(dir: string, workspacePackageDirs: stri
  * that a command needing only git still runs. Throws when `cwd` is in neither.
  */
 export async function resolveContext(
-  cwd?: string,
+  cwd: string,
   options: { findGitToplevel?: (dir: string) => GitResult<string> } = {},
 ): Promise<ResolvedContext> {
   const { findGitToplevel = readGitToplevel } = options;
-  const resolvedCwd = path.resolve(cwd ?? process.cwd());
+  const resolvedCwd = path.resolve(cwd);
   const monorepoRoot = findMonorepoRootOrNothing(resolvedCwd);
 
   if (monorepoRoot === undefined) {

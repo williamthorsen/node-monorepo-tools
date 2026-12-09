@@ -42,7 +42,7 @@ describe(formatCheckText, () => {
 
   it('prints "No known vulnerabilities found." when both scopes are clean', () => {
     const result = makeCheckResult();
-    const output = formatCheckText(result, ['prod', 'dev'], 'rich', FIXED_NOW);
+    const output = formatCheckText(result, ['prod', 'dev'], 'rich', { now: FIXED_NOW });
 
     expect(output).toContain('\u{1F52C} Auditing dependencies ...');
     expect(output).toContain('No known vulnerabilities found.');
@@ -52,7 +52,7 @@ describe(formatCheckText, () => {
 
   it('prints "No known vulnerabilities found." when a single clean scope is audited', () => {
     const result = makeCheckResult();
-    const output = formatCheckText(result, ['prod'], 'rich', FIXED_NOW);
+    const output = formatCheckText(result, ['prod'], 'rich', { now: FIXED_NOW });
 
     expect(output).toContain('\u{1F52C} Auditing prod dependencies ...');
     expect(output).toContain('No known vulnerabilities found.');
@@ -62,13 +62,13 @@ describe(formatCheckText, () => {
 
   it('includes "dev" in the intro banner when only dev is audited', () => {
     const result = makeCheckResult();
-    const output = formatCheckText(result, ['dev'], 'rich', FIXED_NOW);
+    const output = formatCheckText(result, ['dev'], 'rich', { now: FIXED_NOW });
     expect(output).toContain('\u{1F52C} Auditing dev dependencies ...');
   });
 
   it('omits scope name from intro banner when both scopes are audited', () => {
     const result = makeCheckResult();
-    const output = formatCheckText(result, ['prod', 'dev'], 'rich', FIXED_NOW);
+    const output = formatCheckText(result, ['prod', 'dev'], 'rich', { now: FIXED_NOW });
     expect(output).toContain('\u{1F52C} Auditing dependencies ...');
   });
 
@@ -93,7 +93,7 @@ describe(formatCheckText, () => {
       },
     });
 
-    const output = formatCheckText(result, ['prod', 'dev'], 'rich', FIXED_NOW);
+    const output = formatCheckText(result, ['prod', 'dev'], 'rich', { now: FIXED_NOW });
     expect(output).toContain('  \u{1F4E6} prod:');
     expect(output).toContain('  \u{1F527} dev:');
   });
@@ -117,7 +117,7 @@ describe(formatCheckText, () => {
       },
     });
 
-    const output = formatCheckText(result, ['prod', 'dev'], 'rich', FIXED_NOW);
+    const output = formatCheckText(result, ['prod', 'dev'], 'rich', { now: FIXED_NOW });
     expect(output).toContain('  \u{1F4E6} prod:');
     expect(output).toContain('  No known vulnerabilities found.');
     expect(output).toContain('  \u{1F527} dev:');
@@ -136,7 +136,7 @@ describe(formatCheckText, () => {
       },
     });
 
-    const output = formatCheckText(result, ['prod'], 'rich', FIXED_NOW);
+    const output = formatCheckText(result, ['prod'], 'rich', { now: FIXED_NOW });
     expect(output).toContain('Actions:');
     expect(output).toContain('Run `v11y check --prod --verbose` for full report');
     expect(output).toContain('Run `v11y sync` to add the listed vulnerabilities to the allowlist.');
@@ -152,7 +152,7 @@ describe(formatCheckText, () => {
       },
     });
 
-    const output = formatCheckText(result, ['prod'], 'rich', FIXED_NOW);
+    const output = formatCheckText(result, ['prod'], 'rich', { now: FIXED_NOW });
     expect(output).toContain('Actions:');
     expect(output).toContain('Run `v11y sync` to remove stale allowlist entries.');
     expect(output).not.toContain('--verbose');
@@ -168,14 +168,14 @@ describe(formatCheckText, () => {
       },
     });
 
-    const output = formatCheckText(result, ['prod'], 'rich', FIXED_NOW);
+    const output = formatCheckText(result, ['prod'], 'rich', { now: FIXED_NOW });
     expect(output).toContain('Actions:');
     expect(output).toContain('add the listed vulnerabilities to the allowlist and remove stale entries');
   });
 
   it('omits the Actions footer when the allowlist is fully current', () => {
     const result = makeCheckResult();
-    const output = formatCheckText(result, ['prod', 'dev'], 'rich', FIXED_NOW);
+    const output = formatCheckText(result, ['prod', 'dev'], 'rich', { now: FIXED_NOW });
     expect(output).not.toContain('Actions:');
   });
 
@@ -191,7 +191,7 @@ describe(formatCheckText, () => {
       },
     });
 
-    const output = formatCheckText(result, ['prod'], 'rich', FIXED_NOW);
+    const output = formatCheckText(result, ['prod'], 'rich', { now: FIXED_NOW });
     expect(output).toContain('Run `v11y check --prod --verbose` for full report');
     expect(output).not.toContain('v11y sync');
   });
@@ -217,7 +217,7 @@ describe(formatCheckText, () => {
       },
     });
 
-    const output = formatCheckText(result, ['prod', 'dev'], 'rich', FIXED_NOW);
+    const output = formatCheckText(result, ['prod', 'dev'], 'rich', { now: FIXED_NOW });
     expect(output).toContain('Actions:');
     expect(output).toContain('Run `v11y check --verbose` for full report');
     expect(output).toContain('Run `v11y sync` to add the listed vulnerabilities to the allowlist.');
@@ -233,7 +233,7 @@ describe(formatCheckText, () => {
       },
     });
 
-    const output = formatCheckText(result, ['prod', 'dev'], 'rich', FIXED_NOW);
+    const output = formatCheckText(result, ['prod', 'dev'], 'rich', { now: FIXED_NOW });
     expect(output).toContain('Actions:');
     expect(output).toContain('Run `v11y sync` to remove stale allowlist entries.');
     expect(output).not.toContain('--verbose');
@@ -264,7 +264,7 @@ describe(formatCheckText, () => {
       },
     });
 
-    const output = formatCheckText(result, ['prod', 'dev'], 'rich', FIXED_NOW);
+    const output = formatCheckText(result, ['prod', 'dev'], 'rich', { now: FIXED_NOW });
     expect(output).toContain('Actions:');
     expect(output).toContain('add the listed vulnerabilities to the allowlist and remove stale entries');
     expect(output).toContain('Run `v11y check --verbose` for full report');
@@ -275,22 +275,31 @@ describe(formatCheckText, () => {
 
 describe(`${formatCheckText.name} in plain style`, () => {
   it('does not print any pictographic character for multiple scopes', () => {
-    const output = formatCheckText(buildPopulatedCheckResult(), ['prod', 'dev'], 'plain', FIXED_NOW, {
-      dev: 'high',
-      prod: 'moderate',
+    const output = formatCheckText(buildPopulatedCheckResult(), ['prod', 'dev'], 'plain', {
+      now: FIXED_NOW,
+      thresholds: {
+        dev: 'high',
+        prod: 'moderate',
+      },
     });
 
     expect(output).not.toMatch(/\p{Extended_Pictographic}/u);
   });
 
   it('does not print any pictographic character for a single scope', () => {
-    const output = formatCheckText(buildPopulatedCheckResult(), ['prod'], 'plain', FIXED_NOW, { prod: 'moderate' });
+    const output = formatCheckText(buildPopulatedCheckResult(), ['prod'], 'plain', {
+      now: FIXED_NOW,
+      thresholds: { prod: 'moderate' },
+    });
 
     expect(output).not.toMatch(/\p{Extended_Pictographic}/u);
   });
 
   it('states each status in words, aligned across markers', () => {
-    const output = formatCheckText(buildPopulatedCheckResult(), ['prod'], 'plain', FIXED_NOW, { prod: 'moderate' });
+    const output = formatCheckText(buildPopulatedCheckResult(), ['prod'], 'plain', {
+      now: FIXED_NOW,
+      thresholds: { prod: 'moderate' },
+    });
 
     expect(output.split('\n').slice(0, 6)).toStrictEqual([
       'Auditing prod dependencies (threshold: moderate) ...',
@@ -303,9 +312,12 @@ describe(`${formatCheckText.name} in plain style`, () => {
   });
 
   it('labels each scope without a glyph', () => {
-    const output = formatCheckText(buildPopulatedCheckResult(), ['prod', 'dev'], 'plain', FIXED_NOW, {
-      dev: 'high',
-      prod: 'moderate',
+    const output = formatCheckText(buildPopulatedCheckResult(), ['prod', 'dev'], 'plain', {
+      now: FIXED_NOW,
+      thresholds: {
+        dev: 'high',
+        prod: 'moderate',
+      },
     });
 
     expect(output).toContain('\n  prod: (threshold: moderate)\n');
@@ -315,7 +327,10 @@ describe(`${formatCheckText.name} in plain style`, () => {
 
 describe(`${formatCheckText.name} in rich style`, () => {
   it('marks each row with one glyph, its status', () => {
-    const output = formatCheckText(buildPopulatedCheckResult(), ['prod'], 'rich', FIXED_NOW, { prod: 'moderate' });
+    const output = formatCheckText(buildPopulatedCheckResult(), ['prod'], 'rich', {
+      now: FIXED_NOW,
+      thresholds: { prod: 'moderate' },
+    });
 
     expect(output.split('\n').slice(0, 6)).toStrictEqual([
       '\u{1F52C} Auditing prod dependencies (threshold: \u{1F7E0} moderate) ...',

@@ -300,7 +300,7 @@ const it = baseIt
     stack.defer(() => unlinkNodeModules(tree.dir));
 
     const derivedObservations = {
-      optedOut: readObserved(tree, runVitest(tree.dir, ['--config', 'vitest.optout.config.ts'])),
+      optedOut: readObserved(tree, runVitest(tree.dir, { args: ['--config', 'vitest.optout.config.ts'] })),
       supplied: readObserved(tree, runVitest(tree.dir)),
     };
     const ownedStack = stack.move();
@@ -321,7 +321,7 @@ const it = baseIt
     execFileSync('git', ['-C', tree.dir, 'add', '--force', '.netlify/__tests__/forced.test.ts'], { stdio: 'ignore' });
     stack.defer(() => unlinkNodeModules(tree.dir));
 
-    const run = runVitest(tree.dir, ['--reporter=json', '--outputFile=results.json']);
+    const run = runVitest(tree.dir, { args: ['--reporter=json', '--outputFile=results.json'] });
 
     if (run.status !== 0) {
       throw new Error(`fixture run failed with status ${String(run.status)}:\n${run.stdout}\n${run.stderr}`);
@@ -364,7 +364,7 @@ const it = baseIt
     stack.defer(() => unlinkNodeModules(tree.dir));
 
     const derivedObservations = {
-      optedIn: readObserved(tree, runVitest(tree.dir, ['--config', 'vitest.optin.config.ts'])),
+      optedIn: readObserved(tree, runVitest(tree.dir, { args: ['--config', 'vitest.optin.config.ts'] })),
       // The default run does not resolve any alias, so it does not write a report.
       // Its failure is the result under test.
       byDefault: runVitest(tree.dir),
@@ -385,8 +385,11 @@ const it = baseIt
 
     // Each run overwrites the report, so each is read before the next starts.
     const byDefault = readObserved(tree, runVitest(tree.dir));
-    const fromFlag = readObserved(tree, runVitest(tree.dir, ['--maxWorkers=2']));
-    const fromEnv = readObserved(tree, runVitest(tree.dir, ['--maxWorkers=2'], { VITEST_MAX_WORKERS: '1' }));
+    const fromFlag = readObserved(tree, runVitest(tree.dir, { args: ['--maxWorkers=2'] }));
+    const fromEnv = readObserved(
+      tree,
+      runVitest(tree.dir, { args: ['--maxWorkers=2'], env: { VITEST_MAX_WORKERS: '1' } }),
+    );
     const ownedStack = stack.move();
     onCleanup(() => {
       ownedStack.dispose();
@@ -621,13 +624,15 @@ function readTestFileName(result: unknown): string {
 
 /** Runs Vitest in `cwd` with a JSON coverage summary and a JSON report of the collected test files. */
 function runVitestWithCoverage(cwd: string): VitestRun {
-  return runVitest(cwd, [
-    '--coverage',
-    '--coverage.reporter=json-summary',
-    '--coverage.reportsDirectory=coverage',
-    '--reporter=json',
-    '--outputFile=results.json',
-  ]);
+  return runVitest(cwd, {
+    args: [
+      '--coverage',
+      '--coverage.reporter=json-summary',
+      '--coverage.reportsDirectory=coverage',
+      '--reporter=json',
+      '--outputFile=results.json',
+    ],
+  });
 }
 
 // endregion | Helpers

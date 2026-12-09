@@ -11,10 +11,12 @@ const CONFIG = { changelogJson: { ...DEFAULT_CHANGELOG_JSON_CONFIG } };
 describe(buildChangelogEntries, () => {
   it('builds entries from the commits that the history lists for a bare directory path', () => {
     const repo = scaffoldGitRepo();
-    repo.commit('#1 feat: Add the handler', { 'aws/handler.ts': 'export const handler = 1;\n' });
+    repo.commit('#1 feat: Add the handler', { files: { 'aws/handler.ts': 'export const handler = 1;\n' } });
     repo.tag('aws-v1.0.0');
-    const fixHash = repo.commit('#2 fix: Retry the upload', { 'aws/upload.ts': 'export const upload = 2;\n' });
-    repo.commit('#3 feat: Add an unrelated tool', { 'tools/other.ts': 'export const other = 3;\n' });
+    const fixHash = repo.commit('#2 fix: Retry the upload', {
+      files: { 'aws/upload.ts': 'export const upload = 2;\n' },
+    });
+    repo.commit('#3 feat: Add an unrelated tool', { files: { 'tools/other.ts': 'export const other = 3;\n' } });
 
     const history = readReleaseHistory(CONFIG, { tagPrefixes: ['aws-v'], paths: ['aws'] }, realGit);
     const { entries } = buildChangelogEntries(CONFIG, 'aws-v1.1.0', { tagPrefixes: ['aws-v'], paths: ['aws'] });
@@ -87,7 +89,7 @@ describe(readReleaseHistory, () => {
 
   it('returns an empty commit list and an undefined bump when HEAD is on the baseline tag', () => {
     const repo = scaffoldGitRepo();
-    repo.commit('#1 feat: Released', { 'src/released.ts': 'export const released = 1;\n' });
+    repo.commit('#1 feat: Released', { files: { 'src/released.ts': 'export const released = 1;\n' } });
     repo.tag('arrays-v1.0.0');
 
     const history = readHistory(['arrays-v']);
@@ -99,9 +101,9 @@ describe(readReleaseHistory, () => {
 
   it('returns every commit and an undefined previous tag when the repo does not contain a matching tag', () => {
     const repo = scaffoldGitRepo();
-    repo.commit('#1 feat: First', { 'src/first.ts': 'export const first = 1;\n' });
+    repo.commit('#1 feat: First', { files: { 'src/first.ts': 'export const first = 1;\n' } });
     repo.tag('other-v1.0.0');
-    repo.commit('#2 fix: Second', { 'src/second.ts': 'export const second = 2;\n' });
+    repo.commit('#2 fix: Second', { files: { 'src/second.ts': 'export const second = 2;\n' } });
 
     const history = readHistory(['arrays-v']);
 
@@ -111,11 +113,11 @@ describe(readReleaseHistory, () => {
 
   it('names the newest matching tag when several are reachable', () => {
     const repo = scaffoldGitRepo();
-    repo.commit('#1 feat: First', { 'src/first.ts': 'export const first = 1;\n' });
+    repo.commit('#1 feat: First', { files: { 'src/first.ts': 'export const first = 1;\n' } });
     repo.tag('arrays-v1.0.0');
-    repo.commit('#2 feat: Second', { 'src/second.ts': 'export const second = 2;\n' });
+    repo.commit('#2 feat: Second', { files: { 'src/second.ts': 'export const second = 2;\n' } });
     repo.tag('arrays-v1.1.0');
-    repo.commit('#3 fix: Third', { 'src/third.ts': 'export const third = 3;\n' });
+    repo.commit('#3 fix: Third', { files: { 'src/third.ts': 'export const third = 3;\n' } });
 
     const history = readHistory(['arrays-v']);
 
@@ -125,15 +127,20 @@ describe(readReleaseHistory, () => {
 
   it('reports a branch commit merged after the baseline tag', () => {
     const repo = scaffoldGitRepo();
-    repo.commit('#1 internal: Base', { 'src/base.ts': 'export const base = 0;\n' }, { date: '2026-01-01T00:00:00Z' });
+    repo.commit('#1 internal: Base', {
+      files: { 'src/base.ts': 'export const base = 0;\n' },
+      date: '2026-01-01T00:00:00Z',
+    });
     repo.runGit('checkout', '--quiet', '-b', 'feat');
-    repo.commit(
-      '#2 feat: Branch work',
-      { 'src/branch.ts': 'export const branch = 1;\n' },
-      { date: '2026-01-02T00:00:00Z' },
-    );
+    repo.commit('#2 feat: Branch work', {
+      files: { 'src/branch.ts': 'export const branch = 1;\n' },
+      date: '2026-01-02T00:00:00Z',
+    });
     repo.runGit('checkout', '--quiet', 'main');
-    repo.commit('#3 fix: Mainline', { 'src/main.ts': 'export const main = 2;\n' }, { date: '2026-01-03T00:00:00Z' });
+    repo.commit('#3 fix: Mainline', {
+      files: { 'src/main.ts': 'export const main = 2;\n' },
+      date: '2026-01-03T00:00:00Z',
+    });
     repo.tag('arrays-v1.0.0');
     repo.merge('feat', 'Merge feat', { date: '2026-01-04T00:00:00Z' });
 
@@ -147,9 +154,9 @@ describe(readReleaseHistory, () => {
 
   it('searches every listed prefix as a union', () => {
     const repo = scaffoldGitRepo();
-    repo.commit('#1 feat: First', { 'src/first.ts': 'export const first = 1;\n' });
+    repo.commit('#1 feat: First', { files: { 'src/first.ts': 'export const first = 1;\n' } });
     repo.tag('core-v0.2.7');
-    repo.commit('#2 fix: Second', { 'src/second.ts': 'export const second = 2;\n' });
+    repo.commit('#2 fix: Second', { files: { 'src/second.ts': 'export const second = 2;\n' } });
 
     const history = readHistory(['nmr-core-v', 'core-v']);
 
@@ -159,28 +166,28 @@ describe(readReleaseHistory, () => {
 
   it('filters out release commits', () => {
     const repo = scaffoldGitRepo();
-    repo.commit('#1 feat: Released', { 'src/released.ts': 'export const released = 1;\n' });
+    repo.commit('#1 feat: Released', { files: { 'src/released.ts': 'export const released = 1;\n' } });
     repo.tag('arrays-v1.0.0');
-    repo.commit('#2 feat: Add feature', { 'src/feature.ts': 'export const feature = 1;\n' });
-    repo.commit('release: arrays-v1.1.0 strings-v2.0.1', { 'CHANGELOG.md': '# Changelog\n' });
-    repo.commit('#3 fix: Patch bug', { 'src/patch.ts': 'export const patch = 1;\n' });
+    repo.commit('#2 feat: Add feature', { files: { 'src/feature.ts': 'export const feature = 1;\n' } });
+    repo.commit('release: arrays-v1.1.0 strings-v2.0.1', { files: { 'CHANGELOG.md': '# Changelog\n' } });
+    repo.commit('#3 fix: Patch bug', { files: { 'src/patch.ts': 'export const patch = 1;\n' } });
 
     expect(listSubjects(readHistory(['arrays-v']))).toStrictEqual(['#3 fix: Patch bug', '#2 feat: Add feature']);
   });
 
   it('restricts the commits to the given paths', () => {
     const repo = scaffoldGitRepo();
-    repo.commit('#1 feat: Released', { 'src/released.ts': 'export const released = 1;\n' });
+    repo.commit('#1 feat: Released', { files: { 'src/released.ts': 'export const released = 1;\n' } });
     repo.tag('arrays-v1.0.0');
-    repo.commit('#2 feat: In scope', { 'packages/arrays/index.ts': 'export const a = 1;\n' });
-    repo.commit('#3 feat: Out of scope', { 'packages/strings/index.ts': 'export const s = 1;\n' });
+    repo.commit('#2 feat: In scope', { files: { 'packages/arrays/index.ts': 'export const a = 1;\n' } });
+    repo.commit('#3 feat: Out of scope', { files: { 'packages/strings/index.ts': 'export const s = 1;\n' } });
 
     expect(listSubjects(readHistory(['arrays-v'], ['packages/arrays/**']))).toStrictEqual(['#2 feat: In scope']);
   });
 
   it('includes the body of a commit that has one', () => {
     const repo = scaffoldGitRepo();
-    repo.commit('#1 feat: Add a thing\n\nAdds a thing.', { 'src/thing.ts': 'export const thing = 1;\n' });
+    repo.commit('#1 feat: Add a thing\n\nAdds a thing.', { files: { 'src/thing.ts': 'export const thing = 1;\n' } });
 
     const [commit] = readHistory(['arrays-v']).unreleasedReading.commits;
 
@@ -206,7 +213,12 @@ describe(readReleaseHistory, () => {
         '    text: Fixes strings.',
         '```',
       ].join('\n'),
-      { 'packages/arrays/index.ts': 'export const a = 1;\n', 'packages/strings/index.ts': 'export const s = 1;\n' },
+      {
+        files: {
+          'packages/arrays/index.ts': 'export const a = 1;\n',
+          'packages/strings/index.ts': 'export const s = 1;\n',
+        },
+      },
     );
 
     const arraysReading = readRouted('arrays');
@@ -248,10 +260,10 @@ function readRouted(dir: string): ReturnType<typeof readReleaseHistory> {
 
 /** Builds a tagged baseline with two commits above it. */
 function seedTaggedBaseline(repo: GitRepoFixture): void {
-  repo.commit('#1 feat: Released', { 'src/released.ts': 'export const released = 1;\n' });
+  repo.commit('#1 feat: Released', { files: { 'src/released.ts': 'export const released = 1;\n' } });
   repo.tag('arrays-v1.0.0');
-  repo.commit('#2 feat: Newer', { 'src/newer.ts': 'export const newer = 2;\n' });
-  repo.commit('#3 fix: Newest', { 'src/newest.ts': 'export const newest = 3;\n' });
+  repo.commit('#2 feat: Newer', { files: { 'src/newer.ts': 'export const newer = 2;\n' } });
+  repo.commit('#3 fix: Newest', { files: { 'src/newest.ts': 'export const newest = 3;\n' } });
 }
 
 /** Reduces entries to their versions and item descriptions. */

@@ -74,7 +74,10 @@ export interface TagPrefixPreview {
  * tags, and collisions across the successfully derived prefixes. A declared composite's tag prefix counts as known, so
  * that its tags are not reported as undeclared.
  */
-export function previewTagPrefixes(config?: ReleaseKitConfig, git: Git = realGit): TagPrefixPreview {
+export function previewTagPrefixes(
+  options: { config?: ReleaseKitConfig | undefined; git?: Git } = {},
+): TagPrefixPreview {
+  const { config, git = realGit } = options;
   const workspace = discoverWorkspaces();
   if (workspace.kind === 'empty') {
     throw new UserError(`No workspace package to preview. ${describeEmptyWorkspace(workspace)}`);

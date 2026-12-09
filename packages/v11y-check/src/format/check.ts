@@ -45,10 +45,9 @@ export function formatCheckText(
   result: CheckResult,
   scopes: AuditScope[],
   style: OutputStyle,
-  now?: Date,
-  thresholds?: Partial<Record<AuditScope, SeverityThreshold>>,
+  options: { now?: Date; thresholds?: Partial<Record<AuditScope, SeverityThreshold>> | undefined } = {},
 ): string {
-  const effectiveNow = now ?? new Date();
+  const { now = new Date(), thresholds } = options;
   const lines: string[] = [formatIntroBanner(scopes, style, thresholds)];
 
   const hasAnyFindings = scopes.some((scope) => hasFindings(result[scope]));
@@ -63,7 +62,7 @@ export function formatCheckText(
   if (singleScope !== undefined) {
     const scope = singleScope;
     const scopeResult = result[scope];
-    lines.push(...formatScopeFindings(scopeResult, effectiveNow, style));
+    lines.push(...formatScopeFindings(scopeResult, now, style));
     const actionHints = formatActionHints(result, scopes);
     if (actionHints.length > 0) {
       lines.push('', ...actionHints.split('\n').filter((l) => l.length > 0));
@@ -77,7 +76,7 @@ export function formatCheckText(
     const label = formatGlyphLine(V11Y_GLYPHS, style, SCOPE_GLYPH_NAMES[scope], `${SCOPE_NAMES[scope]}:`);
     lines.push(`  ${label}${annotation && ` ${annotation}`}`);
     if (hasFindings(scopeResult)) {
-      lines.push(...formatScopeFindings(scopeResult, effectiveNow, style));
+      lines.push(...formatScopeFindings(scopeResult, now, style));
     } else {
       lines.push('  No known vulnerabilities found.');
     }

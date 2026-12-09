@@ -54,8 +54,8 @@ describe('realGit', () => {
 
     it('reads commits newest first, splitting a multi-line message into subject and body', () => {
       const repo = scaffoldGitRepo();
-      const first = repo.commit('feat: first', { 'a.txt': 'a\n' });
-      const second = repo.commit('fix: second\n\nThe body.\n\nA second paragraph.', { 'b.txt': 'b\n' });
+      const first = repo.commit('feat: first', { files: { 'a.txt': 'a\n' } });
+      const second = repo.commit('fix: second\n\nThe body.\n\nA second paragraph.', { files: { 'b.txt': 'b\n' } });
 
       expect(realGit.readCommits()).toStrictEqual([
         {
@@ -70,8 +70,8 @@ describe('realGit', () => {
 
     it('reads only the commits that touch the given paths', () => {
       const repo = scaffoldGitRepo();
-      repo.commit('feat: a', { 'a/file.txt': 'a\n' });
-      repo.commit('feat: b', { 'b/file.txt': 'b\n' });
+      repo.commit('feat: a', { files: { 'a/file.txt': 'a\n' } });
+      repo.commit('feat: b', { files: { 'b/file.txt': 'b\n' } });
 
       expect(realGit.readCommits(['a']).map((commit) => commit.subject)).toStrictEqual(['feat: a']);
     });
@@ -123,7 +123,7 @@ describe('realGit', () => {
 
     it('reads the porcelain status, empty when the tree is clean', () => {
       const repo = scaffoldGitRepo();
-      repo.commit('chore: first', { 'tracked.txt': 'one\n' });
+      repo.commit('chore: first', { files: { 'tracked.txt': 'one\n' } });
 
       expect(realGit.readStatus()).toBe('');
 
@@ -136,7 +136,7 @@ describe('realGit', () => {
   describe('hasTrackedChanges', () => {
     it('ignores an untracked file', () => {
       const repo = scaffoldGitRepo();
-      repo.commit('chore: first', { 'tracked.txt': 'one\n' });
+      repo.commit('chore: first', { files: { 'tracked.txt': 'one\n' } });
       repo.write('untracked.txt', 'new\n');
 
       expect(realGit.hasTrackedChanges()).toBe(false);
@@ -144,7 +144,7 @@ describe('realGit', () => {
 
     it('reports an unstaged change to a tracked file', () => {
       const repo = scaffoldGitRepo();
-      repo.commit('chore: first', { 'tracked.txt': 'one\n' });
+      repo.commit('chore: first', { files: { 'tracked.txt': 'one\n' } });
       repo.write('tracked.txt', 'two\n');
 
       expect(realGit.hasTrackedChanges()).toBe(true);
@@ -152,7 +152,7 @@ describe('realGit', () => {
 
     it('reports a staged change', () => {
       const repo = scaffoldGitRepo();
-      repo.commit('chore: first', { 'tracked.txt': 'one\n' });
+      repo.commit('chore: first', { files: { 'tracked.txt': 'one\n' } });
       repo.write('staged.txt', 'new\n');
       repo.runGit('add', 'staged.txt');
 

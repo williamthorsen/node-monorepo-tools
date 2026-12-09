@@ -62,9 +62,9 @@ export function prepareMonorepo(
 
 /** Stubs `core` 1.0.0 and `app` 2.0.0 depending on it, beside any other `files`, and returns their config. */
 export function stubPropagationWorkspaces(
-  overrides?: Partial<MonorepoReleaseConfig>,
-  files?: Record<string, string>,
+  options: { files?: Record<string, string>; overrides?: Partial<MonorepoReleaseConfig> } = {},
 ): MonorepoReleaseConfig {
+  const { files, overrides } = options;
   stubFiles({
     'packages/core/package.json': JSON.stringify({ name: '@test/core', version: '1.0.0' }),
     'packages/app/package.json': JSON.stringify({

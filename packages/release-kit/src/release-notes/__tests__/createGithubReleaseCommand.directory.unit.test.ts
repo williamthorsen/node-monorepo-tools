@@ -83,10 +83,9 @@ describe(createGithubReleaseCommand, () => {
       await createGithubReleaseCommand(makeCreateGithubReleaseOptions({ styles: RICH_STYLES }));
 
       expect(silent.warn).not.toHaveBeenCalled();
-      expect(mockCreateGithubReleases).toHaveBeenCalledWith([DIRECTORY_TAG], '.meta/changelog.json', false, [
-        'Bug fixes',
-        'Features',
-      ]);
+      expect(mockCreateGithubReleases).toHaveBeenCalledWith([DIRECTORY_TAG], '.meta/changelog.json', false, {
+        sectionOrder: ['Bug fixes', 'Features'],
+      });
     });
   });
 });

@@ -74,7 +74,7 @@ describe('a run printed by --log', () => {
     // The retention key certifies that a recording describes this presentation environment, which is what a
     // replayed excerpt is held to and what a dated recording is not.
     it('prints a recording made under another presentation environment', async () => {
-      const { exitCode, stdout } = await runNmr(`--log ${COMMAND}`, { COLUMNS: '40', TERM: 'dumb' });
+      const { exitCode, stdout } = await runNmr(`--log ${COMMAND}`, { env: { COLUMNS: '40', TERM: 'dumb' } });
 
       expect(exitCode).toBe(0);
       expect(stdout).toContain(OUTPUT);
@@ -122,7 +122,7 @@ describe('a run printed by --log', () => {
     // A terminal on the null device, so that what the child writes there does not reach the worker's stdout.
     const terminalFd = openSync(devNull, 'w');
     try {
-      await runNmr(COMMAND, {}, { terminalFd });
+      await runNmr(COMMAND, { terminalFd });
     } finally {
       closeSync(terminalFd);
     }
@@ -135,7 +135,7 @@ describe('a run printed by --log', () => {
 
   // A fan-out asks every selected scope, and the delegate marks the scopes to which it fanned out.
   it('reports a gap without failing under a delegate', async () => {
-    const { exitCode, stderr } = await runNmr(`--log ${COMMAND}`, { [RUN_IF_PRESENT_ENV_VAR]: '1' });
+    const { exitCode, stderr } = await runNmr(`--log ${COMMAND}`, { env: { [RUN_IF_PRESENT_ENV_VAR]: '1' } });
 
     expect(exitCode).toBe(0);
     expect(stderr).toContain('nothing has recorded a pass');
@@ -143,7 +143,7 @@ describe('a run printed by --log', () => {
 
   // The refusal points at NMR_DEBUG, so the gate has to have written a note for every reason the cache does not apply.
   it('reports why the cache did not apply to a command with arguments', async () => {
-    const { exitCode, stderr } = await runNmr(`--log ${COMMAND} --project unit`, { NMR_DEBUG: '1' });
+    const { exitCode, stderr } = await runNmr(`--log ${COMMAND} --project unit`, { env: { NMR_DEBUG: '1' } });
 
     expect(exitCode).toBe(1);
     expect(stderr).toContain(`gate disabled: ${COMMAND} was passed arguments`);
@@ -167,8 +167,7 @@ describe('a run printed by --log', () => {
   /** Runs the CLI in-process in the fixture repo and returns what it wrote to each stream. */
   async function runNmr(
     argString: string,
-    extraEnv: Record<string, string> = {},
-    options: { terminalFd?: number } = {},
+    options: { env?: Record<string, string>; terminalFd?: number } = {},
   ): Promise<{ stdout: string; stderr: string; exitCode: number }> {
     const stdoutChunks: Buffer[] = [];
     const stderrChunks: Buffer[] = [];
@@ -184,7 +183,7 @@ describe('a run printed by --log', () => {
     const { exitCode } = await runCli({
       args: argString.split(/\s+/u).filter((argument) => argument.length > 0),
       cwd: repo,
-      env: { ...readAmbientEnv(), ...extraEnv },
+      env: { ...readAmbientEnv(), ...options.env },
       stdout,
       stderr,
     });

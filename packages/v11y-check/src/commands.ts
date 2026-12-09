@@ -128,11 +128,11 @@ export async function checkCommand(
     }
 
     if (options.verbose && !options.isJson) {
-      process.stdout.write(formatCheckVerboseText(checkResult, scopes, options.styles.stdout, undefined, thresholds));
+      process.stdout.write(formatCheckVerboseText(checkResult, scopes, options.styles.stdout, { thresholds }));
     } else if (options.isJson) {
       process.stdout.write(formatCheckJson(checkResult, scopes));
     } else {
-      process.stdout.write(formatCheckText(checkResult, scopes, options.styles.stdout, undefined, thresholds));
+      process.stdout.write(formatCheckText(checkResult, scopes, options.styles.stdout, { thresholds }));
     }
 
     const hasUnallowed = scopes.some((s) => checkResult[s].unallowed.length > 0);

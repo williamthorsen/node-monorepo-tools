@@ -5,6 +5,7 @@ import { disposeOnTestFinished } from '@williamthorsen/toolbelt.vitest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { realGit } from '../../clients/git/git.ts';
+import type { LoadValidatedConfigResult } from '../../config/loadValidatedConfig.ts';
 import type { GenerateChangelogOptions } from '../../tags/getAllTagPrefixes.ts';
 import { makeStubbedCommits } from '../../test-utils/makeStubbedCommits.ts';
 import { makeEmptyWorkspace, makeResolvedPackages, makeSinglePackage } from '../../test-utils/workspace-resolutions.ts';
@@ -99,10 +100,9 @@ describe(formatValidateOverridesResult, () => {
 
 describe(validateOverridesCommand, () => {
   it('returns exit 0 in a single-package layout without any overrides', async () => {
-    const result = await validateOverridesCommand(RICH_STYLES, undefined, {
+    const result = await validateOverridesCommand(RICH_STYLES, {
       discoverWorkspaces: makeSinglePackage,
-      loadValidatedConfig: () =>
-        Promise.resolve({ status: 'missing', configFilePath: '.config/release-kit.config.ts' }),
+      loadValidatedConfig: loadMissingConfig,
       buildEntries: () => buildEntriesFromHashes([]),
       validate: () => ({ errors: [], warnings: [] }),
     });
@@ -112,10 +112,9 @@ describe(validateOverridesCommand, () => {
   // A workspace that doesn't resolve to any package is not single-package mode; reading it as one would validate
   // the root's overrides alone.
   it("returns exit 2 when the workspace doesn't resolve to any package", async () => {
-    const result = await validateOverridesCommand(RICH_STYLES, undefined, {
+    const result = await validateOverridesCommand(RICH_STYLES, {
       discoverWorkspaces: () => makeEmptyWorkspace('all-excluded'),
-      loadValidatedConfig: () =>
-        Promise.resolve({ status: 'missing', configFilePath: '.config/release-kit.config.ts' }),
+      loadValidatedConfig: loadMissingConfig,
       buildEntries: () => buildEntriesFromHashes([]),
       validate: () => ({ errors: [], warnings: [] }),
     });
@@ -125,10 +124,9 @@ describe(validateOverridesCommand, () => {
   });
 
   it('returns exit 1 when validation reports only warnings', async () => {
-    const result = await validateOverridesCommand(RICH_STYLES, undefined, {
+    const result = await validateOverridesCommand(RICH_STYLES, {
       discoverWorkspaces: makeSinglePackage,
-      loadValidatedConfig: () =>
-        Promise.resolve({ status: 'missing', configFilePath: '.config/release-kit.config.ts' }),
+      loadValidatedConfig: loadMissingConfig,
       buildEntries: () => buildEntriesFromHashes([]),
       validate: () => ({ errors: [], warnings: ['file.json: stale key'] }),
     });
@@ -136,10 +134,9 @@ describe(validateOverridesCommand, () => {
   });
 
   it('returns exit 2 when validation reports errors', async () => {
-    const result = await validateOverridesCommand(RICH_STYLES, undefined, {
+    const result = await validateOverridesCommand(RICH_STYLES, {
       discoverWorkspaces: makeSinglePackage,
-      loadValidatedConfig: () =>
-        Promise.resolve({ status: 'missing', configFilePath: '.config/release-kit.config.ts' }),
+      loadValidatedConfig: loadMissingConfig,
       buildEntries: () => buildEntriesFromHashes([]),
       validate: () => ({ errors: ['file.json: ambiguous'], warnings: [] }),
     });
@@ -147,7 +144,7 @@ describe(validateOverridesCommand, () => {
   });
 
   it('returns exit 2 with a config-load failure message', async () => {
-    const result = await validateOverridesCommand(RICH_STYLES, undefined, {
+    const result = await validateOverridesCommand(RICH_STYLES, {
       discoverWorkspaces: makeSinglePackage,
       loadValidatedConfig: () =>
         Promise.resolve({
@@ -163,7 +160,7 @@ describe(validateOverridesCommand, () => {
   });
 
   it('returns exit 2 with an Invalid config message when the loaded config fails validation', async () => {
-    const result = await validateOverridesCommand(RICH_STYLES, undefined, {
+    const result = await validateOverridesCommand(RICH_STYLES, {
       discoverWorkspaces: makeSinglePackage,
       loadValidatedConfig: () =>
         Promise.resolve({
@@ -184,7 +181,7 @@ describe(validateOverridesCommand, () => {
     { label: 'a load failure', problem: { kind: 'load' as const, message: 'boom' } },
     { label: 'a validation failure', problem: { kind: 'validation' as const, errors: ['Config must be an object'] } },
   ])('returns exit 2 on $label, so that the problem kind picks the message alone', async ({ problem }) => {
-    const result = await validateOverridesCommand(RICH_STYLES, undefined, {
+    const result = await validateOverridesCommand(RICH_STYLES, {
       discoverWorkspaces: makeSinglePackage,
       loadValidatedConfig: () =>
         Promise.resolve({ status: 'invalid', configFilePath: '.config/release-kit.config.ts', problem }),
@@ -195,10 +192,9 @@ describe(validateOverridesCommand, () => {
 
   it('passes a project-only scope to validate in single-package mode', async () => {
     let receivedCounts: { workspaceCount: number; projectItemCount: number } | undefined;
-    await validateOverridesCommand(RICH_STYLES, undefined, {
+    await validateOverridesCommand(RICH_STYLES, {
       discoverWorkspaces: makeSinglePackage,
-      loadValidatedConfig: () =>
-        Promise.resolve({ status: 'missing', configFilePath: '.config/release-kit.config.ts' }),
+      loadValidatedConfig: loadMissingConfig,
       buildEntries: () => buildEntriesFromHashes(['hash1', 'hash2']),
       validate: (inputs) => {
         receivedCounts = {
@@ -219,10 +215,9 @@ describe(validateOverridesCommand, () => {
     // An override targeting a hash in a past release (here: 'aabbcc1234') is reported as stale
     // unless the validator receives that release's window.
     let capturedHashes: readonly string[] = [];
-    await validateOverridesCommand(RICH_STYLES, undefined, {
+    await validateOverridesCommand(RICH_STYLES, {
       discoverWorkspaces: makeSinglePackage,
-      loadValidatedConfig: () =>
-        Promise.resolve({ status: 'missing', configFilePath: '.config/release-kit.config.ts' }),
+      loadValidatedConfig: loadMissingConfig,
       buildEntries: () =>
         buildEntriesFromReleases([
           { version: '1.0.0', hashes: ['aabbcc1234567890aabbcc1234567890aabbcc12'] },
@@ -243,10 +238,9 @@ describe(validateOverridesCommand, () => {
 
   it("delivers each item's entry position to the validator", async () => {
     let seenItems: unknown;
-    await validateOverridesCommand(RICH_STYLES, undefined, {
+    await validateOverridesCommand(RICH_STYLES, {
       discoverWorkspaces: makeSinglePackage,
-      loadValidatedConfig: () =>
-        Promise.resolve({ status: 'missing', configFilePath: '.config/release-kit.config.ts' }),
+      loadValidatedConfig: loadMissingConfig,
       buildEntries: () => [
         {
           version: 'validate-only',
@@ -284,12 +278,13 @@ describe(validateOverridesCommand, () => {
     it('reads the named file rather than the default path', async () => {
       tree.write('elsewhere/alternative.config.ts', 'export default { unknownField: true };');
 
-      const namedResult = await validateOverridesCommand(RICH_STYLES, 'elsewhere/alternative.config.ts', {
+      const namedResult = await validateOverridesCommand(RICH_STYLES, {
+        configPath: 'elsewhere/alternative.config.ts',
         discoverWorkspaces: makeSinglePackage,
         buildEntries: () => buildEntriesFromHashes([]),
         validate: () => ({ errors: [], warnings: [] }),
       });
-      const defaultedResult = await validateOverridesCommand(RICH_STYLES, undefined, {
+      const defaultedResult = await validateOverridesCommand(RICH_STYLES, {
         discoverWorkspaces: makeSinglePackage,
         buildEntries: () => buildEntriesFromHashes([]),
         validate: () => ({ errors: [], warnings: [] }),
@@ -301,7 +296,8 @@ describe(validateOverridesCommand, () => {
     });
 
     it('returns exit 2 when the named file does not exist', async () => {
-      const result = await validateOverridesCommand(RICH_STYLES, 'elsewhere/absent.config.ts', {
+      const result = await validateOverridesCommand(RICH_STYLES, {
+        configPath: 'elsewhere/absent.config.ts',
         discoverWorkspaces: makeSinglePackage,
         buildEntries: () => buildEntriesFromHashes([]),
         validate: () => ({ errors: [], warnings: [] }),
@@ -329,10 +325,9 @@ describe(validateOverridesCommand, () => {
       const unreleasedHash = '9988aabbccddeeff9988aabbccddeeff9988aabb';
       writeOverrides({ aabbcc12: { audience: 'skip' } });
 
-      const result = await validateOverridesCommand(RICH_STYLES, undefined, {
+      const result = await validateOverridesCommand(RICH_STYLES, {
         discoverWorkspaces: makeSinglePackage,
-        loadValidatedConfig: () =>
-          Promise.resolve({ status: 'missing', configFilePath: '.config/release-kit.config.ts' }),
+        loadValidatedConfig: loadMissingConfig,
         buildEntries: () =>
           buildEntriesFromReleases([
             { version: '1.0.0', hashes: [pastHash] },
@@ -348,10 +343,9 @@ describe(validateOverridesCommand, () => {
     it('flags an override targeting an unreachable hash as stale', async () => {
       writeOverrides({ deadbeef: { audience: 'skip' } });
 
-      const result = await validateOverridesCommand(RICH_STYLES, undefined, {
+      const result = await validateOverridesCommand(RICH_STYLES, {
         discoverWorkspaces: makeSinglePackage,
-        loadValidatedConfig: () =>
-          Promise.resolve({ status: 'missing', configFilePath: '.config/release-kit.config.ts' }),
+        loadValidatedConfig: loadMissingConfig,
         buildEntries: () =>
           buildEntriesFromReleases([
             { version: '1.0.0', hashes: ['aabbcc1234567890aabbcc1234567890aabbcc12'] },
@@ -367,10 +361,9 @@ describe(validateOverridesCommand, () => {
     it('reports an ambiguous-prefix error with file-path attribution', async () => {
       writeOverrides({ aa: { audience: 'skip' } });
 
-      const result = await validateOverridesCommand(RICH_STYLES, undefined, {
+      const result = await validateOverridesCommand(RICH_STYLES, {
         discoverWorkspaces: makeSinglePackage,
-        loadValidatedConfig: () =>
-          Promise.resolve({ status: 'missing', configFilePath: '.config/release-kit.config.ts' }),
+        loadValidatedConfig: loadMissingConfig,
         buildEntries: () =>
           buildEntriesFromReleases([
             {
@@ -428,10 +421,9 @@ describe(validateOverridesCommand, () => {
         deadbeef: { audience: 'skip' }, // unreachable hash, which must be flagged stale
       });
 
-      const result = await validateOverridesCommand(RICH_STYLES, undefined, {
+      const result = await validateOverridesCommand(RICH_STYLES, {
         discoverWorkspaces: makeSinglePackage,
-        loadValidatedConfig: () =>
-          Promise.resolve({ status: 'missing', configFilePath: '.config/release-kit.config.ts' }),
+        loadValidatedConfig: loadMissingConfig,
       });
 
       // The past-release hash aabbcc12 must not appear in any warning.
@@ -468,7 +460,7 @@ describe(validateOverridesCommand, () => {
     it('passes per-workspace tag prefixes (with legacy identities) and the project tier prefix with the union of workspace paths', async () => {
       const calls: GenerateChangelogOptions[] = [];
 
-      await validateOverridesCommand(RICH_STYLES, undefined, {
+      await validateOverridesCommand(RICH_STYLES, {
         discoverWorkspaces: () => makeResolvedPackages(['packages/foo', 'packages/bar']),
         loadValidatedConfig: () =>
           Promise.resolve({
@@ -539,10 +531,9 @@ describe(validateOverridesCommand, () => {
         'abcdef12:2': { audience: 'skip' },
       });
 
-      const result = await validateOverridesCommand(RICH_STYLES, undefined, {
+      const result = await validateOverridesCommand(RICH_STYLES, {
         discoverWorkspaces: () => makeResolvedPackages(['packages/foo', 'packages/bar']),
-        loadValidatedConfig: () =>
-          Promise.resolve({ status: 'missing', configFilePath: '.config/release-kit.config.ts' }),
+        loadValidatedConfig: loadMissingConfig,
       });
 
       expect(result.message).toContain("'abcdef12:2'");
@@ -553,7 +544,7 @@ describe(validateOverridesCommand, () => {
     it('scopes the project tier to a declared project.paths', async () => {
       const calls: GenerateChangelogOptions[] = [];
 
-      await validateOverridesCommand(RICH_STYLES, undefined, {
+      await validateOverridesCommand(RICH_STYLES, {
         discoverWorkspaces: () => makeResolvedPackages(['packages/foo', 'packages/bar']),
         loadValidatedConfig: () =>
           Promise.resolve({
@@ -601,6 +592,11 @@ function buildEntriesFromReleases(specs: { version: string; hashes: string[] }[]
       },
     ],
   }));
+}
+
+/** Reports the config file as absent, which leaves every setting at its default. */
+function loadMissingConfig(): Promise<LoadValidatedConfigResult> {
+  return Promise.resolve({ status: 'missing', configFilePath: '.config/release-kit.config.ts' });
 }
 
 // endregion | Helpers

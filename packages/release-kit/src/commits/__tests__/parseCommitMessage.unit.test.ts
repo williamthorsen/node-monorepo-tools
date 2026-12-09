@@ -295,7 +295,7 @@ describe(parseCommitMessage, () => {
 
     it('resolves scope aliases in conventional format', () => {
       const aliases: Record<string, string> = { api: 'backend-api' };
-      const result = parseCommitMessage('fix(api): fix timeout', 'cc5', workTypes, aliases);
+      const result = parseCommitMessage('fix(api): fix timeout', 'cc5', workTypes, { scopeAliases: aliases });
       expect(result).toStrictEqual({
         message: 'fix(api): fix timeout',
         hash: 'cc5',
@@ -342,7 +342,7 @@ describe(parseCommitMessage, () => {
     };
 
     it('resolves a scope alias to its canonical name', () => {
-      const result = parseCommitMessage('api|fix: fix timeout', 'ws1', workTypes, aliases);
+      const result = parseCommitMessage('api|fix: fix timeout', 'ws1', workTypes, { scopeAliases: aliases });
       expect(result).toStrictEqual({
         message: 'api|fix: fix timeout',
         hash: 'ws1',
@@ -354,7 +354,7 @@ describe(parseCommitMessage, () => {
     });
 
     it('passes through an unknown scope unchanged', () => {
-      const result = parseCommitMessage('mobile|feat: add splash screen', 'ws2', workTypes, aliases);
+      const result = parseCommitMessage('mobile|feat: add splash screen', 'ws2', workTypes, { scopeAliases: aliases });
       expect(result).toStrictEqual({
         message: 'mobile|feat: add splash screen',
         hash: 'ws2',
@@ -378,7 +378,7 @@ describe(parseCommitMessage, () => {
     });
 
     it('resolves scope alias with breaking change marker', () => {
-      const result = parseCommitMessage('web|feat!: redesign layout', 'ws4', workTypes, aliases);
+      const result = parseCommitMessage('web|feat!: redesign layout', 'ws4', workTypes, { scopeAliases: aliases });
       expect(result).toStrictEqual({
         message: 'web|feat!: redesign layout',
         hash: 'ws4',

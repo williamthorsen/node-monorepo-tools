@@ -109,12 +109,12 @@
           "path": "../../nmr-core/dist/esm/git/gitOutputLimit.js"
         },
         {
-          "hash": "04d4495a",
+          "hash": "fd34800d",
           "kind": "module",
           "path": "../../nmr-core/dist/esm/git/hashWorkingTree.js"
         },
         {
-          "hash": "6734717f",
+          "hash": "f2e79d29",
           "kind": "module",
           "path": "../../nmr-core/dist/esm/git/runGit.js"
         },
@@ -313,12 +313,12 @@
           "path": "../../nmr-core/dist/esm/git/gitOutputLimit.js"
         },
         {
-          "hash": "04d4495a",
+          "hash": "fd34800d",
           "kind": "module",
           "path": "../../nmr-core/dist/esm/git/hashWorkingTree.js"
         },
         {
-          "hash": "6734717f",
+          "hash": "f2e79d29",
           "kind": "module",
           "path": "../../nmr-core/dist/esm/git/runGit.js"
         },

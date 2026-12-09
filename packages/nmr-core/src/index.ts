@@ -22,7 +22,7 @@ export { writeFileWithCheck } from './files/writeFileWithCheck.ts';
 export { GIT_OUTPUT_LIMIT_BYTES } from './git/gitOutputLimit.ts';
 export type { WorkingTreeHashResult } from './git/hashWorkingTree.ts';
 export { hashWorkingTree, readHeadSha } from './git/hashWorkingTree.ts';
-export type { GitResult } from './git/runGit.ts';
+export type { GitResult, RunGitOptions } from './git/runGit.ts';
 export { runGit } from './git/runGit.ts';
 export { isRecord } from './portable/isRecord.ts';
 export type {

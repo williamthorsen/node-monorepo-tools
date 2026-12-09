@@ -35,6 +35,8 @@ export interface ParseCommitMessageOptions {
   breakingPolicies?: Record<string, BreakingPolicy>;
   /** Receives policy-violation notifications. See {@link PolicyViolationHandler}. */
   onPolicyViolation?: PolicyViolationHandler;
+  /** Maps a scope alias to its canonical scope; a scope without an entry is kept as written. */
+  scopeAliases?: Record<string, string> | undefined;
 }
 
 /**
@@ -42,7 +44,7 @@ export interface ParseCommitMessageOptions {
  *
  * Reads the first line through change-grammar's `pipedScope` template (`scope|type: description`, the scope optional),
  * then its `conventionalCommits` template (`type(scope): description`), and takes the first match. Types and aliases
- * resolve against `workTypes`, ignoring case; scope aliases resolve when a `scopeAliases` map is provided. Detects
+ * resolve against `workTypes`, ignoring case; scope aliases resolve through `options.scopeAliases`. Detects
  * breaking changes via the subject's `!` or `BREAKING CHANGE:` in the message.
  *
  * `!`-policy enforcement is **release-time tolerant**: When the resolved type's policy
@@ -53,9 +55,9 @@ export function parseCommitMessage(
   message: string,
   hash: string,
   workTypes: Record<string, WorkTypeConfig>,
-  scopeAliases?: Record<string, string>,
-  options?: ParseCommitMessageOptions,
+  options: ParseCommitMessageOptions = {},
 ): ParsedCommit | undefined {
+  const { scopeAliases } = options;
   const firstLine = message.split('\n', 1)[0] ?? '';
   const record = parseSubject(firstLine, workTypes);
   if (record?.type === undefined || record.title === undefined) {
@@ -68,8 +70,8 @@ export function parseCommitMessage(
     resolvedType: record.type,
     hasPrefixBreaking: record.breaking === true,
     hasFooterBreaking: message.includes('BREAKING CHANGE:'),
-    policy: options?.breakingPolicies?.[record.type] ?? 'optional',
-    onPolicyViolation: options?.onPolicyViolation,
+    policy: options.breakingPolicies?.[record.type] ?? 'optional',
+    onPolicyViolation: options.onPolicyViolation,
   });
 
   const rawScope = record.scope;
