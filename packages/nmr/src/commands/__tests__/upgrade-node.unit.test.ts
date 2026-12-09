@@ -118,7 +118,13 @@ describe(runUpgradeNode, () => {
     expect(run.stderr).toBe('');
     expect(JSON.parse(run.stdout)).toStrictEqual({
       files: [
-        { status: 'update-available', path: 'a.tool-versions', pin: '24.22.1', target: '24.22.2', heldBack: '24.22.3' },
+        {
+          status: 'update-available',
+          path: 'a.tool-versions',
+          pin: '24.22.1',
+          target: '24.22.2',
+          heldBack: [{ version: '24.22.3', reason: 'node-build does not define it yet.' }],
+        },
         {
           status: 'failed',
           path: 'b.tool-versions',

@@ -7,12 +7,16 @@ import { formatGlyphLine, isRecord, type OutputStyle } from '@williamthorsen/nmr
 import { describeError } from '@williamthorsen/toolbelt.errors';
 
 import { NMR_GLYPHS } from '../glyphs.ts';
+import { PLAIN_VERSION_PATTERN } from '../helpers/plain-version.ts';
 
 /**
  * Prefix of node-build's definition files on the branch from which asdf-nodejs updates node-build before an install.
  * A version is installable through asdf once a file named for it exists here.
  */
 export const NODE_BUILD_DEFINITION_URL = 'https://raw.githubusercontent.com/nodenv/node-build/main/share/node-build/';
+
+/** The reason reported for the newest release that node-build does not define yet. */
+export const NODE_BUILD_HOLD_REASON = 'node-build does not define it yet.';
 
 /** Node's release index, which lists every release with its version and its UTC release day. */
 export const NODE_RELEASE_INDEX_URL = 'https://nodejs.org/dist/index.json';
@@ -30,13 +34,13 @@ const FETCH_TIMEOUT_MS = 10_000;
 /** Matches the first `nodejs` entry of `.tool-versions`, capturing its first version up to any comment. */
 const NODEJS_ENTRY_PATTERN = /^[ \t]*nodejs[ \t]+([^\s#]+)/m;
 
-const PLAIN_VERSION_PATTERN = /^\d+\.\d+\.\d+$/;
-
 const RELEASE_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 export interface CheckNodePinOptions {
   /** Returns the parsed release index. Injected by tests; defaults to fetching `NODE_RELEASE_INDEX_URL`. */
   fetchReleases?: () => Promise<unknown>;
+  /** Releases that the check never proposes, each mapped to the reason for holding it. */
+  holds?: Readonly<Record<string, string>>;
   /**
    * Reports whether node-build defines a version. Injected by tests; defaults to requesting the version's file under
    * `NODE_BUILD_DEFINITION_URL`.
@@ -55,6 +59,8 @@ export interface CheckNodePinOptions {
 export interface EvaluateNodePinOptions {
   /** The directory against which a relative path resolves. */
   cwd: string;
+  /** Releases that the check never proposes, each mapped to the reason for holding it. */
+  holds?: Readonly<Record<string, string>>;
   /** The current time, against which the soak is measured. Defaults to the present. */
   now?: Date;
   shouldWrite: boolean;
@@ -71,12 +77,18 @@ export type NodePinFailureReason =
   | 'read-failed'
   | 'write-failed';
 
+/** A release newer than the proposed one that the check passed over, with the reason. */
+export interface NodePinHold {
+  version: string;
+  reason: string;
+}
+
 /** The outcome of checking the `nodejs` pin of one `.tool-versions` file, identified by its path as given. */
 export type NodePinResult =
-  | { status: 'current'; path: string; pin: string; heldBack?: string }
+  | { status: 'current'; path: string; pin: string; heldBack?: NodePinHold[] }
   | { status: 'failed'; path: string; pin?: string; reason: NodePinFailureReason; detail: string }
   | { status: 'skipped'; path: string; pin: string; reason: 'unsupported-pin' }
-  | { status: 'update-available' | 'updated'; path: string; pin: string; target: string; heldBack?: string };
+  | { status: 'update-available' | 'updated'; path: string; pin: string; target: string; heldBack?: NodePinHold[] };
 
 /** The release index and node-build definitions that a run reads, each fetched at most once per version. */
 export interface NodePinSources {
@@ -86,8 +98,9 @@ export interface NodePinSources {
 
 /**
  * Reports the newest release in the major line of the `nodejs` pin in `dir`'s `.tool-versions` that is newer than
- * the pin, at least 24 hours old, and defined by node-build, and rewrites the pin to it when `shouldWrite` is set.
- * Reports the newest newer release that node-build does not define yet as held back.
+ * the pin, at least 24 hours old, not held, and defined by node-build, and rewrites the pin to it when `shouldWrite`
+ * is set. Reports each newer held release, and the newest newer release that node-build does not define yet, as
+ * held back.
  *
  * Reports nothing when the file or its `nodejs` entry is absent, or when the pin is current. Every failure is a
  * warning, so that the check never fails the upgrade that runs it.
@@ -96,12 +109,13 @@ export async function checkNodePin(dir: string, options: CheckNodePinOptions): P
   const stderr = options.stderr ?? process.stderr;
   const result = await evaluateNodePin(TOOL_VERSIONS_FILE, {
     cwd: dir,
+    ...(options.holds && { holds: options.holds }),
     ...(options.now && { now: options.now }),
     shouldWrite: options.shouldWrite,
     sources: createNodePinSources(options),
   });
 
-  if (result.status === 'current' && result.heldBack === undefined) return;
+  if (result.status === 'current' && (result.heldBack ?? []).length === 0) return;
   if (result.status === 'failed') {
     if (result.reason === 'missing-file' || result.reason === 'no-nodejs-entry') return;
   } else if (options.isSilent) {
@@ -138,7 +152,7 @@ export function createNodePinSources(overrides: Partial<NodePinSources> = {}): N
 
 /**
  * Checks the `nodejs` pin of the `.tool-versions` file at `filePath` against the newest release in its major line
- * that is at least 24 hours old and defined by node-build, rewriting the pin under `shouldWrite`. Never prints and
+ * that is at least 24 hours old, not held, and defined by node-build, rewriting the pin under `shouldWrite`. Never prints and
  * never throws for a failure that it anticipates; it returns the failure instead.
  */
 export async function evaluateNodePin(filePath: string, options: EvaluateNodePinOptions): Promise<NodePinResult> {
@@ -171,16 +185,15 @@ export async function evaluateNodePin(filePath: string, options: EvaluateNodePin
   }
 
   const candidates = selectNodeUpgradeCandidates(pin, releases, options.now ?? new Date());
-  let target: string | undefined;
+  let selection: { heldBack: NodePinHold[]; target: string | undefined };
   try {
-    target = await findNewestDefined(candidates, options.sources.isNodeBuildDefined);
+    selection = await selectTarget(candidates, options.holds ?? {}, options.sources.isNodeBuildDefined);
   } catch (error: unknown) {
     return fail('node-build-unreachable', `${NODE_BUILD_DEFINITION_URL} is unreachable (${describeError(error)})`, pin);
   }
 
-  const newest = candidates[0];
-  const heldBack = newest === target ? undefined : newest;
-  const heldBackField = heldBack === undefined ? {} : { heldBack };
+  const { heldBack, target } = selection;
+  const heldBackField = heldBack.length === 0 ? {} : { heldBack };
   if (target === undefined) return { status: 'current', path: filePath, pin, ...heldBackField };
   if (!options.shouldWrite) return { status: 'update-available', path: filePath, pin, target, ...heldBackField };
 
@@ -214,8 +227,8 @@ export function renderNodePinText(result: NodePinResult, options: { shouldReport
       lines.push(`Updated nodejs ${result.pin} → ${result.target} in ${result.path}.`);
       break;
   }
-  if (result.heldBack !== undefined) {
-    lines.push(`nodejs ${result.heldBack} is held back: node-build does not define it yet.`);
+  for (const hold of result.heldBack ?? []) {
+    lines.push(`nodejs ${hold.version} is held back: ${hold.reason}`);
   }
   return lines;
 }
@@ -265,17 +278,6 @@ async function fetchNodeReleaseIndex(): Promise<unknown> {
   return body;
 }
 
-/** Returns the first of the newest-first `candidates` that node-build defines, probing them in order. */
-async function findNewestDefined(
-  candidates: readonly string[],
-  isDefined: (version: string) => Promise<boolean>,
-): Promise<string | undefined> {
-  for (const candidate of candidates) {
-    if (await isDefined(candidate)) return candidate;
-  }
-  return undefined;
-}
-
 /** Returns the first version of the first `nodejs` entry and its offset in `content`, if the file has one. */
 function findNodePin(content: string): { start: number; version: string } | undefined {
   const match = NODEJS_ENTRY_PATTERN.exec(content);
@@ -306,6 +308,32 @@ async function requestNodeBuildDefinition(version: string): Promise<boolean> {
   if (response.status === 404) return false;
   if (response.status !== 200) throw new Error(`HTTP ${response.status}`);
   return true;
+}
+
+/**
+ * Returns the first of the newest-first `candidates` that is not held and that node-build defines, and the releases
+ * passed over on the way: every held one, and the first that node-build does not define. A held release is not
+ * probed.
+ */
+async function selectTarget(
+  candidates: readonly string[],
+  holds: Readonly<Record<string, string>>,
+  isDefined: (version: string) => Promise<boolean>,
+): Promise<{ heldBack: NodePinHold[]; target: string | undefined }> {
+  const heldBack: NodePinHold[] = [];
+  let hasUndefinedHold = false;
+  for (const candidate of candidates) {
+    const reason = holds[candidate];
+    if (reason !== undefined) {
+      heldBack.push({ version: candidate, reason });
+    } else if (await isDefined(candidate)) {
+      return { heldBack, target: candidate };
+    } else if (!hasUndefinedHold) {
+      heldBack.push({ version: candidate, reason: NODE_BUILD_HOLD_REASON });
+      hasUndefinedHold = true;
+    }
+  }
+  return { heldBack, target: undefined };
 }
 
 // endregion | Helpers
