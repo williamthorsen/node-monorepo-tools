@@ -131,6 +131,19 @@ const DEFAULTS_FILES: Record<string, string> = {
   'src/node_modules/@fixture/deep/src/index.ts': 'export const entry: string = "source";\n',
   'src/node_modules/@fixture/deep/dist/default.js': 'export const entry = "default";\n',
 
+  // A dependency listing a `module` entry ahead of `node`, whose `module` build is not valid Node ESM: Its
+  // extensionless relative import fails to load as soon as Node receives the `module` condition.
+  'src/node_modules/@fixture/module-first/package.json': JSON.stringify({
+    name: '@fixture/module-first',
+    private: true,
+    type: 'module',
+    exports: { '.': { module: './dist-es/index.js', node: './dist/node.js', default: './dist/default.js' } },
+  }),
+  'src/node_modules/@fixture/module-first/dist-es/index.js': 'export { entry } from "./entry";\n',
+  'src/node_modules/@fixture/module-first/dist-es/entry.js': 'export const entry = "module";\n',
+  'src/node_modules/@fixture/module-first/dist/default.js': 'export const entry = "default";\n',
+  'src/node_modules/@fixture/module-first/dist/node.js': 'export const entry = "node";\n',
+
   'src/__tests__/defaults.test.ts': [
     "import { writeFileSync } from 'node:fs';",
     '',
@@ -138,12 +151,14 @@ const DEFAULTS_FILES: Record<string, string> = {
     '',
     "import { entry } from '@fixture/dep';",
     "import { entry as transitiveEntry } from '@fixture/client';",
+    "import { entry as moduleFirstEntry } from '@fixture/module-first';",
     '',
     "it('records the entries it resolved and the git configuration it inherited', () => {",
     `  writeFileSync(`,
     `    new URL(${JSON.stringify(`../../${OBSERVED_LOG}`)}, import.meta.url),`,
     '    JSON.stringify({',
     '      entry,',
+    '      moduleFirstEntry,',
     '      transitiveEntry,',
     '      gitAttrNoSystem: process.env.GIT_ATTR_NOSYSTEM,',
     '      gitConfigCount: process.env.GIT_CONFIG_COUNT,',
@@ -456,9 +471,9 @@ describe('composed option layers, run for real', { timeout: 120_000 }, () => {
 });
 
 describe('the defaults supplied by the factory, run for real', { timeout: 120_000 }, () => {
-  // This run exercises only `source`. The unit test's pin against `vite`'s exports verifies that the emitted list
-  // also includes Vite's defaults: A replaced list still resolves `node` and `development` under Vitest, so a run
-  // here cannot tell a complete list from a narrowed one.
+  // This run exercises only `source` and `module`. The unit test's pin against the defaults verifies the rest of the
+  // emitted list: A replaced list still resolves `node` and `development` under Vitest, so a run here cannot tell a
+  // complete list from a narrowed one.
   it('resolves a linked dependency through its source condition', ({ defaults }) => {
     expect(defaults.supplied).toMatchObject({ entry: 'source' });
   });
@@ -467,6 +482,12 @@ describe('the defaults supplied by the factory, run for real', { timeout: 120_00
   // all, because Node refuses to strip the types from the entry that it then selects under `node_modules`.
   it('leaves a dependency under node_modules to resolve without the source condition', ({ defaults }) => {
     expect(defaults.supplied).toMatchObject({ transitiveEntry: 'default' });
+  });
+
+  // The run's own success is half the assertion here too: If Node receives the `module` condition, the import fails to
+  // load at all, because Node cannot resolve the extensionless import inside the `module` entry.
+  it('keeps the module condition out of the resolution that Node performs', ({ defaults }) => {
+    expect(defaults.supplied).toMatchObject({ moduleFirstEntry: 'node' });
   });
 
   it('isolates git in the test process', ({ defaults }) => {
@@ -489,10 +510,10 @@ describe('the defaults supplied by the factory, run for real', { timeout: 120_00
   // same tree resolves the `node` entry, which also proves that `node` was in the emitted list. The dependency under
   // `node_modules` resolves the same either way, because the flag never applied to it.
   //
-  // The report contains the two entries alone because an unset variable does not serialize to any key, so the
+  // The report contains the three entries alone because an unset variable does not serialize to any key, so the
   // absent eleven are the assertion that nothing set them.
   it('falls back to the node entry and the ambient git configuration when both defaults are off', ({ defaults }) => {
-    expect(defaults.optedOut).toStrictEqual({ entry: 'node', transitiveEntry: 'default' });
+    expect(defaults.optedOut).toStrictEqual({ entry: 'node', moduleFirstEntry: 'node', transitiveEntry: 'default' });
   });
 });
 

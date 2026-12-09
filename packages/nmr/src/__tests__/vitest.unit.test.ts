@@ -170,12 +170,14 @@ describe(defineVitestConfig, () => {
 
   // Because Vitest turns the server list into `--conditions` flags on the worker process, an entry here applies to
   // every package that Node resolves natively. `source` is therefore resolved by a plugin rather than named here, and
-  // what remains is Vite's own defaults, composed from its exports so that a release changing either list fails here.
-  it("emits Vite's default conditions for each environment, and does not add any condition of its own", () => {
+  // the server list withholds `module`. What remains is Vitest's defaults, composed from Vite's exports so that a
+  // release changing either list fails here.
+  it("emits Vitest's default conditions for each environment, and does not add any condition of its own", () => {
     const config = defineVitestConfig();
 
     expect(config.resolve?.conditions).toStrictEqual(CLIENT_CONDITIONS);
     expect(config.ssr?.resolve?.conditions).toStrictEqual(SERVER_CONDITIONS);
+    expect(config.ssr?.resolve?.conditions).not.toContain('module');
     expect(config.resolve?.conditions).not.toContain('source');
     expect(config.ssr?.resolve?.conditions).not.toContain('source');
   });
