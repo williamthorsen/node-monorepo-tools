@@ -209,6 +209,31 @@ export async function evaluateNodePin(filePath: string, options: EvaluateNodePin
   return { status: 'updated', path: filePath, pin, target, ...heldBackField };
 }
 
+/** A file to check: its path as reported, and the directory against which that path resolves. */
+export interface NodePinTarget {
+  cwd: string;
+  path: string;
+}
+
+/**
+ * Evaluates each target in order through `evaluateNodePin`, sharing `options.sources`, and checks a file reached
+ * through two targets once.
+ */
+export async function evaluateNodePinFiles(
+  targets: readonly NodePinTarget[],
+  options: Omit<EvaluateNodePinOptions, 'cwd'>,
+): Promise<NodePinResult[]> {
+  const seen = new Set<string>();
+  const results: NodePinResult[] = [];
+  for (const target of targets) {
+    const absolutePath = path.resolve(target.cwd, target.path);
+    if (seen.has(absolutePath)) continue;
+    seen.add(absolutePath);
+    results.push(await evaluateNodePin(target.path, { ...options, cwd: target.cwd }));
+  }
+  return results;
+}
+
 /**
  * Returns the report lines for `result`, the line for a current pin only under `shouldReportCurrent`. A failure
  * renders as a `WARN:` line.
