@@ -8,8 +8,9 @@ import { describeError } from '@williamthorsen/toolbelt.errors';
 
 import { NMR_GLYPHS } from '../glyphs.ts';
 import { PLAIN_VERSION_PATTERN } from '../helpers/plain-version.ts';
-import { loadNodeVersionPinConfig } from './loadNodeVersionPinConfig.ts';
+import { loadNodeVersionPinConfig, type NodeVersionPinSettings } from './loadNodeVersionPinConfig.ts';
 import { findNodePin } from './nodejs-entry.ts';
+import { resolveNodePinFiles } from './resolveNodePinFiles.ts';
 
 /**
  * Prefix of node-build's definition files on the branch from which asdf-nodejs updates node-build before an install.
@@ -99,34 +100,38 @@ export interface NodePinSources {
 }
 
 /**
- * Reports the newest release in the major line of the `nodejs` pin in `dir`'s `.tool-versions` that is newer than
- * the pin, at least 24 hours old, not held, and defined by node-build, and rewrites the pin to it when `shouldWrite`
- * is set. Reports each newer held release, and the newest newer release that node-build does not define yet, as
- * held back.
+ * Reports the newest release in the major line of each checked `nodejs` pin that is newer than the pin, at least 24
+ * hours old, not held, and defined by node-build, and rewrites the pin to it when `shouldWrite` is set. Reports each
+ * newer held release, and the newest newer release that node-build does not define yet, as held back.
  *
- * Reports nothing when the file or its `nodejs` entry is absent, or when the pin is current and nothing is held
- * back. Every failure of the check is a warning, so that it never fails the upgrade that runs it; a config that fails
- * to load throws.
+ * At the monorepo root, it checks the files that the root config's `nodeVersionPin.files` declares; elsewhere, or
+ * when none are declared, `dir`'s `.tool-versions`. Reports nothing for a pin that is current with nothing held back,
+ * or for an undeclared file that is absent or lacks a `nodejs` entry. Every failure of the check is a warning, so
+ * that it never fails the upgrade that runs it; a config that fails to load throws.
  */
 export async function checkNodePin(dir: string, options: CheckNodePinOptions): Promise<void> {
   const stderr = options.stderr ?? process.stderr;
-  const result = await evaluateNodePin(TOOL_VERSIONS_FILE, {
-    cwd: dir,
-    holds: options.holds ?? (await loadNodeVersionPinConfig(dir)).holds,
+  const settings = await loadNodeVersionPinConfig(dir);
+  const { declaredLiterals, targets } = selectCheckTargets(dir, settings);
+  const results = await evaluateNodePinFiles(targets, {
+    holds: options.holds ?? settings.holds,
     ...(options.now && { now: options.now }),
     shouldWrite: options.shouldWrite,
     sources: createNodePinSources(options),
   });
 
-  if (result.status === 'current' && (result.heldBack ?? []).length === 0) return;
-  if (result.status === 'failed') {
-    if (result.reason === 'missing-file' || result.reason === 'no-nodejs-entry') return;
-  } else if (options.isSilent) {
-    return;
-  }
-  const lines = renderNodePinText(result, { shouldReportCurrent: false });
-  for (const line of lines) {
-    stderr.write(`${formatGlyphLine(NMR_GLYPHS, options.style, 'pin', line)}\n`);
+  for (const result of results) {
+    if (result.status === 'current' && (result.heldBack ?? []).length === 0) continue;
+    if (result.status === 'failed') {
+      const isAbsenceFailure = result.reason === 'missing-file' || result.reason === 'no-nodejs-entry';
+      if (isAbsenceFailure && !declaredLiterals.has(result.path)) continue;
+    } else if (options.isSilent) {
+      continue;
+    }
+    const lines = renderNodePinText(result, { shouldReportCurrent: false });
+    for (const line of lines) {
+      stderr.write(`${formatGlyphLine(NMR_GLYPHS, options.style, 'pin', line)}\n`);
+    }
   }
 }
 
@@ -329,6 +334,26 @@ async function requestNodeBuildDefinition(version: string): Promise<boolean> {
   if (response.status === 404) return false;
   if (response.status !== 200) throw new Error(`HTTP ${response.status}`);
   return true;
+}
+
+/**
+ * Returns the files that the pre-upgrade check covers in `dir`, and the declared literal paths among them: the files
+ * that the root config declares when `dir` is the monorepo root, else `dir`'s `.tool-versions`.
+ */
+function selectCheckTargets(
+  dir: string,
+  settings: NodeVersionPinSettings,
+): { declaredLiterals: ReadonlySet<string>; targets: NodePinTarget[] } {
+  const { files, monorepoRoot } = settings;
+  // Compare real paths, so that a root reached through a symlink still counts as the root.
+  if (files === undefined || monorepoRoot === undefined || fs.realpathSync(dir) !== fs.realpathSync(monorepoRoot)) {
+    return { declaredLiterals: new Set(), targets: [{ cwd: dir, path: TOOL_VERSIONS_FILE }] };
+  }
+  const resolved = resolveNodePinFiles(files, monorepoRoot);
+  return {
+    declaredLiterals: new Set(resolved.filter((file) => file.isDeclaredLiteral).map((file) => file.path)),
+    targets: resolved.map((file) => ({ cwd: monorepoRoot, path: file.path })),
+  };
 }
 
 /**
