@@ -190,6 +190,19 @@ describe(checkNodePin, () => {
     expect(tree.read('.tool-versions')).toBe('nodejs 24.22.2\n');
   });
 
+  it('holds the releases that the root config of the containing monorepo declares, unless given holds', async () => {
+    const tree = disposeOnTestFinished(
+      createTempTree({
+        'pnpm-workspace.yaml': "packages:\n  - 'packages/*'\n",
+        '.config/nmr.config.ts': "export default { nodeVersionPin: { holds: { '24.22.3': 'from the config' } } };\n",
+        '.tool-versions': 'nodejs 24.22.1\n',
+      }),
+    );
+
+    await expect(runCheck(tree.dir)).resolves.toContain('nodejs 24.22.3 is held back: from the config');
+    await expect(runCheck(tree.dir, { holds: {} })).resolves.not.toContain('held back');
+  });
+
   it('warns and does not write when the node-build definitions cannot be read', async () => {
     const tree = disposeOnTestFinished(createTempTree({ '.tool-versions': 'nodejs 24.22.1\n' }));
 

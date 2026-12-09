@@ -135,6 +135,43 @@ describe(runUpgradeNode, () => {
     });
   });
 
+  it("holds back every file's release that the root config holds, reporting it with its reason", async () => {
+    const tree = disposeOnTestFinished(
+      createTempTree({
+        ...holdingWorkspace('24.22.3', 'breaks the crash report'),
+        '.tool-versions': 'nodejs 24.22.1\n',
+        'machines/ci.tool-versions': 'nodejs 24.22.2\n',
+      }),
+    );
+
+    const text = await runCommand(['--file', '.tool-versions', '--file', 'machines/ci.tool-versions'], tree.dir);
+    const json = await runCommand(['--json', '--file', 'machines/ci.tool-versions'], tree.dir);
+
+    expect(text.exitCode).toBe(1);
+    expect(text.stderr).toContain('nodejs 24.22.1 → 24.22.2 is available');
+    expect(text.stderr).toContain('nodejs 24.22.3 is held back: breaks the crash report');
+    expect(text.stderr).toContain('nodejs 24.22.2 in machines/ci.tool-versions is current.');
+    expect(json.exitCode).toBe(0);
+    expect(JSON.parse(json.stdout)).toStrictEqual({
+      files: [
+        {
+          status: 'current',
+          path: 'machines/ci.tool-versions',
+          pin: '24.22.2',
+          heldBack: [{ version: '24.22.3', reason: 'breaks the crash report' }],
+        },
+      ],
+    });
+  });
+
+  it('throws without checking any file when the root config is invalid', async () => {
+    const tree = disposeOnTestFinished(
+      createTempTree({ ...holdingWorkspace('24.22.3', ''), '.tool-versions': 'nodejs 24.22.1\n' }),
+    );
+
+    await expect(runCommand(['--json'], tree.dir)).rejects.toThrow('must be a non-empty string');
+  });
+
   it('prints help on stdout and exits 0', async () => {
     const tree = disposeOnTestFinished(createTempTree({}));
 
@@ -164,6 +201,14 @@ function captureStream(): { read: () => string; stream: PassThrough } {
     chunks.push(chunk.toString());
   });
   return { read: () => chunks.join(''), stream };
+}
+
+/** Returns the entries of a pnpm workspace whose root config holds `version` for `reason`. */
+function holdingWorkspace(version: string, reason: string): Record<string, string> {
+  return {
+    'pnpm-workspace.yaml': "packages:\n  - 'packages/*'\n",
+    '.config/nmr.config.ts': `export default { nodeVersionPin: { holds: { '${version}': '${reason}' } } };\n`,
+  };
 }
 
 /** Runs the command in `dir` with the fixture releases, a fixed clock, and every candidate defined by default. */

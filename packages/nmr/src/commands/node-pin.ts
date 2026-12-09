@@ -8,6 +8,7 @@ import { describeError } from '@williamthorsen/toolbelt.errors';
 
 import { NMR_GLYPHS } from '../glyphs.ts';
 import { PLAIN_VERSION_PATTERN } from '../helpers/plain-version.ts';
+import { loadNodeVersionHolds } from './loadNodeVersionHolds.ts';
 
 /**
  * Prefix of node-build's definition files on the branch from which asdf-nodejs updates node-build before an install.
@@ -39,7 +40,10 @@ const RELEASE_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 export interface CheckNodePinOptions {
   /** Returns the parsed release index. Injected by tests; defaults to fetching `NODE_RELEASE_INDEX_URL`. */
   fetchReleases?: () => Promise<unknown>;
-  /** Releases that the check never proposes, each mapped to the reason for holding it. */
+  /**
+   * Releases that the check never proposes, each mapped to the reason for holding it. Defaults to the holds that the
+   * root config of the monorepo containing the directory declares.
+   */
   holds?: Readonly<Record<string, string>>;
   /**
    * Reports whether node-build defines a version. Injected by tests; defaults to requesting the version's file under
@@ -102,14 +106,15 @@ export interface NodePinSources {
  * is set. Reports each newer held release, and the newest newer release that node-build does not define yet, as
  * held back.
  *
- * Reports nothing when the file or its `nodejs` entry is absent, or when the pin is current. Every failure is a
- * warning, so that the check never fails the upgrade that runs it.
+ * Reports nothing when the file or its `nodejs` entry is absent, or when the pin is current and nothing is held
+ * back. Every failure of the check is a warning, so that it never fails the upgrade that runs it; a config that fails
+ * to load throws.
  */
 export async function checkNodePin(dir: string, options: CheckNodePinOptions): Promise<void> {
   const stderr = options.stderr ?? process.stderr;
   const result = await evaluateNodePin(TOOL_VERSIONS_FILE, {
     cwd: dir,
-    ...(options.holds && { holds: options.holds }),
+    holds: options.holds ?? (await loadNodeVersionHolds(dir)),
     ...(options.now && { now: options.now }),
     shouldWrite: options.shouldWrite,
     sources: createNodePinSources(options),
