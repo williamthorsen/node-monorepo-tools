@@ -1,5 +1,66 @@
 [
   {
+    "version": "2.5.0",
+    "date": "2026-12-09",
+    "sections": [
+      {
+        "title": "🎉 Features",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Adds the root config key `nodeVersionPin.holds`, which maps an `X.Y.Z` Node release to the reason for holding it, and makes the Node version pin check of `nmr upgrade` and `nmr upgrade:node` skip each held release and report it as held back with that reason, rather than requiring `--no-node-version` to turn off the whole check. (#1402)",
+            "hash": "7399dacffdb95065251633c95d5168a251cada6f",
+            "entry": 1
+          },
+          {
+            "description": "Changes `heldBack` in the `nmr upgrade:node --json` output from a version string to a list of `{ version, reason }` objects, newest first, which contains each held release and the newest release that node-build does not define yet. (#1402)",
+            "migration": "Read `heldBack` as a list of `{ version, reason }` objects instead of a version string, and expect more than one entry when the repo holds releases.",
+            "hash": "7399dacffdb95065251633c95d5168a251cada6f",
+            "entry": 2
+          }
+        ]
+      },
+      {
+        "title": "🐛 Bug fixes",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Fixes the issue that `nmr-fmt --check` repeated Prettier's \"Checking formatting...\" banner and success line once for each batch when its file list needed several Prettier processes. (#1400)",
+            "hash": "9bb920bfd734eec4eaf5f7b838aef57f27700bdf",
+            "entry": 1
+          },
+          {
+            "description": "Fixes the issue that `defineVitestConfig` included `module` in the server conditions, which Vitest passes to Node as `--conditions` flags, and Node then loaded a dependency's `module` entry even when that entry was a bundler build that is not valid Node ESM. (#1401)",
+            "hash": "55d06098c3918300c5331199d11c361ca43a0aaf",
+            "entry": 1
+          }
+        ]
+      },
+      {
+        "title": "♻️ Refactoring",
+        "audience": "dev",
+        "items": [
+          {
+            "description": "Fixes the violations that the new rules report, mainly by replacing two or more optional positional parameters with an options object, which changes nmr-core's exported `runGit` and `runGitForBytes` to take `{ input, env }`. (#1399)",
+            "hash": "786cdb3cb00e4cfe6e8321cb4f43385b23d8512c",
+            "entry": 2
+          }
+        ]
+      },
+      {
+        "title": "📦 Dependencies",
+        "audience": "dev",
+        "items": [
+          {
+            "description": "Upgrades every dependency except the lint packages to its latest patch or minor version, and moves `vite` into the catalog in `pnpm-workspace.yaml` so that the root, `build-info`, and `nmr` all resolve the same version. (#1398)",
+            "hash": "fedadae2d1a52cc8a8d4d968b6dff7041a80e463",
+            "entry": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.4.0",
     "date": "2026-12-02",
     "sections": [

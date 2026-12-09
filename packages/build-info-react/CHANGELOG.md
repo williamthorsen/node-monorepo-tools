@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.2.4 — 2026-12-09
+
+### 📦 Dependencies
+
+- Bumped `@williamthorsen/build-info` to 0.4.3
+
 ## 0.2.3 — 2026-12-01
 
 ### 📦 Dependencies

@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.4.3 — 2026-12-09
+
+### 📦 Dependencies
+
+- Upgrades every dependency except the lint packages to its latest patch or minor version, and moves `vite` into the catalog in `pnpm-workspace.yaml` so that the root, `build-info`, and `nmr` all resolve the same version. (#1398)
+
 ## 0.4.2 — 2026-12-01
 
 ### 📦 Dependencies

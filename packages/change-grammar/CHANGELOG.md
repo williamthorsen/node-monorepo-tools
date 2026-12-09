@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.4.3 — 2026-12-09
+
+### ♻️ Refactoring
+
+- Fixes the violations that the new rules report, mainly by replacing two or more optional positional parameters with an options object, which changes nmr-core's exported `runGit` and `runGitForBytes` to take `{ input, env }`. (#1399)
+
 ## 0.4.2 — 2026-12-01
 
 ### 📦 Dependencies

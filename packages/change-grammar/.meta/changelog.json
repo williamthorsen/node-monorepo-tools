@@ -1,5 +1,22 @@
 [
   {
+    "version": "0.4.3",
+    "date": "2026-12-09",
+    "sections": [
+      {
+        "title": "♻️ Refactoring",
+        "audience": "dev",
+        "items": [
+          {
+            "description": "Fixes the violations that the new rules report, mainly by replacing two or more optional positional parameters with an options object, which changes nmr-core's exported `runGit` and `runGitForBytes` to take `{ input, env }`. (#1399)",
+            "hash": "786cdb3cb00e4cfe6e8321cb4f43385b23d8512c",
+            "entry": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.4.2",
     "date": "2026-12-01",
     "sections": [

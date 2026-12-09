@@ -1,5 +1,33 @@
 [
   {
+    "version": "18.7.4",
+    "date": "2026-12-09",
+    "sections": [
+      {
+        "title": "♻️ Refactoring",
+        "audience": "dev",
+        "items": [
+          {
+            "description": "Fixes the violations that the new rules report, mainly by replacing two or more optional positional parameters with an options object, which changes nmr-core's exported `runGit` and `runGitForBytes` to take `{ input, env }`. (#1399)",
+            "hash": "786cdb3cb00e4cfe6e8321cb4f43385b23d8512c",
+            "entry": 2
+          }
+        ]
+      },
+      {
+        "title": "📦 Dependencies",
+        "audience": "dev",
+        "items": [
+          {
+            "description": "Upgrade non-lint dependencies to latest compatible versions (#1398)",
+            "body": "Upgrades the dependencies other than the lint packages to their latest patch and minor versions, including `pnpm` 12.28.0, `prettier` 3.10.2, `readyup` 0.47.3, and `vite` 8.4.2. It also declares `vite` once in the workspace catalog instead of in each `package.json` that uses it.",
+            "hash": "fedadae2d1a52cc8a8d4d968b6dff7041a80e463"
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "18.7.3",
     "date": "2026-12-01",
     "sections": [

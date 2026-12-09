@@ -1,5 +1,22 @@
 [
   {
+    "version": "0.4.3",
+    "date": "2026-12-09",
+    "sections": [
+      {
+        "title": "📦 Dependencies",
+        "audience": "dev",
+        "items": [
+          {
+            "description": "Upgrades every dependency except the lint packages to its latest patch or minor version, and moves `vite` into the catalog in `pnpm-workspace.yaml` so that the root, `build-info`, and `nmr` all resolve the same version. (#1398)",
+            "hash": "fedadae2d1a52cc8a8d4d968b6dff7041a80e463",
+            "entry": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.4.2",
     "date": "2026-12-01",
     "sections": [

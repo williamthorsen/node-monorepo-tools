@@ -2,6 +2,26 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2.5.0 — 2026-12-09
+
+### 🎉 Features
+
+- Adds the root config key `nodeVersionPin.holds`, which maps an `X.Y.Z` Node release to the reason for holding it, and makes the Node version pin check of `nmr upgrade` and `nmr upgrade:node` skip each held release and report it as held back with that reason, rather than requiring `--no-node-version` to turn off the whole check. (#1402)
+- Changes `heldBack` in the `nmr upgrade:node --json` output from a version string to a list of `{ version, reason }` objects, newest first, which contains each held release and the newest release that node-build does not define yet. (#1402)
+
+### 🐛 Bug fixes
+
+- Fixes the issue that `nmr-fmt --check` repeated Prettier's "Checking formatting..." banner and success line once for each batch when its file list needed several Prettier processes. (#1400)
+- Fixes the issue that `defineVitestConfig` included `module` in the server conditions, which Vitest passes to Node as `--conditions` flags, and Node then loaded a dependency's `module` entry even when that entry was a bundler build that is not valid Node ESM. (#1401)
+
+### ♻️ Refactoring
+
+- Fixes the violations that the new rules report, mainly by replacing two or more optional positional parameters with an options object, which changes nmr-core's exported `runGit` and `runGitForBytes` to take `{ input, env }`. (#1399)
+
+### 📦 Dependencies
+
+- Upgrades every dependency except the lint packages to its latest patch or minor version, and moves `vite` into the catalog in `pnpm-workspace.yaml` so that the root, `build-info`, and `nmr` all resolve the same version. (#1398)
+
 ## 2.4.0 — 2026-12-02
 
 ### 🎉 Features

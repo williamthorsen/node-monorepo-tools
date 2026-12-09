@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## 18.7.4 — 2026-12-09
+
+### ♻️ Refactoring
+
+- Fixes the violations that the new rules report, mainly by replacing two or more optional positional parameters with an options object, which changes nmr-core's exported `runGit` and `runGitForBytes` to take `{ input, env }`. (#1399)
+
+### 📦 Dependencies
+
+- Upgrade non-lint dependencies to latest compatible versions (#1398)
+
+  Upgrades the dependencies other than the lint packages to their latest patch and minor versions, including `pnpm` 12.28.0, `prettier` 3.10.2, `readyup` 0.47.3, and `vite` 8.4.2. It also declares `vite` once in the workspace catalog instead of in each `package.json` that uses it.
+
 ## 18.7.3 — 2026-12-01
 
 ### 🐛 Bug fixes
