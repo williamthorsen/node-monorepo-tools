@@ -98,10 +98,32 @@ nodejs 24.22.1 → 24.22.3 is available. Run with --write to update .tool-versio
   nodejs 24.22.3 is held back: node-build does not define it yet.
   ```
 
+- A release that the repo holds is never proposed or written. The check proposes the newest release in the line that is not held, and reports each held release that is newer than the proposal, with its reason:
+
+  ```text
+  nodejs 26.14.0 is held back: A non-Error thrown by a dynamic import is decorated on stderr (nodejs/node#68116).
+  ```
+
+  Declare a hold in the root `.config/nmr.config.ts`, mapping each held `X.Y.Z` release to the reason for holding it:
+
+  ```ts
+  import { defineConfig } from '@williamthorsen/nmr/config';
+
+  export default defineConfig({
+    nodeVersionPin: {
+      holds: {
+        '26.14.0': 'A non-Error thrown by a dynamic import is decorated on stderr (nodejs/node#68116).',
+      },
+    },
+  });
+  ```
+
+  The check reads the holds of the monorepo that contains the directory in which it runs, so a package-scoped run applies the root's holds. A hold at or below the pin, or outside its major line, affects nothing and is not reported; remove it once the pin has moved past it.
+
 - Only a plain `X.Y.Z` pin is checked, and only the first version on the `nodejs` line. Any other pin, such as `lts`, is skipped with a note.
 - A repo without `.tool-versions`, or without a `nodejs` entry in it, is skipped silently.
-- `--no-node-version`, which turns off taze's own checks of `.node-version` and `.nvmrc`, turns off this check too.
-- An unreachable index, node-build definitions that cannot be read, or a file that cannot be read or written produces a warning and does not fail the upgrade. The check writes nothing when it cannot read the definitions.
+- `--no-node-version`, which turns off taze's own checks of `.node-version` and `.nvmrc`, turns off this check too. To skip one release and keep the check, hold the release instead.
+- An unreachable index, node-build definitions that cannot be read, a file that cannot be read or written, or a root config that fails to load produces a warning and does not fail the upgrade. The check writes nothing when it cannot read the definitions.
 - `--silent` suppresses the report but not the warnings. The report goes to stderr, so `--json` output is unaffected.
 
 [`upgrade:node`](#upgradenode) runs the same check without the dependency upgrade, with an exit status and JSON output for a scheduled job.
@@ -160,14 +182,14 @@ Check the `nodejs` pin of `.tool-versions` in the working directory, by the rule
 
 - `--file <path>` checks that file in place of `./.tool-versions`. Repeat it to check several files, such as per-machine copies that must track the same pin; the release index is fetched once for all of them.
 - `--write` rewrites each pin that has an update.
-- `--json` prints one document on stdout and nothing on stderr. Each entry of `files` contains the file's `path` as given and its `status`: `current`, `update-available`, `updated`, `skipped` (a pin other than `X.Y.Z`), or `failed`. It also contains the `pin` once the file has a `nodejs` entry, the proposed `target` of an update, any `heldBack` release, and, for a skip or a failure, a `reason` code and, for a failure, its `detail`. A key that does not apply to the status is left out.
+- `--json` prints one document on stdout and nothing on stderr. Each entry of `files` contains the file's `path` as given and its `status`: `current`, `update-available`, `updated`, `skipped` (a pin other than `X.Y.Z`), or `failed`. It also contains the `pin` once the file has a `nodejs` entry, the proposed `target` of an update, `heldBack` when a newer release was held back, and, for a skip or a failure, a `reason` code and, for a failure, its `detail`. A key that does not apply to the status is left out. `heldBack` lists each held-back release, newest first, as `{ version, reason }`: a release that the root config holds, with the reason that the config gives, and the newest release that node-build does not define yet, with the reason `node-build does not define it yet.`
 
-| Exit status | Meaning                                                                                                                                                      |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 0           | Every pin is current, was updated under `--write`, or was skipped                                                                                            |
-| 1           | An update is available                                                                                                                                       |
-| 2           | Usage error                                                                                                                                                  |
-| 3           | A check could not run or complete: a missing or unreadable file, a missing `nodejs` entry, an unreachable index or node-build definitions, or a failed write |
+| Exit status | Meaning                                                                                                                                                                                        |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0           | Every pin is current, was updated under `--write`, or was skipped                                                                                                                              |
+| 1           | An update is available                                                                                                                                                                         |
+| 2           | Usage error                                                                                                                                                                                    |
+| 3           | A check could not run or complete: a missing or unreadable file, a missing `nodejs` entry, an unreachable index or node-build definitions, a failed write, or a root config that fails to load |
 
 With several files, the highest status wins.
 
