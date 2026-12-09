@@ -214,10 +214,10 @@
       ],
       "name": "default",
       "path": "kits/default.js",
-      "readyupVersion": "0.47.2",
+      "readyupVersion": "0.47.3",
       "source": "kits/default.ts",
       "sourceHash": "53a14b51",
-      "targetHash": "58a8dd30"
+      "targetHash": "3e800c16"
     },
     {
       "bundledDependencies": {
@@ -365,10 +365,10 @@
       ],
       "name": "npm-auto-publish",
       "path": "kits/npm-auto-publish.js",
-      "readyupVersion": "0.47.2",
+      "readyupVersion": "0.47.3",
       "source": "kits/npm-auto-publish.ts",
       "sourceHash": "09018610",
-      "targetHash": "6f818044"
+      "targetHash": "0404d8e8"
     }
   ]
 }
