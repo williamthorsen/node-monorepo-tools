@@ -102,6 +102,7 @@ describe(runPrettier, () => {
   });
 
   it('shares one cache location across every batch', () => {
+    using _captured = captureStdio();
     const spawn = createSpawn();
     const cacheLocation = '/repo/cache.json';
 
@@ -112,6 +113,7 @@ describe(runPrettier, () => {
   });
 
   it('ends the options with -- ahead of the files in every batch', () => {
+    using _captured = captureStdio();
     const spawn = createSpawn();
 
     runPrettier(
@@ -125,6 +127,7 @@ describe(runPrettier, () => {
   });
 
   it('runs every batch when the selection exceeds the argument budget', () => {
+    using _captured = captureStdio();
     const spawn = createSpawn();
 
     // A ten-byte budget puts each of these paths in a batch of its own.
@@ -143,6 +146,45 @@ describe(runPrettier, () => {
     ]);
   });
 
+  it('prints one banner and one success line across the batches of a passing check', () => {
+    using captured = captureStdio();
+    const spawn = createSpawn();
+
+    runPrettier(buildOptions({ budgetBytes: 10, files: ['one.js', 'two.js'], spawn }));
+
+    expect(captured.stdout).toBe('Checking formatting...\nAll matched files use Prettier code style!\n');
+    expect(readArgs(spawn).map((args) => args.slice(args.indexOf('--log-level'), args.indexOf('--')))).toStrictEqual([
+      ['--log-level', 'warn'],
+      ['--log-level', 'warn'],
+    ]);
+  });
+
+  it('prints the banner without the success line when a batch of a check fails', () => {
+    using captured = captureStdio();
+    const spawn = createSpawn();
+    spawn.mockReturnValueOnce({ signal: null, status: 1 });
+
+    runPrettier(buildOptions({ budgetBytes: 10, files: ['one.js', 'two.js'], spawn }));
+
+    expect(captured.stdout).toBe('Checking formatting...\n');
+  });
+
+  it.for([
+    { label: 'a single-batch check', options: { files: ['one.js', 'two.js'] } },
+    { label: 'a multi-batch write', options: { budgetBytes: 10, files: ['one.js', 'two.js'], mode: 'write' } },
+  ] satisfies Array<{ label: string; options: Partial<RunPrettierOptions> }>)(
+    'leaves the output and the log level to Prettier in $label',
+    ({ options }) => {
+      using captured = captureStdio();
+      const spawn = createSpawn();
+
+      runPrettier(buildOptions({ ...options, spawn }));
+
+      expect(captured.stdout).toBe('');
+      expect(readArgs(spawn).flat()).not.toContain('--log-level');
+    },
+  );
+
   it('reports the exit code that Prettier returned', () => {
     const spawn = createSpawn({ signal: null, status: 2 });
 
@@ -150,6 +192,7 @@ describe(runPrettier, () => {
   });
 
   it('keeps running after a batch fails, and reports the first failing status', () => {
+    using _captured = captureStdio();
     const spawn = createSpawn();
     spawn.mockReturnValueOnce({ signal: null, status: 3 }).mockReturnValueOnce({ signal: null, status: 4 });
 

@@ -8,8 +8,9 @@ import { createTempTree, type TempTree } from '@williamthorsen/toolbelt.testing/
 import { makeFixture } from '@williamthorsen/toolbelt.vitest';
 import { afterEach, beforeEach, describe, expect, it as baseIt, vi } from 'vitest';
 
-import { runFmt } from '../fmt.ts';
+import { runFmt, runPrettier } from '../fmt.ts';
 import { FMT_CACHE_DIRECTORY, prepareFmtCache } from '../fmt-cache.ts';
+import { findPackageManifest, resolveDeclaredCli } from '../package-manifest.ts';
 import { addSubmodule } from '../test-utils/addSubmodule.ts';
 import { denyAccess, isPrivilegedProcess } from '../test-utils/denyAccess.ts';
 import { runGitOrThrow } from '../test-utils/runGitOrThrow.ts';
@@ -479,6 +480,47 @@ describe('runFmt with the Prettier cache', () => {
   });
 });
 
+describe(runPrettier, () => {
+  it('prints one banner and names the unformatted file of every batch in a multi-batch check', ({
+    captured,
+    repositoryTree,
+  }) => {
+    repositoryTree.write('first.js', BADLY_FORMATTED);
+    repositoryTree.write('second.js', BADLY_FORMATTED);
+
+    // A ten-byte budget puts each file in a batch of its own.
+    const exitCode = runPrettier({
+      budgetBytes: 10,
+      cliPath: resolveRealPrettierCli(),
+      cwd: repositoryTree.dir,
+      files: ['first.js', 'root.js', 'second.js'],
+      ignorePaths: [],
+      mode: 'check',
+    });
+
+    expect(exitCode).toBe(1);
+    expect(captured.stdout).toBe('Checking formatting...\n');
+    const stderr = stripVTControlCharacters(captured.stderr);
+    expect(stderr).toContain('[warn] first.js');
+    expect(stderr).toContain('[warn] second.js');
+  });
+
+  it('prints the same output as a single batch when every batch of a check passes', ({ captured, repositoryTree }) => {
+    const exitCode = runPrettier({
+      budgetBytes: 10,
+      cliPath: resolveRealPrettierCli(),
+      cwd: repositoryTree.dir,
+      files: ['root.js', 'package.json'],
+      ignorePaths: [],
+      mode: 'check',
+    });
+
+    expect(exitCode).toBe(0);
+    expect(captured.stdout).toBe('Checking formatting...\nAll matched files use Prettier code style!\n');
+    expect(captured.stderr).toBe('');
+  });
+});
+
 // region | Helpers
 
 /** Installs a repository Prettier whose manifest is `manifest`, beside a tracked, badly formatted file. */
@@ -552,6 +594,15 @@ function readCalls(tree: TempTree): string[][] {
   }
 
   return calls;
+}
+
+/** Resolves the CLI of the Prettier installed with nmr. */
+function resolveRealPrettierCli(): string {
+  const lookup = findPackageManifest(import.meta.url, 'prettier');
+  if (lookup.kind !== 'found') throw new Error(`Prettier could not be resolved: ${lookup.kind}`);
+  const cliPath = resolveDeclaredCli(lookup.manifest, lookup.manifestPath, 'prettier');
+  if (cliPath === undefined) throw new Error('Prettier does not declare a CLI.');
+  return cliPath;
 }
 
 /**

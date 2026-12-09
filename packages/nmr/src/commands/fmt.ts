@@ -33,10 +33,13 @@ const DEFAULT_CONFIG_PATH = fileURLToPath(
 
 /**
  * Ceiling on the bytes of file arguments handed to one Prettier process, well under the smallest
- * `ARG_MAX` in play. Repositories below it run in a single process, which keeps the output to one
- * "Checking formatting..." banner; larger ones are split across further processes rather than failing.
+ * `ARG_MAX` in play. Larger selections are split across further processes rather than failing.
  */
 const ARGUMENT_BUDGET_BYTES = 100_000;
+
+/** Prettier's opening and closing lines for a `--check` run, which a multi-batch run prints once for all batches. */
+const CHECK_BANNER = 'Checking formatting...';
+const CHECK_SUCCESS = 'All matched files use Prettier code style!';
 
 export type FormatMode = 'check' | 'write';
 
@@ -125,6 +128,9 @@ export interface RunPrettierOptions {
  * Runs Prettier over the selection, returning the first non-zero exit code. Every batch runs even after
  * one fails, so a check reports every offending file rather than only those in the first batch.
  *
+ * A check that takes several batches prints Prettier's banner and success line once for the whole run,
+ * and runs each batch at the `warn` log level, which keeps the per-file warnings and errors.
+ *
  * Because the CLI runs under this process's own Node rather than through its shebang, it does not depend
  * on the file's execute bit or on PATH containing a `node`.
  *
@@ -143,6 +149,9 @@ export function runPrettier(options: RunPrettierOptions): number {
     spawn = spawnInherited,
   } = options;
 
+  const batches = batchWithinBudget(files, budgetBytes);
+  const shouldSummarizeRun = mode === 'check' && batches.length > 1;
+
   const prettierArgs = [
     cliPath,
     ...(configPath === undefined ? [] : ['--config', configPath]),
@@ -153,13 +162,16 @@ export function runPrettier(options: RunPrettierOptions): number {
       ? []
       : ['--cache', '--cache-strategy', 'content', '--cache-location', cacheLocation]),
     ...MODE_ARGS[mode],
+    ...(shouldSummarizeRun ? ['--log-level', 'warn'] : []),
     // Keep Prettier from reading a file name that starts with `-` as a flag.
     '--',
   ];
 
+  if (shouldSummarizeRun) process.stdout.write(`${CHECK_BANNER}\n`);
+
   let firstFailureStatus = 0;
 
-  for (const batch of batchWithinBudget(files, budgetBytes)) {
+  for (const batch of batches) {
     const result = spawn(process.execPath, [...prettierArgs, ...batch], { cwd });
 
     if (result.error) {
@@ -172,6 +184,8 @@ export function runPrettier(options: RunPrettierOptions): number {
       firstFailureStatus = status;
     }
   }
+
+  if (shouldSummarizeRun && firstFailureStatus === 0) process.stdout.write(`${CHECK_SUCCESS}\n`);
 
   return firstFailureStatus;
 }
