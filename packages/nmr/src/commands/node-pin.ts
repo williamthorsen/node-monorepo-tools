@@ -157,8 +157,8 @@ export function createNodePinSources(overrides: Partial<NodePinSources> = {}): N
 
 /**
  * Checks the `nodejs` pin of the `.tool-versions` file at `filePath` against the newest release in its major line
- * that is at least 24 hours old, not held, and defined by node-build, rewriting the pin under `shouldWrite`. Never prints and
- * never throws for a failure that it anticipates; it returns the failure instead.
+ * that is at least 24 hours old, not held, and defined by node-build, rewriting the pin under `shouldWrite`. Never
+ * prints and never throws for a failure that it anticipates; it returns the failure instead.
  */
 export async function evaluateNodePin(filePath: string, options: EvaluateNodePinOptions): Promise<NodePinResult> {
   const absolutePath = path.resolve(options.cwd, filePath);
