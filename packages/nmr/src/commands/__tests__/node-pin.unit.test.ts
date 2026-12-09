@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { PassThrough } from 'node:stream';
 
 import { createTempTree } from '@williamthorsen/toolbelt.testing/candidate';
@@ -255,6 +256,60 @@ describe(checkNodePin, () => {
     });
   });
 
+  describe('with nodeVersionPin.files declared', () => {
+    it('reports each declared file at the root and rewrites each under shouldWrite, fetching the index once', async () => {
+      const tree = disposeOnTestFinished(
+        createTempTree({
+          ...declaringWorkspace(['.tool-versions', 'machines/*/.tool-versions']),
+          '.tool-versions': 'nodejs 24.22.1\n',
+          'machines/a/.tool-versions': 'nodejs 24.22.2\n',
+        }),
+      );
+      let releaseFetches = 0;
+      const fetchReleases = () => {
+        releaseFetches += 1;
+        return Promise.resolve(RELEASES);
+      };
+
+      const report = await runCheck(tree.dir, { fetchReleases });
+      expect(report).toContain('nodejs 24.22.1 → 24.22.3 is available. Run with --write to update .tool-versions.');
+      expect(report).toContain('nodejs 24.22.2 → 24.22.3 is available. Run with --write to update machines/a/');
+      expect(releaseFetches).toBe(1);
+
+      await runCheck(tree.dir, { shouldWrite: true });
+      expect(tree.read('.tool-versions')).toBe('nodejs 24.22.3\n');
+      expect(tree.read('machines/a/.tool-versions')).toBe('nodejs 24.22.3\n');
+    });
+
+    it("checks only a package's own .tool-versions in a package directory", async () => {
+      const tree = disposeOnTestFinished(
+        createTempTree({
+          ...declaringWorkspace(['.tool-versions']),
+          '.tool-versions': 'nodejs 24.22.1\n',
+          'packages/p/.tool-versions': 'nodejs 24.22.2\n',
+        }),
+      );
+
+      const report = await runCheck(path.join(tree.dir, 'packages/p'));
+
+      expect(report).toContain('nodejs 24.22.2 → 24.22.3 is available');
+      expect(report).not.toContain('24.22.1');
+    });
+
+    it('warns once, without throwing, for a declared literal path that is missing', async () => {
+      const tree = disposeOnTestFinished(
+        createTempTree({
+          ...declaringWorkspace(['.tool-versions', 'machines/a/.tool-versions']),
+          '.tool-versions': 'nodejs 24.22.3\n',
+        }),
+      );
+
+      await expect(runCheck(tree.dir, { isSilent: true })).resolves.toBe(
+        'WARN: Could not check the nodejs pin: machines/a/.tool-versions does not exist\n',
+      );
+    });
+  });
+
   it('suppresses the report but not a warning when silent', async () => {
     const tree = disposeOnTestFinished(createTempTree({ '.tool-versions': 'nodejs 24.22.1\n' }));
 
@@ -475,6 +530,14 @@ async function captureCheck(dir: string, overrides: Partial<CheckNodePinOptions>
   });
 
   return chunks.join('');
+}
+
+/** Returns the entries of a pnpm workspace whose root config declares `files` as its pin files. */
+function declaringWorkspace(files: readonly string[]): Record<string, string> {
+  return {
+    'pnpm-workspace.yaml': "packages:\n  - 'packages/*'\n",
+    '.config/nmr.config.ts': `export default { nodeVersionPin: { files: ${JSON.stringify(files)} } };\n`,
+  };
 }
 
 /** Returns a node-build probe that defines only `versions`. */

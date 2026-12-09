@@ -1,4 +1,3 @@
-import path from 'node:path';
 import process from 'node:process';
 import type { Writable } from 'node:stream';
 
@@ -8,14 +7,16 @@ import { defineCommand, runCli } from '@williamthorsen/nmr-core/cli';
 import { NMR_UPGRADE_NODE_BIN } from '../bins.ts';
 import { NMR_GLYPHS } from '../glyphs.ts';
 import { resolveBinStyles } from '../resolveBinStyles.ts';
-import { loadNodeVersionHolds } from './loadNodeVersionHolds.ts';
+import { loadNodeVersionPinConfig, type NodeVersionPinSettings } from './loadNodeVersionPinConfig.ts';
 import {
   createNodePinSources,
-  evaluateNodePin,
+  evaluateNodePinFiles,
   type NodePinResult,
   type NodePinSources,
+  type NodePinTarget,
   renderNodePinText,
 } from './node-pin.ts';
+import { resolveNodePinFiles } from './resolveNodePinFiles.ts';
 
 const DEFAULT_FILE = '.tool-versions';
 
@@ -54,7 +55,7 @@ export async function runUpgradeNode(
   const stderr = options.stderr ?? process.stderr;
 
   const command = defineCommand({
-    summary: "Check the nodejs pin in .tool-versions against the newest release in the pin's major line",
+    summary: "Check the nodejs pin of each .tool-versions file against the newest release in the pin's major line",
     description:
       'Proposes the newest release in the major line of each nodejs pin that is at least 24 hours old, that the ' +
       "repo's nodeVersionPin.holds does not hold, and that node-build defines, and rewrites the pin under --write. " +
@@ -64,13 +65,15 @@ export async function runUpgradeNode(
         type: 'string',
         multiple: true,
         valueHint: 'path',
-        description: `A .tool-versions file to check (default: ${DEFAULT_FILE})`,
+        description:
+          'A .tool-versions file to check, in place of the files that nodeVersionPin.files declares ' +
+          `(default: those files, else ${DEFAULT_FILE})`,
       },
       json: { type: 'boolean', description: 'Print the result as JSON on stdout' },
       write: { type: 'boolean', description: 'Rewrite each pin that has an available update' },
     },
     examples: [
-      { command: '{invocation}', description: 'Report whether the pin in ./.tool-versions is current' },
+      { command: '{invocation}', description: 'Report whether each declared pin, or ./.tool-versions, is current' },
       { command: '{invocation} --write', description: 'Rewrite the pin to the proposed release' },
       {
         command: '{invocation} --json --file .tool-versions --file machines/ci.tool-versions',
@@ -82,9 +85,10 @@ export async function runUpgradeNode(
       '3 a check could not run or complete.',
     run: async ({ flags }) => {
       const style = options.stderrStyle ?? resolveBinStyles().stderr;
-      const results = await checkFiles(flags.file.length > 0 ? flags.file : [DEFAULT_FILE], cwd, {
-        holds: options.holds ?? (await loadNodeVersionHolds(cwd)),
-        now: options.now,
+      const settings = await loadNodeVersionPinConfig(cwd);
+      const results = await evaluateNodePinFiles(selectTargets(flags.file, cwd, settings), {
+        holds: options.holds ?? settings.holds,
+        ...(options.now && { now: options.now }),
         shouldWrite: flags.write,
         sources: createNodePinSources(options.sources),
       });
@@ -107,41 +111,22 @@ export async function runUpgradeNode(
 
 // region | Helpers
 
-/** Evaluates each distinct file in order, sharing `sources`, and checks a path repeated in another spelling once. */
-async function checkFiles(
-  filePaths: readonly string[],
-  cwd: string,
-  options: {
-    holds: Readonly<Record<string, string>>;
-    now: Date | undefined;
-    shouldWrite: boolean;
-    sources: NodePinSources;
-  },
-): Promise<NodePinResult[]> {
-  const seen = new Set<string>();
-  const results: NodePinResult[] = [];
-  for (const filePath of filePaths) {
-    const absolutePath = path.resolve(cwd, filePath);
-    if (seen.has(absolutePath)) continue;
-    seen.add(absolutePath);
-    results.push(
-      await evaluateNodePin(filePath, {
-        cwd,
-        holds: options.holds,
-        ...(options.now && { now: options.now }),
-        shouldWrite: options.shouldWrite,
-        sources: options.sources,
-      }),
-    );
-  }
-  return results;
-}
-
 /** Returns the exit code that one file's result calls for. */
 function resolveExitCode(result: NodePinResult): number {
   if (result.status === 'failed') return CHECK_FAILED_EXIT_CODE;
   if (result.status === 'update-available') return UPDATE_AVAILABLE_EXIT_CODE;
   return 0;
+}
+
+/**
+ * Returns the files to check: the `--file` paths against `cwd` when given, else the files that the root config
+ * declares, against the monorepo root, else `.tool-versions` against `cwd`.
+ */
+function selectTargets(filePaths: readonly string[], cwd: string, settings: NodeVersionPinSettings): NodePinTarget[] {
+  if (filePaths.length > 0) return filePaths.map((filePath) => ({ cwd, path: filePath }));
+  const { files, monorepoRoot } = settings;
+  if (files === undefined || monorepoRoot === undefined) return [{ cwd, path: DEFAULT_FILE }];
+  return resolveNodePinFiles(files, monorepoRoot).map((file) => ({ cwd: monorepoRoot, path: file.path }));
 }
 
 // endregion | Helpers

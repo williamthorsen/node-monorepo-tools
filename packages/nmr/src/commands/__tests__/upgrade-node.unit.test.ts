@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { PassThrough } from 'node:stream';
 
 import { createTempTree } from '@williamthorsen/toolbelt.testing/candidate';
@@ -172,6 +173,92 @@ describe(runUpgradeNode, () => {
     await expect(runCommand(['--json'], tree.dir)).rejects.toThrow('must be a non-empty string');
   });
 
+  describe('with nodeVersionPin.files declared', () => {
+    it('rewrites every declared file that is behind under --write, fetching the index and each definition once', async () => {
+      const tree = disposeOnTestFinished(
+        createTempTree({
+          ...declaringWorkspace(['.tool-versions', 'machines/*/.tool-versions']),
+          '.tool-versions': 'nodejs 24.22.1\n',
+          'machines/a/.tool-versions': 'nodejs 24.22.2\n',
+          'machines/b/.tool-versions': 'nodejs 24.22.3\n',
+          'machines/c/.tool-versions': 'python 3.13.0\n',
+        }),
+      );
+      const definitions: string[] = [];
+      let releaseFetches = 0;
+
+      const run = await runCommand(['--write'], tree.dir, {
+        fetchReleases: () => {
+          releaseFetches += 1;
+          return Promise.resolve(RELEASES);
+        },
+        isNodeBuildDefined: (version) => {
+          definitions.push(version);
+          return Promise.resolve(true);
+        },
+      });
+
+      expect(run.exitCode).toBe(0);
+      expect(tree.read('.tool-versions')).toBe('nodejs 24.22.3\n');
+      expect(tree.read('machines/a/.tool-versions')).toBe('nodejs 24.22.3\n');
+      expect(run.stderr).toContain('nodejs 24.22.3 in machines/b/.tool-versions is current.');
+      expect(run.stderr).not.toContain('machines/c');
+      expect({ definitions, releaseFetches }).toStrictEqual({ definitions: ['24.22.3'], releaseFetches: 1 });
+    });
+
+    it('reports each declared file that is behind without --write, from a package directory too', async () => {
+      const tree = disposeOnTestFinished(
+        createTempTree({
+          ...declaringWorkspace(['.tool-versions', 'machines/a/.tool-versions']),
+          '.tool-versions': 'nodejs 24.22.1\n',
+          'machines/a/.tool-versions': 'nodejs 24.22.2\n',
+          'packages/p/package.json': '{ "name": "p" }\n',
+        }),
+      );
+
+      const run = await runCommand([], path.join(tree.dir, 'packages/p'));
+
+      expect(run.exitCode).toBe(1);
+      expect(run.stderr).toContain('nodejs 24.22.1 → 24.22.3 is available. Run with --write to update .tool-versions.');
+      expect(run.stderr).toContain('Run with --write to update machines/a/.tool-versions.');
+      expect(tree.read('.tool-versions')).toBe('nodejs 24.22.1\n');
+    });
+
+    it.for([
+      ['is missing', {}, 'missing-file'],
+      ['lacks a nodejs entry', { 'machines/a/.tool-versions': 'python 3.13.0\n' }, 'no-nodejs-entry'],
+    ] as const)('fails when a declared literal path %s', async ([, files, reason]) => {
+      const tree = disposeOnTestFinished(
+        createTempTree({
+          ...declaringWorkspace(['.tool-versions', 'machines/a/.tool-versions']),
+          '.tool-versions': 'nodejs 24.22.3\n',
+          ...files,
+        }),
+      );
+
+      const run = await runCommand(['--json'], tree.dir);
+
+      expect(run.exitCode).toBe(3);
+      expect(JSON.parse(run.stdout)).toMatchObject({
+        files: [{ status: 'current' }, { path: 'machines/a/.tool-versions', reason, status: 'failed' }],
+      });
+    });
+
+    it('checks only the --file paths, which replace the declared list', async () => {
+      const tree = disposeOnTestFinished(
+        createTempTree({
+          ...declaringWorkspace(['missing/.tool-versions']),
+          'other.tool-versions': 'nodejs 24.22.3\n',
+        }),
+      );
+
+      const run = await runCommand(['--file', 'other.tool-versions'], tree.dir);
+
+      expect(run.exitCode).toBe(0);
+      expect(run.stderr).not.toContain('missing');
+    });
+  });
+
   it('prints help on stdout and exits 0', async () => {
     const tree = disposeOnTestFinished(createTempTree({}));
 
@@ -201,6 +288,14 @@ function captureStream(): { read: () => string; stream: PassThrough } {
     chunks.push(chunk.toString());
   });
   return { read: () => chunks.join(''), stream };
+}
+
+/** Returns the entries of a pnpm workspace whose root config declares `files` as its pin files. */
+function declaringWorkspace(files: readonly string[]): Record<string, string> {
+  return {
+    'pnpm-workspace.yaml': "packages:\n  - 'packages/*'\n",
+    '.config/nmr.config.ts': `export default { nodeVersionPin: { files: ${JSON.stringify(files)} } };\n`,
+  };
 }
 
 /** Returns the entries of a pnpm workspace whose root config holds `version` for `reason`. */

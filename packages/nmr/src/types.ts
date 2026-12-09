@@ -60,6 +60,13 @@ export interface SelfHostedRunnerConfig {
 /** Settings of the Node version pin check, honored at the monorepo root. */
 export interface NodeVersionPinConfig {
   /**
+   * The `.tool-versions` files that the check covers, each a path or a glob relative to the monorepo root. Replaces
+   * the default, the root `.tool-versions`, for a check run at the root and for `upgrade:node` without `--file`. A
+   * glob matches only files that contain a `nodejs` entry, and its `**` skips `node_modules` and dot-directories; a
+   * literal path must exist and contain one.
+   */
+  files?: string[];
+  /**
    * Releases that the check never proposes, each an `X.Y.Z` version mapped to the reason for holding it. The check
    * proposes the newest release in the pin's line that is not held, and reports each held release with its reason.
    */
