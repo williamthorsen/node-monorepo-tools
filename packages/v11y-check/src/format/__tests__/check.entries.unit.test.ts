@@ -29,7 +29,7 @@ describe(formatCheckText, () => {
       },
     });
 
-    const output = formatCheckText(result, ['prod'], 'rich', FIXED_NOW);
+    const output = formatCheckText(result, ['prod'], 'rich', { now: FIXED_NOW });
     expect(output).toContain('  \u{2022} \u{274C} GHSA-abcd-efgh-1234: .>path>to>dep  \u{1F534} critical');
   });
 
@@ -43,7 +43,7 @@ describe(formatCheckText, () => {
       },
     });
 
-    const output = formatCheckText(result, ['prod'], 'rich', FIXED_NOW);
+    const output = formatCheckText(result, ['prod'], 'rich', { now: FIXED_NOW });
     expect(output).toContain('\u{274C} 1234: pkg');
   });
 
@@ -57,7 +57,7 @@ describe(formatCheckText, () => {
       },
     });
 
-    const output = formatCheckText(result, ['prod'], 'rich', FIXED_NOW);
+    const output = formatCheckText(result, ['prod'], 'rich', { now: FIXED_NOW });
     expect(output).toContain('  \u{2022} \u{274C} GHSA-1: pkg');
     expect(output).not.toContain('\u{1F534}');
     expect(output).not.toContain('\u{1F7E0}');
@@ -85,7 +85,7 @@ describe(formatCheckText, () => {
       },
     });
 
-    const output = formatCheckText(result, ['dev'], 'rich', FIXED_NOW);
+    const output = formatCheckText(result, ['dev'], 'rich', { now: FIXED_NOW });
     expect(output).toContain('\u{2705} GHSA-allowed: express  \u{1F7E0} moderate');
     expect(output).toContain('\u{2022} allowed since 2 weeks ago (2026-04-01T00:00:00.000Z)');
   });
@@ -108,7 +108,7 @@ describe(formatCheckText, () => {
       },
     });
 
-    const output = formatCheckText(result, ['prod'], 'rich', FIXED_NOW);
+    const output = formatCheckText(result, ['prod'], 'rich', { now: FIXED_NOW });
     expect(output).toContain('\u{2022} allowed (not-a-date)');
     expect(output).not.toContain('since');
   });
@@ -123,7 +123,7 @@ describe(formatCheckText, () => {
       },
     });
 
-    const output = formatCheckText(result, ['prod'], 'rich', FIXED_NOW);
+    const output = formatCheckText(result, ['prod'], 'rich', { now: FIXED_NOW });
     expect(output).toContain('GHSA-nodate');
     expect(output).not.toContain('allowed');
   });
@@ -140,7 +140,7 @@ describe(formatCheckText, () => {
       },
     });
 
-    const output = formatCheckText(result, ['prod'], 'rich', FIXED_NOW);
+    const output = formatCheckText(result, ['prod'], 'rich', { now: FIXED_NOW });
     expect(output).toContain('  \u{2022} \u{1F9F9} GHSA-old \u{2022} not needed');
   });
 
@@ -175,7 +175,7 @@ describe(formatCheckText, () => {
       },
     });
 
-    const output = formatCheckText(result, ['prod'], 'rich', FIXED_NOW);
+    const output = formatCheckText(result, ['prod'], 'rich', { now: FIXED_NOW });
     expect(output).toContain('GHSA-bad');
     expect(output).toContain('GHSA-ok');
     expect(output).toContain('GHSA-stale');
@@ -197,7 +197,7 @@ describe(formatCheckText, () => {
       },
     });
 
-    const output = formatCheckText(result, ['prod'], 'rich', FIXED_NOW);
+    const output = formatCheckText(result, ['prod'], 'rich', { now: FIXED_NOW });
     expect(output).toContain('GHSA-prod');
     expect(output).not.toContain('GHSA-dev');
   });
@@ -223,7 +223,7 @@ describe(formatCheckText, () => {
       },
     });
 
-    const output = formatCheckText(result, ['prod'], 'rich', FIXED_NOW);
+    const output = formatCheckText(result, ['prod'], 'rich', { now: FIXED_NOW });
     expect(output).toContain('\u{23E9} GHSA-low: brace-expansion');
     expect(output).toContain('\u{2022} ignored');
   });
@@ -240,7 +240,7 @@ describe(formatCheckText, () => {
       },
     });
 
-    const output = formatCheckText(result, ['prod'], 'rich', FIXED_NOW);
+    const output = formatCheckText(result, ['prod'], 'rich', { now: FIXED_NOW });
     expect(output).not.toContain('No known vulnerabilities found.');
   });
 
@@ -248,13 +248,13 @@ describe(formatCheckText, () => {
 
   it('shows threshold in intro banner for single-scope when above low', () => {
     const result = makeCheckResult();
-    const output = formatCheckText(result, ['prod'], 'rich', FIXED_NOW, { prod: 'moderate' });
+    const output = formatCheckText(result, ['prod'], 'rich', { now: FIXED_NOW, thresholds: { prod: 'moderate' } });
     expect(output).toContain('\u{1F52C} Auditing prod dependencies (threshold: \u{1F7E0} moderate) ...');
   });
 
   it('omits threshold from intro banner when threshold is low', () => {
     const result = makeCheckResult();
-    const output = formatCheckText(result, ['prod'], 'rich', FIXED_NOW, { prod: 'low' });
+    const output = formatCheckText(result, ['prod'], 'rich', { now: FIXED_NOW, thresholds: { prod: 'low' } });
     expect(output).toContain('\u{1F52C} Auditing prod dependencies ...');
     expect(output).not.toContain('threshold:');
   });
@@ -271,7 +271,10 @@ describe(formatCheckText, () => {
       },
     });
 
-    const output = formatCheckText(result, ['prod', 'dev'], 'rich', FIXED_NOW, { prod: 'moderate', dev: 'high' });
+    const output = formatCheckText(result, ['prod', 'dev'], 'rich', {
+      now: FIXED_NOW,
+      thresholds: { prod: 'moderate', dev: 'high' },
+    });
     expect(output).toContain('\u{1F4E6} prod: (threshold: \u{1F7E0} moderate)');
     expect(output).toContain('\u{1F527} dev: (threshold: \u{1F534} high)');
   });
@@ -295,7 +298,10 @@ describe(formatCheckText, () => {
       },
     });
 
-    const output = formatCheckText(result, ['prod', 'dev'], 'rich', FIXED_NOW, { prod: 'moderate' });
+    const output = formatCheckText(result, ['prod', 'dev'], 'rich', {
+      now: FIXED_NOW,
+      thresholds: { prod: 'moderate' },
+    });
     expect(output).toContain('\u{23E9} GHSA-bt: brace-expansion');
     expect(output).toContain('\u{2022} ignored');
     expect(output).toContain('\u{1F4E6} prod: (threshold: \u{1F7E0} moderate)');

@@ -177,7 +177,7 @@ describe(serializeConfig, () => {
     };
 
     const json = serializeConfig(config);
-    const devMatch = json.match(/"allowlist":\s*\[\s*\{([^}]+)\}/);
+    const devMatch = /"allowlist":\s*\[\s*\{([^}]+)\}/.exec(json);
     const keyOrder = devMatch?.[1]?.match(/"(\w+)":/g)?.map((k) => k.replace(/"/g, '').replace(':', ''));
     expect(keyOrder).toStrictEqual(['addedAt', 'id', 'reason', 'url']);
   });
@@ -191,7 +191,7 @@ describe(serializeConfig, () => {
     };
 
     const json = serializeConfig(config);
-    const devMatch = json.match(/"allowlist":\s*\[\s*\{([^}]+)\}/);
+    const devMatch = /"allowlist":\s*\[\s*\{([^}]+)\}/.exec(json);
     const keyOrder = devMatch?.[1]?.match(/"(\w+)":/g)?.map((k) => k.replace(/"/g, '').replace(':', ''));
     expect(keyOrder).toStrictEqual(['id', 'reason', 'url']);
     expect(json).not.toContain('"addedAt"');
@@ -206,7 +206,7 @@ describe(serializeConfig, () => {
     };
 
     const json = serializeConfig(config);
-    const devMatch = json.match(/"allowlist":\s*\[\s*\{([^}]+)\}/);
+    const devMatch = /"allowlist":\s*\[\s*\{([^}]+)\}/.exec(json);
     const keyOrder = devMatch?.[1]?.match(/"(\w+)":/g)?.map((k) => k.replace(/"/g, '').replace(':', ''));
     expect(keyOrder).toStrictEqual(['id', 'url']);
     expect(json).not.toContain('"reason"');

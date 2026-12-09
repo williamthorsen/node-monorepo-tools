@@ -27,14 +27,15 @@ export function runNmrVitestCli(cwd: string, args: string[], extraEnv: NodeJS.Pr
 }
 
 /**
- * Runs Vitest once in `cwd`, in a child process of its own. `extraEnv` is merged over the stripped environment, which
- * is how a test sets a variable that the strip would otherwise remove.
+ * Runs Vitest once in `cwd`, in a child process of its own, with `args` after `run`. `env` is merged over the stripped
+ * environment, which is how a test sets a variable that the strip would otherwise remove.
  */
-export function runVitest(cwd: string, extraArgs: string[] = [], extraEnv: NodeJS.ProcessEnv = {}): VitestRun {
-  return spawnSync(process.execPath, [VITEST_CLI, 'run', ...extraArgs], {
+export function runVitest(cwd: string, options: { args?: string[]; env?: NodeJS.ProcessEnv } = {}): VitestRun {
+  const { args = [], env = {} } = options;
+  return spawnSync(process.execPath, [VITEST_CLI, 'run', ...args], {
     cwd,
     encoding: 'utf8',
-    env: { ...buildChildEnv(), ...extraEnv },
+    env: { ...buildChildEnv(), ...env },
   });
 }
 

@@ -41,7 +41,7 @@ describe(runGit, () => {
 
 /** Reads a variable as git's child shell sees it, through an alias, or returns `undefined` when it is unset. */
 function readGitEnvVar(cwd: string, name: string, env?: NodeJS.ProcessEnv): string | undefined {
-  const result = runGit(['-c', `alias.probe=!printenv ${name}`, 'probe'], cwd, undefined, env);
+  const result = runGit(['-c', `alias.probe=!printenv ${name}`, 'probe'], cwd, { env });
   return result.ok ? result.stdout.trim() : undefined;
 }
 

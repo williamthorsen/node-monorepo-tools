@@ -3,6 +3,7 @@ import { asUserError } from '../portable/user-error-chaining.ts';
 import type { ResolvedTag } from '../tags/resolveReleaseTags.ts';
 
 export interface PushReleaseOptions {
+  git?: Git;
   isDryRun?: boolean;
   tagsOnly?: boolean;
 }
@@ -19,12 +20,8 @@ export interface PushStep {
  *
  * Returns the push steps, which it runs only outside dry-run mode.
  */
-export function pushRelease(
-  resolvedTags: ResolvedTag[],
-  options: PushReleaseOptions = {},
-  git: Git = realGit,
-): PushStep[] {
-  const { isDryRun = false, tagsOnly = false } = options;
+export function pushRelease(resolvedTags: ResolvedTag[], options: PushReleaseOptions = {}): PushStep[] {
+  const { git = realGit, isDryRun = false, tagsOnly = false } = options;
 
   const steps: PushStep[] = [];
 

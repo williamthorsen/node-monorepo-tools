@@ -33,14 +33,14 @@ const it = baseIt
     scaffoldProject(tree, TEMP_ISOLATION_FILES);
     stack.defer(() => unlinkNodeModules(tree.dir));
 
-    const isolatedRun = runVitest(tree.dir, [], { TMPDIR: base.dir });
+    const isolatedRun = runVitest(tree.dir, { env: { TMPDIR: base.dir } });
     const isolated = {
       baseEntriesAfterRun: base.list(),
       failing: tree.readJson('observed-failing.json'),
       passing: tree.readJson('observed-passing.json'),
       status: isolatedRun.status,
     };
-    runVitest(tree.dir, ['--config', 'vitest.optout.config.ts'], { TMPDIR: base.dir });
+    runVitest(tree.dir, { args: ['--config', 'vitest.optout.config.ts'], env: { TMPDIR: base.dir } });
     const optedOut = tree.readJson('observed-passing.json');
 
     const ownedStack = stack.move();

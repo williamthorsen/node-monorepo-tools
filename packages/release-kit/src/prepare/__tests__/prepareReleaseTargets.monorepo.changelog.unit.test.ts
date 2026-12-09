@@ -332,13 +332,12 @@ describe('prepareReleaseTargets for a monorepo', () => {
 
   describe('existing CHANGELOG.md sections', () => {
     it('keeps markdown-only sections for a direct release and a propagation-only one', () => {
-      const config = stubPropagationWorkspaces(
-        {},
-        {
+      const config = stubPropagationWorkspaces({
+        files: {
           'packages/core/CHANGELOG.md': '# Changelog\n\n## 1.0.0\n\n- Core one\n',
           'packages/app/CHANGELOG.md': '# Changelog\n\n## 2.0.0\n\n- App two\n',
         },
-      );
+      });
       stubHistoryByPrefix({
         'core-v': { previousTag: 'core-v1.0.0', commits: [['feat: add utility', 'abc123']], bump: 'minor' },
         'app-v': { previousTag: 'app-v2.0.0' },

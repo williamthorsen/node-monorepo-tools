@@ -83,7 +83,7 @@ function admitsMarker(node: FlatNode | undefined, edge: 'end' | 'start'): boolea
     return false;
   }
   if (node.kind === 'literal') {
-    return (edge === 'end' ? node.text.at(-1) : node.text.at(0)) === '!';
+    return node.text.at(edge === 'end' ? -1 : 0) === '!';
   }
   return FREE_TEXT_TOKENS.has(node.name);
 }

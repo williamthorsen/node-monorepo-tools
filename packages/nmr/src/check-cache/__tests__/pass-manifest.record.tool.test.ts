@@ -32,8 +32,8 @@ describe('the pass manifest', () => {
     writeConfig(workspace, log, { command: `echo ran >> ${log} && echo '27 passed (27)'` });
     const env = { [PASS_MANIFEST_DIR_ENV_VAR]: manifestDir };
 
-    await runNmr(COMMAND, repo, env);
-    await runNmr(COMMAND, repo, env);
+    await runNmr(COMMAND, repo, { env });
+    await runNmr(COMMAND, repo, { env });
 
     expect(countRuns(workspace)).toBe(1);
     const entries = readEntries();

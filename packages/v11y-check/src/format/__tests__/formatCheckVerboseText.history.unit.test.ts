@@ -32,7 +32,7 @@ describe(formatCheckVerboseText, () => {
       },
     });
 
-    const output = formatCheckVerboseText(result, ['prod'], 'rich', FIXED_NOW);
+    const output = formatCheckVerboseText(result, ['prod'], 'rich', { now: FIXED_NOW });
     expect(output).toContain('\u{2705} GHSA-allowed');
     expect(output).toContain('allowed 2 weeks ago (2026-04-01)');
     expect(output).toContain('reason: Accepted risk: no user input reaches this path');
@@ -58,7 +58,7 @@ describe(formatCheckVerboseText, () => {
       },
     });
 
-    const output = formatCheckVerboseText(result, ['prod'], 'rich', FIXED_NOW);
+    const output = formatCheckVerboseText(result, ['prod'], 'rich', { now: FIXED_NOW });
     expect(output).toContain('allowed 1 week ago (2026-04-01T14:30:00.000Z)');
   });
 
@@ -80,7 +80,7 @@ describe(formatCheckVerboseText, () => {
       },
     });
 
-    const output = formatCheckVerboseText(result, ['prod'], 'rich', FIXED_NOW);
+    const output = formatCheckVerboseText(result, ['prod'], 'rich', { now: FIXED_NOW });
     expect(output).toContain('GHSA-noAddedAt');
     expect(output).not.toContain('allowed ');
   });
@@ -103,7 +103,7 @@ describe(formatCheckVerboseText, () => {
       },
     });
 
-    const output = formatCheckVerboseText(result, ['prod'], 'rich', FIXED_NOW);
+    const output = formatCheckVerboseText(result, ['prod'], 'rich', { now: FIXED_NOW });
     expect(output).toContain('allowed (not-a-date)');
     expect(output).not.toContain('allowed  (not-a-date)');
   });
@@ -126,7 +126,7 @@ describe(formatCheckVerboseText, () => {
       },
     });
 
-    const output = formatCheckVerboseText(result, ['prod'], 'rich', FIXED_NOW);
+    const output = formatCheckVerboseText(result, ['prod'], 'rich', { now: FIXED_NOW });
     expect(output).not.toContain('reason:');
   });
 
@@ -142,7 +142,7 @@ describe(formatCheckVerboseText, () => {
       },
     });
 
-    const output = formatCheckVerboseText(result, ['prod'], 'rich', FIXED_NOW);
+    const output = formatCheckVerboseText(result, ['prod'], 'rich', { now: FIXED_NOW });
     expect(output).toContain('  \u{1F9F9} GHSA-stale-entry-0000  not needed');
   });
 
@@ -156,7 +156,7 @@ describe(formatCheckVerboseText, () => {
       },
     });
 
-    const output = formatCheckVerboseText(result, ['prod'], 'rich', FIXED_NOW);
+    const output = formatCheckVerboseText(result, ['prod'], 'rich', { now: FIXED_NOW });
     expect(output).toMatch(/\n$/);
   });
 
@@ -170,7 +170,7 @@ describe(formatCheckVerboseText, () => {
       },
     });
 
-    const output = formatCheckVerboseText(result, ['prod'], 'rich', FIXED_NOW);
+    const output = formatCheckVerboseText(result, ['prod'], 'rich', { now: FIXED_NOW });
     expect(output).toContain('not needed\n\n');
     expect(output).toContain('Actions:');
   });
@@ -192,13 +192,13 @@ describe(formatCheckVerboseText, () => {
       },
     });
 
-    const output = formatCheckVerboseText(result, ['prod'], 'rich', FIXED_NOW);
+    const output = formatCheckVerboseText(result, ['prod'], 'rich', { now: FIXED_NOW });
     expect(output).toContain('Actions:');
     expect(output).toContain('add the listed vulnerabilities to the allowlist and remove stale entries');
   });
 
   it('omits the Actions footer when the allowlist is fully current', () => {
-    const output = formatCheckVerboseText(makeCheckResult(), ['prod', 'dev'], 'rich', FIXED_NOW);
+    const output = formatCheckVerboseText(makeCheckResult(), ['prod', 'dev'], 'rich', { now: FIXED_NOW });
     expect(output).not.toContain('Actions:');
   });
 
@@ -224,7 +224,7 @@ describe(formatCheckVerboseText, () => {
       },
     });
 
-    const output = formatCheckVerboseText(result, ['prod'], 'rich', FIXED_NOW);
+    const output = formatCheckVerboseText(result, ['prod'], 'rich', { now: FIXED_NOW });
     expect(output).toContain('\u{23E9} GHSA-low');
     expect(output).toContain('\u{1F7E1} low');
     expect(output).toContain('ignored (below threshold)');
@@ -235,13 +235,16 @@ describe(formatCheckVerboseText, () => {
 
   it('shows threshold in scope header when above low', () => {
     const result = makeCheckResult();
-    const output = formatCheckVerboseText(result, ['prod'], 'rich', FIXED_NOW, { prod: 'moderate' });
+    const output = formatCheckVerboseText(result, ['prod'], 'rich', {
+      now: FIXED_NOW,
+      thresholds: { prod: 'moderate' },
+    });
     expect(output).toContain('-- \u{1F4E6} prod -- (threshold: \u{1F7E0} moderate)');
   });
 
   it('omits threshold from scope header when threshold is low', () => {
     const result = makeCheckResult();
-    const output = formatCheckVerboseText(result, ['prod'], 'rich', FIXED_NOW, { prod: 'low' });
+    const output = formatCheckVerboseText(result, ['prod'], 'rich', { now: FIXED_NOW, thresholds: { prod: 'low' } });
     expect(output).toContain('-- \u{1F4E6} prod --');
     expect(output).not.toContain('threshold:');
   });

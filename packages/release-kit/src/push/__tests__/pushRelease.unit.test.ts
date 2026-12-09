@@ -14,7 +14,7 @@ describe(pushRelease, () => {
   it('pushes the branch, then each tag individually', () => {
     const git = makeFakeGit();
 
-    pushRelease(TAGS, {}, git);
+    pushRelease(TAGS, { git });
 
     expect(git.pushBranch).toHaveBeenCalledExactlyOnceWith('main');
     expect(git.pushTag.mock.calls).toStrictEqual([['core-v1.2.0'], ['cli-v0.5.0']]);
@@ -24,7 +24,7 @@ describe(pushRelease, () => {
   it('skips branch resolution and push when tagsOnly is true', () => {
     const git = makeFakeGit();
 
-    pushRelease(TAGS, { tagsOnly: true }, git);
+    pushRelease(TAGS, { tagsOnly: true, git });
 
     expect(git.readCurrentBranch).not.toHaveBeenCalled();
     expect(git.pushBranch).not.toHaveBeenCalled();
@@ -34,7 +34,7 @@ describe(pushRelease, () => {
   it('does not push in dry-run mode, but still resolves the branch name', () => {
     const git = makeFakeGit();
 
-    pushRelease(TAGS, { isDryRun: true }, git);
+    pushRelease(TAGS, { isDryRun: true, git });
 
     expect(git.readCurrentBranch).toHaveBeenCalledTimes(1);
     expect(git.pushBranch).not.toHaveBeenCalled();
@@ -42,7 +42,7 @@ describe(pushRelease, () => {
   });
 
   it('returns steps for branch and all tags', () => {
-    const steps = pushRelease(TAGS, {}, makeFakeGit());
+    const steps = pushRelease(TAGS, { git: makeFakeGit() });
 
     expect(steps).toStrictEqual([
       { type: 'branch', ref: 'main', command: ['git', 'push', 'origin', 'main'] },
@@ -52,7 +52,7 @@ describe(pushRelease, () => {
   });
 
   it('returns only tag steps when tagsOnly is true', () => {
-    const steps = pushRelease(TAGS, { tagsOnly: true }, makeFakeGit());
+    const steps = pushRelease(TAGS, { tagsOnly: true, git: makeFakeGit() });
 
     expect(steps).toStrictEqual([
       { type: 'tag', ref: 'core-v1.2.0', command: ['git', 'push', '--no-follow-tags', 'origin', 'core-v1.2.0'] },
@@ -61,7 +61,7 @@ describe(pushRelease, () => {
   });
 
   it('returns steps without executing in dry-run mode', () => {
-    const steps = pushRelease(TAGS, { isDryRun: true }, makeFakeGit());
+    const steps = pushRelease(TAGS, { isDryRun: true, git: makeFakeGit() });
 
     expect(steps).toHaveLength(3);
     expect(steps[0]).toStrictEqual({ type: 'branch', ref: 'main', command: ['git', 'push', 'origin', 'main'] });
@@ -74,6 +74,6 @@ describe(pushRelease, () => {
       },
     });
 
-    expect(() => pushRelease(TAGS, {}, git)).toThrow(UserError);
+    expect(() => pushRelease(TAGS, { git })).toThrow(UserError);
   });
 });

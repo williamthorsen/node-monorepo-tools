@@ -43,7 +43,7 @@ export function classifyChangelogCommit(
     return { kind: 'unparseable' };
   }
 
-  const parsedCommit = parseCommitMessage(commit.message, commit.hash, workTypes, undefined, options);
+  const parsedCommit = parseCommitMessage(commit.message, commit.hash, workTypes, options);
   if (parsedCommit === undefined) {
     return { kind: 'unparseable' };
   }

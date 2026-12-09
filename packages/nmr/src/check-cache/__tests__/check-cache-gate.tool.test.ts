@@ -132,7 +132,7 @@ describe('the check-result cache gate', () => {
     vi.stubEnv('GIT_DIR', workspace.resolve('no-repository'));
 
     await runNmr(COMMAND, repo);
-    const { stderr } = await runNmr(COMMAND, repo, { NMR_DEBUG: '1' });
+    const { stderr } = await runNmr(COMMAND, repo, { env: { NMR_DEBUG: '1' } });
 
     expect(countRuns(workspace)).toBe(2);
     expect(stderr).toContain('not a git repository');

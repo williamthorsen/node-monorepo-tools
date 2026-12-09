@@ -10,12 +10,18 @@ export interface CommitDate {
   date?: string;
 }
 
+/** What a fixture commit writes, and when it is dated. */
+export interface CommitOptions extends CommitDate {
+  /** Files to write, keyed by path relative to the repository, before staging. */
+  files?: Record<string, string>;
+}
+
 /** A temp git repository, with the shorthands from which a history fixture builds itself. */
 export interface GitRepoFixture {
   /** The repository's absolute path. */
   dir: string;
   /** Writes the files, stages everything, commits, and returns the new commit's full hash. */
-  commit: (message: string, files?: Record<string, string>, options?: CommitDate) => string;
+  commit: (message: string, options?: CommitOptions) => string;
   /** Runs a git command in the repository and returns its trimmed stdout. */
   runGit: (...args: string[]) => string;
   /** Merges a branch without fast-forwarding, and returns the merge commit's full hash. */
@@ -58,8 +64,8 @@ export function scaffoldGitRepo(entries: Record<string, string> = {}): GitRepoFi
 
   return {
     dir: tree.dir,
-    commit: (message, files, options) => {
-      const fileEntries = Object.entries(files ?? {});
+    commit: (message, options) => {
+      const fileEntries = Object.entries(options?.files ?? {});
       for (const [path, contents] of fileEntries) {
         tree.write(path, contents);
       }

@@ -66,6 +66,12 @@ export interface ValidateOverridesCommandDependencies {
   validate?: (inputs: ValidateAllChangelogOverridesInputs) => ValidateAllChangelogOverridesResult;
 }
 
+/** The config file to read, and the injection seams. */
+export interface ValidateOverridesCommandOptions extends ValidateOverridesCommandDependencies {
+  /** The config file to read, relative to the working directory; defaults to `CONFIG_FILE_PATH`. */
+  configPath?: string | undefined;
+}
+
 /**
  * Validates every changelog override file across the project and per-workspace scopes, and
  * returns a tiered exit-code-plus-message result. Performs workspace discovery, config load,
@@ -75,15 +81,12 @@ export interface ValidateOverridesCommandDependencies {
  * Single-package and monorepo modes are handled uniformly: Single-package collapses to one
  * project scope; monorepo expands to a project scope plus one scope per workspace. A workspace that doesn't resolve
  * to any package is neither, and the command returns exit code `2` for it.
- *
- * `configPath` names the config file to read, relative to the working directory; it defaults to
- * `CONFIG_FILE_PATH`.
  */
 export async function validateOverridesCommand(
   styles: StreamStyles,
-  configPath?: string,
-  dependencies: ValidateOverridesCommandDependencies = {},
+  options: ValidateOverridesCommandOptions = {},
 ): Promise<ValidateOverridesCommandResult> {
+  const { configPath, ...dependencies } = options;
   const discover = dependencies.discoverWorkspaces ?? discoverWorkspaces;
   const load = dependencies.loadValidatedConfig ?? (() => loadValidatedConfig(configPath));
   const buildEntries = dependencies.buildEntries ?? buildEntriesByDefault;

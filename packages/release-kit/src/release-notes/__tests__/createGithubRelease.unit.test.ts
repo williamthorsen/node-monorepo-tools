@@ -276,8 +276,7 @@ describe(createGithubReleases, () => {
       ],
       '.meta/changelog.json',
       false,
-      undefined,
-      makeFakeGh(),
+      { gh: makeFakeGh() },
     );
 
     expect(outcome).toStrictEqual({

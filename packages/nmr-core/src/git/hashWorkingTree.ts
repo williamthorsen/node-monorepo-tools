@@ -285,7 +285,7 @@ function readChangedEntries(toplevel: string, paths: Set<string>, format: GitObj
 
   // `--stdin-paths` reads a line that starts with `"` as C-quoted and drops a trailing `\r`, so every path is quoted.
   const input = regularFiles.map((file) => `${quotePath(file.relativePath)}\n`).join('');
-  const hashResult = runGit(['hash-object', '--stdin-paths'], toplevel, input);
+  const hashResult = runGit(['hash-object', '--stdin-paths'], toplevel, { input });
   if (!hashResult.ok) {
     return { ok: false, reason: `git hash-object failed: ${hashResult.error}` };
   }
@@ -317,7 +317,7 @@ function readHeadTrees(options: {
     .map((directory) => (directory === '' ? `${headTreeId}\0` : `${headSha}:${directory}\0`))
     .join('');
 
-  const batchResult = runGitForBytes(['cat-file', '--batch', '-z'], toplevel, Buffer.from(input, 'latin1'));
+  const batchResult = runGitForBytes(['cat-file', '--batch', '-z'], toplevel, { input: Buffer.from(input, 'latin1') });
   if (!batchResult.ok) {
     return { ok: false, reason: `git cat-file failed: ${batchResult.error}` };
   }

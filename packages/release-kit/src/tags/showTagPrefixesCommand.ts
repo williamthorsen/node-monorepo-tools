@@ -44,7 +44,7 @@ export async function showTagPrefixesCommand(styles: StreamStyles, configPath?: 
 
   let preview: TagPrefixPreview;
   try {
-    preview = previewTagPrefixes(result.status === 'ok' ? result.config : undefined);
+    preview = previewTagPrefixes({ config: result.status === 'ok' ? result.config : undefined });
   } catch (error: unknown) {
     if (!isAnticipatedFailure(error)) {
       throw error;

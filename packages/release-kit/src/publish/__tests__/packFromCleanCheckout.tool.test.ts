@@ -48,7 +48,7 @@ describe(packFromCleanCheckout, () => {
 
   it('packs from a shallow clone', () => {
     const source = scaffoldNpmPackageRepo({ prepack: 'node build.mjs' });
-    source.commit('Second commit', { 'README.md': '# fixture\n' });
+    source.commit('Second commit', { files: { 'README.md': '# fixture\n' } });
     const shallowTree = disposeOnTestFinished(createTempTree({}, { prefix: 'release-kit-shallow-' }));
     const shallowDir = join(shallowTree.dir, 'repo');
     execFileSync('git', ['clone', '--quiet', '--depth', '1', `file://${source.dir}`, shallowDir], {
@@ -87,10 +87,12 @@ function scaffoldNpmPackageRepo(
   };
   const repo = scaffoldGitRepo(hasLeftoverBuild ? { 'dist/index.js': 'export {};\n' } : {});
   repo.commit('Initial commit', {
-    '.gitignore': 'built/\ndist/\n',
-    'build.mjs': BUILD_SCRIPT,
-    'package-lock.json': `${JSON.stringify(lockfile, null, 2)}\n`,
-    'package.json': `${JSON.stringify(manifest, null, 2)}\n`,
+    files: {
+      '.gitignore': 'built/\ndist/\n',
+      'build.mjs': BUILD_SCRIPT,
+      'package-lock.json': `${JSON.stringify(lockfile, null, 2)}\n`,
+      'package.json': `${JSON.stringify(manifest, null, 2)}\n`,
+    },
   });
   return repo;
 }

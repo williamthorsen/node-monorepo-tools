@@ -75,7 +75,7 @@ describe('the check-result cache gate', () => {
         extraRootScripts: { [`${COMMAND}:post`]: 'echo post' },
       });
 
-      await runNmr(COMMAND, repo, { PATH: `${bin}${path.delimiter}${process.env['PATH'] ?? ''}` });
+      await runNmr(COMMAND, repo, { env: { PATH: `${bin}${path.delimiter}${process.env['PATH'] ?? ''}` } });
 
       expect((await readEntry(repo))?.retention?.replay).toStrictEqual([
         { command: COMMAND, excerpt: 'the command output', scope: path.basename(repo) },
@@ -88,7 +88,7 @@ describe('the check-result cache gate', () => {
       const bin = writeNmrShim(workspace, log, 'a constituent summary');
       writeConfig(workspace, log, { command: ['inner'] });
 
-      await runNmr(COMMAND, repo, { PATH: `${bin}${path.delimiter}${process.env['PATH'] ?? ''}` });
+      await runNmr(COMMAND, repo, { env: { PATH: `${bin}${path.delimiter}${process.env['PATH'] ?? ''}` } });
 
       const entry = await readEntry(repo);
 
@@ -102,7 +102,7 @@ describe('the check-result cache gate', () => {
       writeConfig(workspace, log, { command: `echo ran >> ${log} && echo '27 passed (27)'` });
 
       try {
-        await runNmr(COMMAND, repo, {}, { terminalFd });
+        await runNmr(COMMAND, repo, { terminalFd });
       } finally {
         fs.closeSync(terminalFd);
       }
@@ -127,7 +127,7 @@ describe('the check-result cache gate', () => {
       writeConfig(workspace, log, { command: `echo ran >> ${log} && echo '27 passed (27)'` });
       await runNmr(COMMAND, repo);
 
-      const { stdout } = await runNmr(COMMAND, repo, { COLUMNS: '80' });
+      const { stdout } = await runNmr(COMMAND, repo, { env: { COLUMNS: '80' } });
 
       // Still a pass on this tree; only the excerpt is another environment's.
       expect(countRuns(workspace)).toBe(1);
@@ -235,8 +235,10 @@ describe('the check-result cache gate', () => {
       const bin = writeNmrShim(workspace, log);
 
       return runNmr(COMMAND, repo, {
-        PATH: `${bin}${path.delimiter}${process.env['PATH'] ?? ''}`,
-        [RUN_ID_ENV_VAR]: RUN,
+        env: {
+          PATH: `${bin}${path.delimiter}${process.env['PATH'] ?? ''}`,
+          [RUN_ID_ENV_VAR]: RUN,
+        },
       });
     }
 
@@ -268,7 +270,7 @@ describe('the check-result cache gate', () => {
     it('restamps the entry that it recalls with the run replaying it', async () => {
       const recordedEntry = await readEntry(repo);
 
-      await runNmr(COMMAND, repo, { [RUN_ID_ENV_VAR]: RUN });
+      await runNmr(COMMAND, repo, { env: { [RUN_ID_ENV_VAR]: RUN } });
 
       const certifiedEntry = await readEntry(repo);
       expect(recordedEntry?.retention?.runId).not.toBe(RUN);
@@ -278,7 +280,7 @@ describe('the check-result cache gate', () => {
     it('leaves the instant and the duration recorded by the earning run alone', async () => {
       const recordedEntry = await readEntry(repo);
 
-      await runNmr(COMMAND, repo, { [RUN_ID_ENV_VAR]: RUN });
+      await runNmr(COMMAND, repo, { env: { [RUN_ID_ENV_VAR]: RUN } });
 
       const certifiedEntry = await readEntry(repo);
       expect(certifiedEntry?.recordedAt).toBe(recordedEntry?.recordedAt);
@@ -288,7 +290,7 @@ describe('the check-result cache gate', () => {
     it('certifies nothing when the recording describes another presentation environment', async () => {
       const recordedEntry = await readEntry(repo);
 
-      await runNmr(COMMAND, repo, { COLUMNS: '80', [RUN_ID_ENV_VAR]: RUN });
+      await runNmr(COMMAND, repo, { env: { COLUMNS: '80', [RUN_ID_ENV_VAR]: RUN } });
 
       expect((await readEntry(repo))?.retention?.runId).toBe(recordedEntry?.retention?.runId);
     });

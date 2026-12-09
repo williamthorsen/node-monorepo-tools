@@ -95,9 +95,9 @@ export function createGithubReleases(
   tags: Array<{ tag: string; workspacePath: string }>,
   changelogJsonOutputPath: string,
   isDryRun: boolean,
-  sectionOrder?: string[],
-  gh: Gh = realGh,
+  options: { gh?: Gh; sectionOrder?: string[] | undefined } = {},
 ): CreateGithubReleasesOutcome {
+  const { gh = realGh, sectionOrder } = options;
   const createdTags: string[] = [];
   const skippedTags: SkippedReleaseTag[] = [];
   for (const { tag, workspacePath } of tags) {

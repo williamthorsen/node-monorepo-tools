@@ -7861,11 +7861,16 @@ var GIT_OUTPUT_LIMIT_BYTES = 64 * 1024 * 1024;
 
 // ../nmr-core/dist/esm/git/runGit.js
 import { spawnSync } from "node:child_process";
-function runGit(args, cwd, input, env) {
-  const result = runGitForBytes(args, cwd, input === void 0 ? void 0 : Buffer.from(input, "utf8"), env);
+function runGit(args, cwd, options = {}) {
+  const { env, input } = options;
+  const result = runGitForBytes(args, cwd, {
+    env,
+    input: input === void 0 ? void 0 : Buffer.from(input, "utf8")
+  });
   return result.ok ? { ok: true, stdout: result.stdout.toString("utf8") } : result;
 }
-function runGitForBytes(args, cwd, input, env) {
+function runGitForBytes(args, cwd, options = {}) {
+  const { env, input } = options;
   const result = spawnSync("git", args, {
     cwd,
     env: { ...env ?? process.env, GIT_OPTIONAL_LOCKS: "0" },
@@ -9188,7 +9193,7 @@ function listGitIgnoredPaths(dir) {
   return filterIgnoredPaths(listing.stdout, dir).toSorted();
 }
 function filterIgnoredPaths(listing, dir) {
-  const result = runGit(["check-ignore", "--verbose", "--non-matching", "--stdin", "-z"], dir, listing);
+  const result = runGit(["check-ignore", "--verbose", "--non-matching", "--stdin", "-z"], dir, { input: listing });
   if (!result.ok) return [];
   const fields = result.stdout.split("\0");
   const ignoredPaths = [];

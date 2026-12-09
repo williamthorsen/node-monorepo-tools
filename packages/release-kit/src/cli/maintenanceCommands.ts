@@ -77,7 +77,7 @@ const overridesValidate = defineCommand({
   run: ({ flags, context }) =>
     runReportingFailures(context.styles, async () => {
       enterRepoRoot();
-      const result = await validateOverridesCommand(context.styles, flags.config);
+      const result = await validateOverridesCommand(context.styles, { configPath: flags.config });
       if (result.exitCode === 0) {
         process.stdout.write(`${result.message}\n`);
       } else {

@@ -392,7 +392,9 @@ describe('prepareReleaseTargets for a monorepo', () => {
       // Mirrors the `dependency propagation` setup: core is bumped directly (feat commit), and
       // app is bumped only through propagation. Both branches of `generateWorkspaceChangelogs`
       // must reach `maybeWritePreviews` so that previews are written for each workspace.
-      const config = stubPropagationWorkspaces({ changelogJson: { ...DEFAULT_CHANGELOG_JSON_CONFIG, enabled: true } });
+      const config = stubPropagationWorkspaces({
+        overrides: { changelogJson: { ...DEFAULT_CHANGELOG_JSON_CONFIG, enabled: true } },
+      });
 
       stubHistoryByPrefix({
         'core-v': { previousTag: 'core-v1.0.0', commits: [['feat: add utility', 'abc123']], bump: 'minor' },

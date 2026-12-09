@@ -20,13 +20,13 @@ describe(resolveReleaseTags, () => {
   it('returns an empty array when HEAD is not tagged', () => {
     git.listTagsAtHead.mockReturnValue([]);
 
-    expect(resolveReleaseTags(undefined, git)).toStrictEqual([]);
+    expect(resolveReleaseTags({ git })).toStrictEqual([]);
   });
 
   it('resolves a single-package tag', () => {
     git.listTagsAtHead.mockReturnValue(['v1.2.3']);
 
-    expect(resolveReleaseTags(undefined, git)).toStrictEqual([
+    expect(resolveReleaseTags({ git })).toStrictEqual([
       { tag: 'v1.2.3', kind: 'package', dir: '.', workspacePath: '.', isPublishable: true },
     ]);
   });
@@ -34,7 +34,7 @@ describe(resolveReleaseTags, () => {
   it('ignores unrecognized tags in single-package mode', () => {
     git.listTagsAtHead.mockReturnValue(['v1.2.3', 'some-other-tag', 'release-candidate']);
 
-    expect(resolveReleaseTags(undefined, git)).toStrictEqual([
+    expect(resolveReleaseTags({ git })).toStrictEqual([
       { tag: 'v1.2.3', kind: 'package', dir: '.', workspacePath: '.', isPublishable: true },
     ]);
   });
@@ -46,7 +46,7 @@ describe(resolveReleaseTags, () => {
       makeWorkspace({ dir: 'release-kit', tagPrefix: 'release-kit-v', workspacePath: 'packages/release-kit' }),
     ];
 
-    expect(resolveReleaseTags({ workspaces }, git)).toStrictEqual([
+    expect(resolveReleaseTags({ workspaces, git })).toStrictEqual([
       { tag: 'nmr-core-v1.3.0', kind: 'package', dir: 'core', workspacePath: 'packages/core', isPublishable: true },
       {
         tag: 'release-kit-v2.1.0',
@@ -62,7 +62,7 @@ describe(resolveReleaseTags, () => {
     git.listTagsAtHead.mockReturnValue(['nmr-core-v0.2.8']);
     const workspaces = [makeWorkspace({ dir: 'core', tagPrefix: 'nmr-core-v', workspacePath: 'packages/core' })];
 
-    expect(resolveReleaseTags({ workspaces }, git)).toStrictEqual([
+    expect(resolveReleaseTags({ workspaces, git })).toStrictEqual([
       { tag: 'nmr-core-v0.2.8', kind: 'package', dir: 'core', workspacePath: 'packages/core', isPublishable: true },
     ]);
   });
@@ -71,7 +71,7 @@ describe(resolveReleaseTags, () => {
     git.listTagsAtHead.mockReturnValue(['unknown-v1.0.0', 'core-v1.3.0']);
     const workspaces = [makeWorkspace({ dir: 'core', tagPrefix: 'core-v' })];
 
-    expect(resolveReleaseTags({ workspaces }, git)).toStrictEqual([
+    expect(resolveReleaseTags({ workspaces, git })).toStrictEqual([
       { tag: 'core-v1.3.0', kind: 'package', dir: 'core', workspacePath: 'packages/core', isPublishable: true },
     ]);
   });
@@ -80,7 +80,7 @@ describe(resolveReleaseTags, () => {
     git.listTagsAtHead.mockReturnValue(['core-v1.3.0', 'some-random-tag']);
     const workspaces = [makeWorkspace({ dir: 'core', tagPrefix: 'core-v' })];
 
-    expect(resolveReleaseTags({ workspaces }, git)).toStrictEqual([
+    expect(resolveReleaseTags({ workspaces, git })).toStrictEqual([
       { tag: 'core-v1.3.0', kind: 'package', dir: 'core', workspacePath: 'packages/core', isPublishable: true },
     ]);
   });
@@ -89,7 +89,7 @@ describe(resolveReleaseTags, () => {
     git.listTagsAtHead.mockReturnValue(['core-v1.0.0-beta.1']);
     const workspaces = [makeWorkspace({ dir: 'core', tagPrefix: 'core-v' })];
 
-    expect(resolveReleaseTags({ workspaces }, git)).toStrictEqual([
+    expect(resolveReleaseTags({ workspaces, git })).toStrictEqual([
       { tag: 'core-v1.0.0-beta.1', kind: 'package', dir: 'core', workspacePath: 'packages/core', isPublishable: true },
     ]);
   });
@@ -100,7 +100,7 @@ describe(resolveReleaseTags, () => {
       makeWorkspace({ dir: 'my-cool-lib', tagPrefix: 'my-cool-lib-v', workspacePath: 'packages/my-cool-lib' }),
     ];
 
-    expect(resolveReleaseTags({ workspaces }, git)).toStrictEqual([
+    expect(resolveReleaseTags({ workspaces, git })).toStrictEqual([
       {
         tag: 'my-cool-lib-v3.0.0',
         kind: 'package',
@@ -118,7 +118,7 @@ describe(resolveReleaseTags, () => {
       makeWorkspace({ dir: 'foo-bar', tagPrefix: 'foo-bar-v' }),
     ];
 
-    expect(resolveReleaseTags({ workspaces }, git)).toStrictEqual([
+    expect(resolveReleaseTags({ workspaces, git })).toStrictEqual([
       {
         tag: 'foo-bar-v1.0.0',
         kind: 'package',
@@ -134,14 +134,14 @@ describe(resolveReleaseTags, () => {
     git.listTagsAtHead.mockReturnValue(['unrelated-tag']);
     const workspaces = [makeWorkspace({ dir: 'core', tagPrefix: 'core-v' })];
 
-    expect(resolveReleaseTags({ workspaces }, git)).toStrictEqual([]);
+    expect(resolveReleaseTags({ workspaces, git })).toStrictEqual([]);
   });
 
   it('warns and returns only the first tag when multiple single-package version tags exist', () => {
     using silent = silenceConsole(['warn']);
     git.listTagsAtHead.mockReturnValue(['v1.0.0', 'v1.1.0']);
 
-    const result = resolveReleaseTags(undefined, git);
+    const result = resolveReleaseTags({ git });
 
     expect(result).toStrictEqual([
       { tag: 'v1.0.0', kind: 'package', dir: '.', workspacePath: '.', isPublishable: true },
@@ -153,7 +153,7 @@ describe(resolveReleaseTags, () => {
     using silent = silenceConsole(['warn']);
     git.listTagsAtHead.mockReturnValue(['v1.2.3']);
 
-    resolveReleaseTags(undefined, git);
+    resolveReleaseTags({ git });
 
     expect(silent.warn).not.toHaveBeenCalled();
   });
@@ -165,7 +165,7 @@ describe(resolveReleaseTags, () => {
       git.listTagsAtHead.mockReturnValue(['core-v1.3.0', 'v0.13.0']);
       const workspaces = [makeWorkspace({ dir: 'core', tagPrefix: 'core-v' })];
 
-      expect(resolveReleaseTags({ workspaces, project }, git)).toStrictEqual([
+      expect(resolveReleaseTags({ workspaces, project, git })).toStrictEqual([
         { tag: 'core-v1.3.0', kind: 'package', dir: 'core', workspacePath: 'packages/core', isPublishable: true },
         { tag: 'v0.13.0', kind: 'project', dir: '', workspacePath: '.', isPublishable: false },
       ]);
@@ -174,7 +174,7 @@ describe(resolveReleaseTags, () => {
     it('resolves the project tag when no workspace is passed', () => {
       git.listTagsAtHead.mockReturnValue(['v0.13.0']);
 
-      expect(resolveReleaseTags({ workspaces: [], project }, git)).toStrictEqual([
+      expect(resolveReleaseTags({ workspaces: [], project, git })).toStrictEqual([
         { tag: 'v0.13.0', kind: 'project', dir: '', workspacePath: '.', isPublishable: false },
       ]);
     });
@@ -182,7 +182,7 @@ describe(resolveReleaseTags, () => {
     it('matches a custom project prefix', () => {
       git.listTagsAtHead.mockReturnValue(['app-v2.0.0']);
 
-      expect(resolveReleaseTags({ workspaces: [], project: { tagPrefix: 'app-v' } }, git)).toStrictEqual([
+      expect(resolveReleaseTags({ workspaces: [], project: { tagPrefix: 'app-v' }, git })).toStrictEqual([
         { tag: 'app-v2.0.0', kind: 'project', dir: '', workspacePath: '.', isPublishable: false },
       ]);
     });
@@ -192,7 +192,7 @@ describe(resolveReleaseTags, () => {
       const workspaces = [{ ...makeWorkspace({ dir: 'nmr-core', tagPrefix: 'nmr-core-v' }), targetName: 'core' }];
 
       expect(
-        resolveReleaseTags({ workspaces, project: { tagPrefix: 'suite-v', name: 'suite' } }, git).map(
+        resolveReleaseTags({ workspaces, project: { tagPrefix: 'suite-v', name: 'suite' }, git }).map(
           ({ tag, dir }) => [tag, dir],
         ),
       ).toStrictEqual([
@@ -205,7 +205,7 @@ describe(resolveReleaseTags, () => {
       git.listTagsAtHead.mockReturnValue(['v0.13.0']);
 
       expect(
-        resolveReleaseTags({ workspaces: [makeWorkspace({ dir: 'core', tagPrefix: 'core-v' })] }, git),
+        resolveReleaseTags({ workspaces: [makeWorkspace({ dir: 'core', tagPrefix: 'core-v' })], git }),
       ).toStrictEqual([]);
     });
   });
@@ -219,7 +219,7 @@ describe(resolveReleaseTags, () => {
       git.listTagsAtHead.mockReturnValue(['core-v1.3.0', 'devopticon-v2.0.0', 'v0.13.0']);
       const workspaces = [makeWorkspace({ dir: 'core', tagPrefix: 'core-v' })];
 
-      expect(resolveReleaseTags({ workspaces, directories, project: { tagPrefix: 'v' } }, git)).toStrictEqual([
+      expect(resolveReleaseTags({ workspaces, directories, project: { tagPrefix: 'v' }, git })).toStrictEqual([
         { tag: 'core-v1.3.0', kind: 'package', dir: 'core', workspacePath: 'packages/core', isPublishable: true },
         {
           tag: 'devopticon-v2.0.0',
@@ -236,7 +236,7 @@ describe(resolveReleaseTags, () => {
       git.listTagsAtHead.mockReturnValue(['v1.0.0']);
       const rootDirectories = [{ name: 'repo', path: '.', versionFile: 'package.json', tagPrefix: 'v' }];
 
-      expect(resolveReleaseTags({ workspaces: [], directories: rootDirectories }, git)).toStrictEqual([
+      expect(resolveReleaseTags({ workspaces: [], directories: rootDirectories, git })).toStrictEqual([
         { tag: 'v1.0.0', kind: 'directory', dir: 'repo', workspacePath: '.', isPublishable: false },
       ]);
     });
@@ -249,7 +249,7 @@ describe(resolveReleaseTags, () => {
         makeWorkspace({ dir: 'basic', tagPrefix: 'basic-v', workspacePath: 'packages/basic', isPublishable: false }),
       ];
 
-      expect(resolveReleaseTags({ workspaces }, git)).toStrictEqual([
+      expect(resolveReleaseTags({ workspaces, git })).toStrictEqual([
         { tag: 'basic-v1.0.0', kind: 'package', dir: 'basic', workspacePath: 'packages/basic', isPublishable: false },
       ]);
     });
@@ -261,7 +261,7 @@ describe(resolveReleaseTags, () => {
         makeWorkspace({ dir: 'basic', tagPrefix: 'basic-v', workspacePath: 'packages/basic', isPublishable: false }),
       ];
 
-      expect(resolveReleaseTags({ workspaces }, git)).toStrictEqual([
+      expect(resolveReleaseTags({ workspaces, git })).toStrictEqual([
         { tag: 'public-v1.0.0', kind: 'package', dir: 'public', workspacePath: 'packages/public', isPublishable: true },
         { tag: 'basic-v2.0.0', kind: 'package', dir: 'basic', workspacePath: 'packages/basic', isPublishable: false },
       ]);
@@ -276,7 +276,7 @@ describe(resolveReleaseTags, () => {
         isPublishable: false,
       });
 
-      expect(resolveReleaseTags({ singleWorkspace }, git)).toStrictEqual([
+      expect(resolveReleaseTags({ singleWorkspace, git })).toStrictEqual([
         { tag: 'v1.2.3', kind: 'package', dir: '.', workspacePath: '.', isPublishable: false },
       ]);
     });
@@ -284,7 +284,7 @@ describe(resolveReleaseTags, () => {
     it('defaults single-package isPublishable to true when singleWorkspace is omitted', () => {
       git.listTagsAtHead.mockReturnValue(['v1.2.3']);
 
-      expect(resolveReleaseTags(undefined, git)).toStrictEqual([
+      expect(resolveReleaseTags({ git })).toStrictEqual([
         { tag: 'v1.2.3', kind: 'package', dir: '.', workspacePath: '.', isPublishable: true },
       ]);
     });

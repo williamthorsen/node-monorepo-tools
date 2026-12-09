@@ -28,7 +28,7 @@ export function listGitIgnoredPaths(dir: string): string[] {
  * path.
  */
 function filterIgnoredPaths(listing: string, dir: string): string[] {
-  const result = runGit(['check-ignore', '--verbose', '--non-matching', '--stdin', '-z'], dir, listing);
+  const result = runGit(['check-ignore', '--verbose', '--non-matching', '--stdin', '-z'], dir, { input: listing });
 
   if (!result.ok) return [];
 

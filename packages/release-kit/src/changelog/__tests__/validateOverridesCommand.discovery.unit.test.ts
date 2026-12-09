@@ -9,7 +9,6 @@ describe('validateOverridesCommand workspace discovery', () => {
   it('returns exit 2 when workspace discovery throws a UserError', async () => {
     const result = await validateOverridesCommand(
       RICH_STYLES,
-      undefined,
       buildDependencies(() => {
         throw new UserError('pnpm-workspace.yaml is unreadable');
       }),
@@ -24,7 +23,6 @@ describe('validateOverridesCommand workspace discovery', () => {
 
     const run = validateOverridesCommand(
       RICH_STYLES,
-      undefined,
       buildDependencies(() => {
         throw crash;
       }),

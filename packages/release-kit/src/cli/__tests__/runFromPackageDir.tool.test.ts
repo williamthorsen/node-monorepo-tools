@@ -39,7 +39,7 @@ describe('prepare run from a package directory', () => {
     const repo = scaffoldGitRepo({ 'package.json': JSON.stringify({ name: 'solo', version: '1.0.0' }) + '\n' });
     repo.commit('chore: initial commit');
     repo.tag('v1.0.0');
-    repo.commit('## feat: Add feature', { 'src/feature.ts': 'export const flag = true;\n' });
+    repo.commit('## feat: Add feature', { files: { 'src/feature.ts': 'export const flag = true;\n' } });
 
     const output = await runDryPrepareFrom(repo.dir);
 
@@ -70,8 +70,12 @@ function seedMonorepo(): GitRepoFixture {
   repo.tag('pkg-a-v1.0.0');
   repo.tag('pkg-b-v1.0.0');
   // The `##` ticket prefix is required by `classifyChangelogCommit`, which rejects every unticketed commit.
-  repo.commit('## pkg-a|feat: Add feature flag', { 'packages/pkg-a/feature.ts': 'export const flag = true;\n' });
-  repo.commit('## pkg-b|fix: Correct patch', { 'packages/pkg-b/patch.ts': 'export const patched = true;\n' });
+  repo.commit('## pkg-a|feat: Add feature flag', {
+    files: { 'packages/pkg-a/feature.ts': 'export const flag = true;\n' },
+  });
+  repo.commit('## pkg-b|fix: Correct patch', {
+    files: { 'packages/pkg-b/patch.ts': 'export const patched = true;\n' },
+  });
   return repo;
 }
 // endregion | Helpers
