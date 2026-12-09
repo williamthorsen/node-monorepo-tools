@@ -18,6 +18,14 @@ describe('nodeVersionPin', () => {
     expect(config.nodeVersionPin).toStrictEqual({ holds: { '26.14.0': 'breaks the crash report' } });
   });
 
+  it('loads nodeVersionPin.files alongside holds', async ({ tree }) => {
+    writeConfig(tree, `export default { nodeVersionPin: { files: ['.tool-versions', 'machines/*/.tool-versions'] } };`);
+
+    const config = await loadRootConfig(tree.dir);
+
+    expect(config.nodeVersionPin).toStrictEqual({ files: ['.tool-versions', 'machines/*/.tool-versions'] });
+  });
+
   it('throws when the package config declares nodeVersionPin, which only the root config accepts', async ({ tree }) => {
     writeConfig(tree, `export default { nodeVersionPin: { holds: {} } };`);
 
@@ -26,7 +34,12 @@ describe('nodeVersionPin', () => {
 
   it.for([
     ['is not an object', `true`, '`nodeVersionPin` must be an object'],
-    ['declares an unrecognized subkey', `{ hold: {} }`, 'unrecognized key `nodeVersionPin.hold`'],
+    ['declares an unrecognized subkey', `{ hold: {} }`, 'Recognized: `nodeVersionPin.files`, `nodeVersionPin.holds`'],
+    ['declares files as a string', `{ files: '.tool-versions' }`, '`nodeVersionPin.files` must be a non-empty array'],
+    ['declares an empty files list', `{ files: [] }`, '`nodeVersionPin.files` must be a non-empty array'],
+    ['declares a non-string file', `{ files: ['.tool-versions', 1] }`, '`nodeVersionPin.files[1]` must be a non-empty'],
+    ['declares an empty file', `{ files: [' '] }`, '`nodeVersionPin.files[0]` must be a non-empty string'],
+    ['declares an absolute file', `{ files: ['/etc/.tool-versions'] }`, 'must be relative to the monorepo root'],
     ['declares holds as an array', `{ holds: ['26.14.0'] }`, '`nodeVersionPin.holds` must be an object'],
     ['holds a version with a v prefix', `{ holds: { 'v26.14.0': 'x' } }`, "key 'v26.14.0' must be an X.Y.Z version"],
     ['holds a prerelease', `{ holds: { '26.14.0-rc.1': 'x' } }`, "key '26.14.0-rc.1' must be an X.Y.Z version"],
