@@ -127,18 +127,19 @@ const TIER_TIMEOUT_MS = 30_000;
 const GIT_ISOLATION_SETUP_FILE = resolveSiblingModule('vitest-git-isolation');
 const TEMP_ISOLATION_SETUP_FILE = resolveSiblingModule('vitest-temp-isolation');
 
-// Vite's own defaults for each environment. Because Vite lets a supplied `conditions` array replace its defaults
-// rather than extend them, emitting them here keeps `module` reachable once a layer adds a condition of its own: A
-// dependency exposing a `module` entry otherwise falls through to whatever its `exports` lists next.
+// The defaults that Vitest applies to each environment: Vite's own for the client, and Vite's without `module` for the
+// server. Vitest turns the server list into `--conditions` flags on the worker process, where Node would apply
+// `module` to every package under `node_modules` and load a bundler build that is not valid Node ESM.
 //
-// A replaced list still resolves `node` and `development` under Vitest, so only a dependency exposing a `module`
-// entry distinguishes a complete list from a narrowed one, and the fixtures here do not include one.
-// `vitest.unit.test.ts` pins both against `vite`'s own exports, which keeps them complete. Hardcoded rather than read
-// from `vite`, which nmr would otherwise have to declare as a peer dependency for every consumer to satisfy.
+// Because Vite lets a supplied `conditions` array replace its defaults rather than extend them, emitting them here
+// keeps the list complete once a layer adds a condition of its own. A replaced list still resolves `node` and
+// `development` under Vitest, so a test run does not report a narrowed one; `vitest.unit.test.ts` pins both lists
+// against `vite`'s own exports instead. Hardcoded rather than read from `vite`, which nmr would otherwise have to
+// declare as a peer dependency for every consumer to satisfy.
 //
 // The lists omit the `source` condition, which `createSourceResolutionPlugin` resolves; its description says why.
 const CLIENT_CONDITIONS = ['module', 'browser', 'development|production'];
-const SERVER_CONDITIONS = ['module', 'node', 'development|production'];
+const SERVER_CONDITIONS = ['node', 'development|production'];
 
 // Fixtures are excluded from coverage but never from collection: A coverage exclude cannot hide a real test, while a
 // collection exclude could hide one legitimately placed under `fixtures/`. `__snapshots__` does not need an entry

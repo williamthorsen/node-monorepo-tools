@@ -13,7 +13,8 @@ export const TEMP_ISOLATION_SETUP_FILE = fileURLToPath(new URL('../vitest-temp-i
 /** Every project declared by the shared config, in the order it emits them: the residual, then the ladder. */
 export const PROJECT_NAMES = ['unit', 'tool', 'localhost', 'remote'];
 
-export const SERVER_CONDITIONS = [...defaultServerConditions];
+// Filtered the way Vitest's own `getDefaultServerConditions` filters it, because Node receives the server list.
+export const SERVER_CONDITIONS = defaultServerConditions.filter((condition) => condition !== 'module');
 
 // Spelled out rather than derived from the config, so that the assertion fails if the derivation itself drifts.
 export const TIERED_PATTERNS = [
