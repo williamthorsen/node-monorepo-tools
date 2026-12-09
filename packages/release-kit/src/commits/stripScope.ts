@@ -25,13 +25,13 @@ export function stripScope(message: string): string {
     remainder = remainder.slice(match[0].length);
   }
 
-  const pipeMatch = remainder.match(PIPE_SCOPE_PATTERN);
+  const pipeMatch = PIPE_SCOPE_PATTERN.exec(remainder);
   if (pipeMatch) {
     return `${ticketPrefix}${pipeMatch[1]}`;
   }
 
   // Try parenthesized scope: `type(scope): desc` or `type(scope)!: desc`
-  const parenMatch = remainder.match(/^(\w+)\([^)]+\)(.*)$/);
+  const parenMatch = /^(\w+)\([^)]+\)(.*)$/.exec(remainder);
   if (parenMatch) {
     return `${ticketPrefix}${parenMatch[1]}${parenMatch[2]}`;
   }

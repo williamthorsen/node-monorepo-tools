@@ -4,7 +4,7 @@ import type { ReleaseType } from '../types.ts';
 
 /** Bumps a `major.minor.patch` version by the release type; throws on a version of any other form. */
 export function bumpVersion(version: string, releaseType: ReleaseType): string {
-  const match = version.match(/^(\d+)\.(\d+)\.(\d+)$/);
+  const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(version);
   if (!match) {
     throw new UserError(`Invalid semver version: '${version}'`);
   }

@@ -54,7 +54,7 @@ export function isForwardVersion(current: string, target: string): boolean {
  * other form.
  */
 function parseCanonicalSemver(version: string): ParsedVersion {
-  const match = version.match(CANONICAL_SEMVER_PATTERN);
+  const match = CANONICAL_SEMVER_PATTERN.exec(version);
   if (!match) {
     throw new UserError(`Invalid semver version: '${version}'`);
   }
