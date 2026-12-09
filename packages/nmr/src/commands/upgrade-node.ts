@@ -8,7 +8,7 @@ import { defineCommand, runCli } from '@williamthorsen/nmr-core/cli';
 import { NMR_UPGRADE_NODE_BIN } from '../bins.ts';
 import { NMR_GLYPHS } from '../glyphs.ts';
 import { resolveBinStyles } from '../resolveBinStyles.ts';
-import { loadNodeVersionHolds } from './loadNodeVersionHolds.ts';
+import { loadNodeVersionPinConfig } from './loadNodeVersionPinConfig.ts';
 import {
   createNodePinSources,
   evaluateNodePin,
@@ -83,7 +83,7 @@ export async function runUpgradeNode(
     run: async ({ flags }) => {
       const style = options.stderrStyle ?? resolveBinStyles().stderr;
       const results = await checkFiles(flags.file.length > 0 ? flags.file : [DEFAULT_FILE], cwd, {
-        holds: options.holds ?? (await loadNodeVersionHolds(cwd)),
+        holds: options.holds ?? (await loadNodeVersionPinConfig(cwd)).holds,
         now: options.now,
         shouldWrite: flags.write,
         sources: createNodePinSources(options.sources),

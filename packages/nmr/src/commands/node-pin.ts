@@ -8,7 +8,8 @@ import { describeError } from '@williamthorsen/toolbelt.errors';
 
 import { NMR_GLYPHS } from '../glyphs.ts';
 import { PLAIN_VERSION_PATTERN } from '../helpers/plain-version.ts';
-import { loadNodeVersionHolds } from './loadNodeVersionHolds.ts';
+import { loadNodeVersionPinConfig } from './loadNodeVersionPinConfig.ts';
+import { findNodePin } from './nodejs-entry.ts';
 
 /**
  * Prefix of node-build's definition files on the branch from which asdf-nodejs updates node-build before an install.
@@ -31,9 +32,6 @@ const TOOL_VERSIONS_FILE = '.tool-versions';
 const SOAK_MS = 2 * 24 * 60 * 60 * 1000;
 
 const FETCH_TIMEOUT_MS = 10_000;
-
-/** Matches the first `nodejs` entry of `.tool-versions`, capturing its first version up to any comment. */
-const NODEJS_ENTRY_PATTERN = /^[ \t]*nodejs[ \t]+([^\s#]+)/m;
 
 const RELEASE_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -114,7 +112,7 @@ export async function checkNodePin(dir: string, options: CheckNodePinOptions): P
   const stderr = options.stderr ?? process.stderr;
   const result = await evaluateNodePin(TOOL_VERSIONS_FILE, {
     cwd: dir,
-    holds: options.holds ?? (await loadNodeVersionHolds(dir)),
+    holds: options.holds ?? (await loadNodeVersionPinConfig(dir)).holds,
     ...(options.now && { now: options.now }),
     shouldWrite: options.shouldWrite,
     sources: createNodePinSources(options),
@@ -282,14 +280,6 @@ async function fetchNodeReleaseIndex(): Promise<unknown> {
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const body: unknown = await response.json();
   return body;
-}
-
-/** Returns the first version of the first `nodejs` entry and its offset in `content`, if the file has one. */
-function findNodePin(content: string): { start: number; version: string } | undefined {
-  const match = NODEJS_ENTRY_PATTERN.exec(content);
-  const version = match?.[1];
-  if (match === null || version === undefined) return undefined;
-  return { start: match.index + match[0].length - version.length, version };
 }
 
 /** Reports whether `error` is a filesystem error for a path that does not exist. */
