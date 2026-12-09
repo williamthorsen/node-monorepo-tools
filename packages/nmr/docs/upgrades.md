@@ -83,7 +83,7 @@ Every other argument reaches every run, and `--include` and `--exclude` narrow e
 
 ## Node version pin
 
-Before taze runs, `nmr upgrade` checks the `nodejs` entry of `.tool-versions` in the directory from which taze reads its config: the monorepo root for `upgrade` and `root:upgrade` run there, and a package's own directory for a package-scoped run, which checks nothing unless the package has its own `.tool-versions`. It compares the pin with [Node's release index](https://nodejs.org/dist/index.json) and reports the newest release in the pin's major line:
+Before taze runs, `nmr upgrade` checks the `nodejs` entry of `.tool-versions` in the directory from which taze reads its config: the monorepo root for `upgrade` and `root:upgrade` run there, and a package's own directory for a package-scoped run, which checks nothing unless the package has its own `.tool-versions`. At the root, a repo that keeps other copies of the pin declares them all as its [pin files](#pin-files). It compares the pin with [Node's release index](https://nodejs.org/dist/index.json) and reports the newest release in the pin's major line:
 
 ```text
 nodejs 24.22.1 → 24.22.3 is available. Run with --write to update .tool-versions.
@@ -121,10 +121,24 @@ nodejs 24.22.1 → 24.22.3 is available. Run with --write to update .tool-versio
   The check reads the holds of the monorepo that contains the directory in which it runs, so a package-scoped run applies the root's holds. A hold at or below the pin, or outside its major line, affects nothing and is not reported; remove it once the pin has moved past it.
 
 - Only a plain `X.Y.Z` pin is checked, and only the first version on the `nodejs` line. Any other pin, such as `lts`, is skipped with a note.
-- A repo without `.tool-versions`, or without a `nodejs` entry in it, is skipped silently.
+- A repo without `.tool-versions`, or without a `nodejs` entry in it, is skipped silently, unless it declares the file as a pin file.
 - `--no-node-version`, which turns off taze's own checks of `.node-version` and `.nvmrc`, turns off this check too. To skip one release and keep the check, hold the release instead.
 - An unreachable index, node-build definitions that cannot be read, a file that cannot be read or written, or a root config that fails to load produces a warning and does not fail the upgrade. The check writes nothing when it cannot read the definitions.
 - `--silent` suppresses the report but not the warnings. The report goes to stderr, so `--json` output is unaffected.
+
+### Pin files
+
+A repo that keeps several copies of the pin, such as per-machine `.tool-versions` files that must track the repo's pin, declares every copy in the root `.config/nmr.config.ts`, as paths or globs relative to the monorepo root. A run at the root then checks each declared file, and `--write` rewrites each one that has an update:
+
+```ts
+export default defineConfig({
+  nodeVersionPin: {
+    files: ['.tool-versions', 'machines/*/.tool-versions'],
+  },
+});
+```
+
+The list replaces the default, so it names the root `.tool-versions` when that file is to be checked too. A glob matches only files that contain a `nodejs` entry, and its `**` does not descend into `node_modules` or a dot-directory; name a dot-directory explicitly, as in `.machines/*/.tool-versions`, to reach one. A declared literal path that is missing or lacks a `nodejs` entry produces a warning. A package-scoped run ignores the list and checks the package's own `.tool-versions`.
 
 [`upgrade:node`](#upgradenode) runs the same check without the dependency upgrade, with an exit status and JSON output for a scheduled job.
 
@@ -178,9 +192,9 @@ nmr report-overrides
 
 ### `upgrade:node`
 
-Check the `nodejs` pin of `.tool-versions` in the working directory, by the rules of the [Node version pin](#node-version-pin) check, and rewrite it under `--write`. Unlike that check, it reports a current pin too, and it fails rather than skipping silently when the file or its `nodejs` entry is missing, so that a job pointed at the wrong path does not pass. The subcommand belongs to the root registry.
+Check the `nodejs` pin of each [pin file](#pin-files) that the root config declares, or else of `.tool-versions` in the working directory, by the rules of the [Node version pin](#node-version-pin) check, and rewrite it under `--write`. Unlike that check, it reports a current pin too, and it fails rather than skipping silently when the file or its `nodejs` entry is missing, so that a job pointed at the wrong path does not pass. The subcommand belongs to the root registry.
 
-- `--file <path>` checks that file in place of `./.tool-versions`. Repeat it to check several files, such as per-machine copies that must track the same pin; the release index is fetched once for all of them.
+- `--file <path>` checks that file, relative to the working directory, in place of the declared pin files or `./.tool-versions`. Repeat it to check several files. The release index is fetched once for all of the files that a run checks.
 - `--write` rewrites each pin that has an update.
 - `--json` prints one document on stdout and nothing on stderr. Each entry of `files` contains the file's `path` as given and its `status`: `current`, `update-available`, `updated`, `skipped` (a pin other than `X.Y.Z`), or `failed`. It also contains the `pin` once the file has a `nodejs` entry, the proposed `target` of an update, `heldBack` when a newer release was held back, and, for a skip or a failure, a `reason` code and, for a failure, its `detail`. A key that does not apply to the status is left out. `heldBack` lists each held-back release, newest first, as `{ version, reason }`: a release that the root config holds, with the reason that the config gives, and the newest release that node-build does not define yet, with the reason `node-build does not define it yet.`
 
@@ -200,7 +214,7 @@ nmr upgrade:node --write
 A script that parses the document runs the bin itself, because `nmr` adds its own [verdict line](reporting.md#what-nmr-reports) to stdout and withholds a command's output in a quiet run:
 
 ```bash
-pnpm exec nmr-upgrade-node --json --file .tool-versions --file machines/ci.tool-versions
+pnpm exec nmr-upgrade-node --json
 ```
 
 ## `nmr-taze`
