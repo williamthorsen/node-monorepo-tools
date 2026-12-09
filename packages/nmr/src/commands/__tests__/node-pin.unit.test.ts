@@ -279,7 +279,7 @@ describe(evaluateNodePin, () => {
   it('returns a current pin with the newer release that node-build does not define yet', async () => {
     const tree = disposeOnTestFinished(createTempTree({ '.tool-versions': 'nodejs 24.22.2\n' }));
 
-    await expect(evaluate(tree.dir, { isNodeBuildDefined: definedOnly() })).resolves.toStrictEqual({
+    await expect(evaluate(tree.dir, { sources: { isNodeBuildDefined: definedOnly() } })).resolves.toStrictEqual({
       status: 'current',
       path: '.tool-versions',
       pin: '24.22.2',
@@ -290,7 +290,9 @@ describe(evaluateNodePin, () => {
   it('returns an available update and its held-back release without writing', async () => {
     const tree = disposeOnTestFinished(createTempTree({ '.tool-versions': 'nodejs 24.22.1\n' }));
 
-    await expect(evaluate(tree.dir, { isNodeBuildDefined: definedOnly('24.22.2') })).resolves.toStrictEqual({
+    await expect(
+      evaluate(tree.dir, { sources: { isNodeBuildDefined: definedOnly('24.22.2') } }),
+    ).resolves.toStrictEqual({
       status: 'update-available',
       path: '.tool-versions',
       pin: '24.22.1',
@@ -304,17 +306,16 @@ describe(evaluateNodePin, () => {
     const tree = disposeOnTestFinished(createTempTree({ '.tool-versions': 'nodejs 24.22.0\n' }));
     const probed: string[] = [];
 
-    const result = await evaluate(
-      tree.dir,
-      {
+    const result = await evaluate(tree.dir, {
+      holds: { '24.22.4': 'reason A', '24.22.2': 'reason C' },
+      sources: {
         fetchReleases: () => Promise.resolve(LONG_LINE_RELEASES),
         isNodeBuildDefined: (version) => {
           probed.push(version);
           return Promise.resolve(version === '24.22.1');
         },
       },
-      { holds: { '24.22.4': 'reason A', '24.22.2': 'reason C' } },
-    );
+    });
 
     expect(result).toStrictEqual({
       status: 'update-available',
@@ -334,7 +335,7 @@ describe(evaluateNodePin, () => {
     const tree = disposeOnTestFinished(createTempTree({ '.tool-versions': 'nodejs 24.22.1\n' }));
 
     await expect(
-      evaluate(tree.dir, { isNodeBuildDefined: definedOnly() }, { holds: { '24.22.2': 'reason B' } }),
+      evaluate(tree.dir, { holds: { '24.22.2': 'reason B' }, sources: { isNodeBuildDefined: definedOnly() } }),
     ).resolves.toStrictEqual({
       status: 'current',
       path: '.tool-versions',
@@ -350,7 +351,7 @@ describe(evaluateNodePin, () => {
     const tree = disposeOnTestFinished(createTempTree({ '.tool-versions': 'nodejs 24.22.2\n' }));
     const holds = { '24.22.2': 'at the pin', '24.22.1': 'below', '26.1.0': 'other line', '24.23.0': 'too new' };
 
-    await expect(evaluate(tree.dir, {}, { holds })).resolves.toStrictEqual({
+    await expect(evaluate(tree.dir, { holds })).resolves.toStrictEqual({
       status: 'update-available',
       path: '.tool-versions',
       pin: '24.22.2',
@@ -362,7 +363,7 @@ describe(evaluateNodePin, () => {
     const tree = disposeOnTestFinished(createTempTree({ 'machines/a.tool-versions': 'nodejs 24.22.1\n' }));
 
     await expect(
-      evaluate(tree.dir, {}, { filePath: 'machines/a.tool-versions', shouldWrite: true }),
+      evaluate(tree.dir, { filePath: 'machines/a.tool-versions', shouldWrite: true }),
     ).resolves.toStrictEqual({
       status: 'updated',
       path: 'machines/a.tool-versions',
@@ -403,7 +404,7 @@ describe(evaluateNodePin, () => {
     async (reason, entries, sources) => {
       const tree = disposeOnTestFinished(createTempTree(entries));
 
-      await expect(evaluate(tree.dir, sources)).resolves.toMatchObject({ status: 'failed', reason });
+      await expect(evaluate(tree.dir, { sources })).resolves.toMatchObject({ status: 'failed', reason });
     },
   );
 
@@ -484,12 +485,17 @@ function definedOnly(...versions: string[]): (version: string) => Promise<boolea
 /** Evaluates a file in `dir` with the fixture releases, a fixed clock, and every candidate defined by default. */
 async function evaluate(
   dir: string,
-  sources: Partial<NodePinSources> = {},
   {
     filePath = '.tool-versions',
     holds,
     shouldWrite = false,
-  }: { filePath?: string; holds?: Record<string, string>; shouldWrite?: boolean } = {},
+    sources = {},
+  }: {
+    filePath?: string;
+    holds?: Record<string, string>;
+    shouldWrite?: boolean;
+    sources?: Partial<NodePinSources>;
+  } = {},
 ): Promise<NodePinResult> {
   return evaluateNodePin(filePath, {
     cwd: dir,

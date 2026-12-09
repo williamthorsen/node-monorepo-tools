@@ -8030,6 +8030,20 @@ import { isRecord as isRecord6 } from "readyup/check-utils";
 // src/config.ts
 import { existsSync as existsSync3 } from "node:fs";
 
+// src/assertRecognizedKeys.ts
+function assertRecognizedKeys(value, recognizedKeys, configPath, prefix = "") {
+  const unrecognizedKeys = Object.keys(value).filter((key) => !recognizedKeys.includes(key));
+  if (unrecognizedKeys.length === 0) {
+    return;
+  }
+  throw new UserError(
+    `Invalid nmr config at ${configPath}: unrecognized ${unrecognizedKeys.length === 1 ? "key" : "keys"} ${formatKeyList(unrecognizedKeys, prefix)}. Recognized: ${formatKeyList(recognizedKeys, prefix)}.`
+  );
+}
+function formatKeyList(keys, prefix) {
+  return keys.toSorted().map((key) => `\`${prefix}${key}\``).join(", ");
+}
+
 // src/helpers/findClosestName.ts
 function findClosestName(name, candidates) {
   const ceiling = Math.max(1, Math.floor(name.length / 4));
@@ -8846,6 +8860,41 @@ function escapeControlCharacters(text) {
 // src/helpers/plain-version.ts
 var PLAIN_VERSION_PATTERN = /^\d+\.\d+\.\d+$/;
 
+// src/validateNodeVersionPinField.ts
+var RECOGNIZED_NODE_VERSION_PIN_KEYS = ["holds"];
+function validateNodeVersionPinField(value, configPath) {
+  const nodeVersionPin = value["nodeVersionPin"];
+  if (nodeVersionPin === void 0) {
+    return void 0;
+  }
+  if (!isRecord2(nodeVersionPin)) {
+    throw new UserError(`Invalid nmr config at ${configPath}: \`nodeVersionPin\` must be an object`);
+  }
+  assertRecognizedKeys(nodeVersionPin, RECOGNIZED_NODE_VERSION_PIN_KEYS, configPath, "nodeVersionPin.");
+  const holds = nodeVersionPin["holds"];
+  if (holds === void 0) {
+    return {};
+  }
+  if (!isRecord2(holds) || Array.isArray(holds)) {
+    throw new UserError(`Invalid nmr config at ${configPath}: \`nodeVersionPin.holds\` must be an object`);
+  }
+  const validated = {};
+  for (const [version, reason] of Object.entries(holds)) {
+    if (!PLAIN_VERSION_PATTERN.test(version)) {
+      throw new UserError(
+        `Invalid nmr config at ${configPath}: \`nodeVersionPin.holds\` key '${escapeControlCharacters(version)}' must be an X.Y.Z version`
+      );
+    }
+    if (typeof reason !== "string" || reason.trim() === "") {
+      throw new UserError(
+        `Invalid nmr config at ${configPath}: \`nodeVersionPin.holds['${version}']\` must be a non-empty string giving the reason`
+      );
+    }
+    validated[version] = reason;
+  }
+  return { holds: validated };
+}
+
 // src/verbosity.ts
 var COMMAND_VERBOSITIES = ["full", "quiet"];
 function formatVerbosityRejection(source, value) {
@@ -8882,20 +8931,10 @@ var RECOGNIZED_KEYS = [...CONFIG_TIERS.root.honoredKeys, ...CONFIG_TIERS.workspa
 var RECOGNIZED_BUILD_KEYS = ["extraIgnorePatterns"];
 var RECOGNIZED_CHECK_CACHE_KEYS = ["enabled", "excludeCommands", "extraCommands"];
 var RECOGNIZED_FAN_OUT_KEYS = ["extraSortedCommands"];
-var RECOGNIZED_NODE_VERSION_PIN_KEYS = ["holds"];
 var RECOGNIZED_OUTPUT_KEYS = ["commandVerbosity", "extraAgentEnvVars"];
 var RECOGNIZED_SELF_HOSTED_RUNNER_KEYS = ["exempt"];
 var RECOGNIZED_STEP_KEYS = ["run", "shouldDeclineArguments", "shouldRunInBackground"];
 var RETIRED_STEP_KEYS = /* @__PURE__ */ new Map([["declinesArgs", "shouldDeclineArguments"]]);
-function assertRecognizedKeys(value, recognizedKeys, configPath, prefix = "") {
-  const unrecognizedKeys = Object.keys(value).filter((key) => !recognizedKeys.includes(key));
-  if (unrecognizedKeys.length === 0) {
-    return;
-  }
-  throw new UserError(
-    `Invalid nmr config at ${configPath}: unrecognized ${unrecognizedKeys.length === 1 ? "key" : "keys"} ${formatKeyList(unrecognizedKeys, prefix)}. Recognized: ${formatKeyList(recognizedKeys, prefix)}.`
-  );
-}
 function validateConfig(value, configPath, baseDir) {
   if (!isRecord2(value)) {
     throw new UserError(`Invalid nmr config at ${configPath}: expected an object, got ${typeof value}`);
@@ -8947,9 +8986,6 @@ function assertValidElements(scripts, fieldName, configPath) {
       );
     }
   }
-}
-function formatKeyList(keys, prefix) {
-  return keys.toSorted().map((key) => `\`${prefix}${key}\``).join(", ");
 }
 function isOptionalBoolean(value) {
   return value === void 0 || typeof value === "boolean";
@@ -9039,38 +9075,6 @@ function validateFanOutField(value, configPath) {
     throw new UserError(`Invalid nmr config at ${configPath}: \`fanOut.extraSortedCommands\` must be a string[]`);
   }
   return { extraSortedCommands };
-}
-function validateNodeVersionPinField(value, configPath) {
-  const nodeVersionPin = value["nodeVersionPin"];
-  if (nodeVersionPin === void 0) {
-    return void 0;
-  }
-  if (!isRecord2(nodeVersionPin)) {
-    throw new UserError(`Invalid nmr config at ${configPath}: \`nodeVersionPin\` must be an object`);
-  }
-  assertRecognizedKeys(nodeVersionPin, RECOGNIZED_NODE_VERSION_PIN_KEYS, configPath, "nodeVersionPin.");
-  const holds = nodeVersionPin["holds"];
-  if (holds === void 0) {
-    return {};
-  }
-  if (!isRecord2(holds) || Array.isArray(holds)) {
-    throw new UserError(`Invalid nmr config at ${configPath}: \`nodeVersionPin.holds\` must be an object`);
-  }
-  const validated = {};
-  for (const [version, reason] of Object.entries(holds)) {
-    if (!PLAIN_VERSION_PATTERN.test(version)) {
-      throw new UserError(
-        `Invalid nmr config at ${configPath}: \`nodeVersionPin.holds\` key '${escapeControlCharacters(version)}' must be an X.Y.Z version`
-      );
-    }
-    if (typeof reason !== "string" || reason.trim() === "") {
-      throw new UserError(
-        `Invalid nmr config at ${configPath}: \`nodeVersionPin.holds['${version}']\` must be a non-empty string giving the reason`
-      );
-    }
-    validated[version] = reason;
-  }
-  return { holds: validated };
 }
 function validateOutputField(value, configPath) {
   const output = value["output"];

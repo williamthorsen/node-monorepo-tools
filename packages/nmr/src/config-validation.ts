@@ -1,20 +1,19 @@
 import { isRecord, UserError } from '@williamthorsen/nmr-core';
 
+import { assertRecognizedKeys } from './assertRecognizedKeys.ts';
 import { assertResolvableCommandLists } from './assertResolvableCommandLists.ts';
-import { escapeControlCharacters } from './helpers/escapeControlCharacters.ts';
-import { PLAIN_VERSION_PATTERN } from './helpers/plain-version.ts';
 import { findUnexpressibleToken } from './steps.ts';
 import type {
   BuildConfig,
   CheckCacheConfig,
   FanOutConfig,
   NmrConfig,
-  NodeVersionPinConfig,
   OutputConfig,
   ScriptValue,
   SelfHostedRunnerConfig,
   StepSpec,
 } from './types.ts';
+import { validateNodeVersionPinField } from './validateNodeVersionPinField.ts';
 import { formatVerbosityRejection, isCommandVerbosity } from './verbosity.ts';
 
 /**
@@ -55,29 +54,12 @@ const RECOGNIZED_KEYS = [...CONFIG_TIERS.root.honoredKeys, ...CONFIG_TIERS.works
 const RECOGNIZED_BUILD_KEYS = ['extraIgnorePatterns'];
 const RECOGNIZED_CHECK_CACHE_KEYS = ['enabled', 'excludeCommands', 'extraCommands'];
 const RECOGNIZED_FAN_OUT_KEYS = ['extraSortedCommands'];
-const RECOGNIZED_NODE_VERSION_PIN_KEYS = ['holds'];
 const RECOGNIZED_OUTPUT_KEYS = ['commandVerbosity', 'extraAgentEnvVars'];
 const RECOGNIZED_SELF_HOSTED_RUNNER_KEYS = ['exempt'];
 const RECOGNIZED_STEP_KEYS = ['run', 'shouldDeclineArguments', 'shouldRunInBackground'];
 
 /** Maps each retired step key to the key that replaced it. */
 const RETIRED_STEP_KEYS: ReadonlyMap<string, string> = new Map([['declinesArgs', 'shouldDeclineArguments']]);
-
-/**
- * Throws on any key outside the recognized set, naming the offenders and the file. An unrecognized key is a
- * typo or a stale spelling, and the setting that it appears to make is one that nothing reads.
- */
-export function assertRecognizedKeys(value: object, recognizedKeys: string[], configPath: string, prefix = ''): void {
-  const unrecognizedKeys = Object.keys(value).filter((key) => !recognizedKeys.includes(key));
-  if (unrecognizedKeys.length === 0) {
-    return;
-  }
-
-  throw new UserError(
-    `Invalid nmr config at ${configPath}: unrecognized ${unrecognizedKeys.length === 1 ? 'key' : 'keys'} ` +
-      `${formatKeyList(unrecognizedKeys, prefix)}. Recognized: ${formatKeyList(recognizedKeys, prefix)}.`,
-  );
-}
 
 /** Validates that a loaded value conforms to the expected `NmrConfig` shape. */
 export function validateConfig(value: unknown, configPath: string, baseDir: string): NmrConfig {
@@ -168,14 +150,6 @@ function assertValidElements(scripts: Record<string, ScriptValue>, fieldName: st
       );
     }
   }
-}
-
-/** Renders config keys as a sorted, backtick-quoted list, each with the prefix of the field containing them. */
-function formatKeyList(keys: string[], prefix: string): string {
-  return keys
-    .toSorted()
-    .map((key) => `\`${prefix}${key}\``)
-    .join(', ');
 }
 
 /** Reports whether a value is absent or a boolean. */
@@ -295,49 +269,6 @@ function validateFanOutField(value: Record<string, unknown>, configPath: string)
   }
 
   return { extraSortedCommands };
-}
-
-/** Validates and extracts the `nodeVersionPin` field from the raw config object. */
-function validateNodeVersionPinField(
-  value: Record<string, unknown>,
-  configPath: string,
-): NodeVersionPinConfig | undefined {
-  const nodeVersionPin: unknown = value['nodeVersionPin'];
-  if (nodeVersionPin === undefined) {
-    return undefined;
-  }
-  if (!isRecord(nodeVersionPin)) {
-    throw new UserError(`Invalid nmr config at ${configPath}: \`nodeVersionPin\` must be an object`);
-  }
-  assertRecognizedKeys(nodeVersionPin, RECOGNIZED_NODE_VERSION_PIN_KEYS, configPath, 'nodeVersionPin.');
-
-  const holds: unknown = nodeVersionPin['holds'];
-  if (holds === undefined) {
-    return {};
-  }
-  if (!isRecord(holds) || Array.isArray(holds)) {
-    throw new UserError(`Invalid nmr config at ${configPath}: \`nodeVersionPin.holds\` must be an object`);
-  }
-
-  const validated: Record<string, string> = {};
-  for (const [version, reason] of Object.entries(holds)) {
-    if (!PLAIN_VERSION_PATTERN.test(version)) {
-      throw new UserError(
-        `Invalid nmr config at ${configPath}: \`nodeVersionPin.holds\` key '${escapeControlCharacters(version)}' must be ` +
-          'an X.Y.Z version',
-      );
-    }
-    // The reason is the record of why the release is held, so an empty one records nothing.
-    if (typeof reason !== 'string' || reason.trim() === '') {
-      throw new UserError(
-        `Invalid nmr config at ${configPath}: \`nodeVersionPin.holds['${version}']\` must be a non-empty string ` +
-          'giving the reason',
-      );
-    }
-    validated[version] = reason;
-  }
-
-  return { holds: validated };
 }
 
 /** Validates and extracts the `output` field from the raw config object. */

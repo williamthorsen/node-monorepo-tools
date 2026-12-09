@@ -232,7 +232,8 @@ export function renderNodePinText(result: NodePinResult, options: { shouldReport
       lines.push(`Updated nodejs ${result.pin} → ${result.target} in ${result.path}.`);
       break;
   }
-  for (const hold of result.heldBack ?? []) {
+  const heldBack = result.heldBack ?? [];
+  for (const hold of heldBack) {
     lines.push(`nodejs ${hold.version} is held back: ${hold.reason}`);
   }
   return lines;

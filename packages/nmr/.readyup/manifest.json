@@ -248,6 +248,11 @@
           ]
         },
         {
+          "hash": "1b47df7c",
+          "kind": "module",
+          "path": "../src/assertRecognizedKeys.ts"
+        },
+        {
           "hash": "9219d11c",
           "kind": "module",
           "path": "../src/assertResolvableCommandLists.ts"
@@ -258,7 +263,7 @@
           "path": "../src/commands/ensure-prepublish-hooks.ts"
         },
         {
-          "hash": "b15448f9",
+          "hash": "cc3f6a46",
           "kind": "module",
           "path": "../src/config-validation.ts"
         },
@@ -358,6 +363,11 @@
           "path": "../src/toWorkspacePackageGlobs.ts"
         },
         {
+          "hash": "d3e834b8",
+          "kind": "module",
+          "path": "../src/validateNodeVersionPinField.ts"
+        },
+        {
           "hash": "cc34f13c",
           "kind": "module",
           "path": "../src/verbosity.ts"
@@ -373,7 +383,7 @@
       "readyupVersion": "0.47.3",
       "source": "kits/default.ts",
       "sourceHash": "9fd61bf4",
-      "targetHash": "f35ff70b"
+      "targetHash": "fdc6fb63"
     }
   ]
 }
