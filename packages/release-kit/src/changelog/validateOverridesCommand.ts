@@ -81,7 +81,6 @@ export interface ValidateOverridesCommandOptions extends ValidateOverridesComman
  * Single-package and monorepo modes are handled uniformly: Single-package collapses to one
  * project scope; monorepo expands to a project scope plus one scope per workspace. A workspace that doesn't resolve
  * to any package is neither, and the command returns exit code `2` for it.
- *
  */
 export async function validateOverridesCommand(
   styles: StreamStyles,
