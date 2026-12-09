@@ -11,6 +11,7 @@ export type {
   CommandVerbosity,
   FanOutConfig,
   NmrConfig,
+  NodeVersionPinConfig,
   OutputConfig,
   ScriptValue,
   SelfHostedRunnerConfig,

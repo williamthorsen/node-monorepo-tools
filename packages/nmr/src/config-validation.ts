@@ -1,12 +1,15 @@
 import { isRecord, UserError } from '@williamthorsen/nmr-core';
 
 import { assertResolvableCommandLists } from './assertResolvableCommandLists.ts';
+import { escapeControlCharacters } from './helpers/escapeControlCharacters.ts';
+import { PLAIN_VERSION_PATTERN } from './helpers/plain-version.ts';
 import { findUnexpressibleToken } from './steps.ts';
 import type {
   BuildConfig,
   CheckCacheConfig,
   FanOutConfig,
   NmrConfig,
+  NodeVersionPinConfig,
   OutputConfig,
   ScriptValue,
   SelfHostedRunnerConfig,
@@ -21,7 +24,16 @@ import { formatVerbosityRejection, isCommandVerbosity } from './verbosity.ts';
 export const CONFIG_TIERS: Record<'root' | 'workspace', ConfigTier> = {
   root: {
     label: 'a monorepo-root config',
-    honoredKeys: ['checkCache', 'delegate', 'fanOut', 'output', 'rootScripts', 'selfHostedRunner', 'workspaceScripts'],
+    honoredKeys: [
+      'checkCache',
+      'delegate',
+      'fanOut',
+      'nodeVersionPin',
+      'output',
+      'rootScripts',
+      'selfHostedRunner',
+      'workspaceScripts',
+    ],
     elsewhere: "the package's own config",
   },
   workspace: {
@@ -43,6 +55,7 @@ const RECOGNIZED_KEYS = [...CONFIG_TIERS.root.honoredKeys, ...CONFIG_TIERS.works
 const RECOGNIZED_BUILD_KEYS = ['extraIgnorePatterns'];
 const RECOGNIZED_CHECK_CACHE_KEYS = ['enabled', 'excludeCommands', 'extraCommands'];
 const RECOGNIZED_FAN_OUT_KEYS = ['extraSortedCommands'];
+const RECOGNIZED_NODE_VERSION_PIN_KEYS = ['holds'];
 const RECOGNIZED_OUTPUT_KEYS = ['commandVerbosity', 'extraAgentEnvVars'];
 const RECOGNIZED_SELF_HOSTED_RUNNER_KEYS = ['exempt'];
 const RECOGNIZED_STEP_KEYS = ['run', 'shouldDeclineArguments', 'shouldRunInBackground'];
@@ -85,6 +98,9 @@ export function validateConfig(value: unknown, configPath: string, baseDir: stri
 
   const fanOut = validateFanOutField(value, configPath);
   if (fanOut) config.fanOut = fanOut;
+
+  const nodeVersionPin = validateNodeVersionPinField(value, configPath);
+  if (nodeVersionPin) config.nodeVersionPin = nodeVersionPin;
 
   const output = validateOutputField(value, configPath);
   if (output) config.output = output;
@@ -279,6 +295,49 @@ function validateFanOutField(value: Record<string, unknown>, configPath: string)
   }
 
   return { extraSortedCommands };
+}
+
+/** Validates and extracts the `nodeVersionPin` field from the raw config object. */
+function validateNodeVersionPinField(
+  value: Record<string, unknown>,
+  configPath: string,
+): NodeVersionPinConfig | undefined {
+  const nodeVersionPin: unknown = value['nodeVersionPin'];
+  if (nodeVersionPin === undefined) {
+    return undefined;
+  }
+  if (!isRecord(nodeVersionPin)) {
+    throw new UserError(`Invalid nmr config at ${configPath}: \`nodeVersionPin\` must be an object`);
+  }
+  assertRecognizedKeys(nodeVersionPin, RECOGNIZED_NODE_VERSION_PIN_KEYS, configPath, 'nodeVersionPin.');
+
+  const holds: unknown = nodeVersionPin['holds'];
+  if (holds === undefined) {
+    return {};
+  }
+  if (!isRecord(holds) || Array.isArray(holds)) {
+    throw new UserError(`Invalid nmr config at ${configPath}: \`nodeVersionPin.holds\` must be an object`);
+  }
+
+  const validated: Record<string, string> = {};
+  for (const [version, reason] of Object.entries(holds)) {
+    if (!PLAIN_VERSION_PATTERN.test(version)) {
+      throw new UserError(
+        `Invalid nmr config at ${configPath}: \`nodeVersionPin.holds\` key '${escapeControlCharacters(version)}' must be ` +
+          'an X.Y.Z version',
+      );
+    }
+    // The reason is the record of why the release is held, so an empty one records nothing.
+    if (typeof reason !== 'string' || reason.trim() === '') {
+      throw new UserError(
+        `Invalid nmr config at ${configPath}: \`nodeVersionPin.holds['${version}']\` must be a non-empty string ` +
+          'giving the reason',
+      );
+    }
+    validated[version] = reason;
+  }
+
+  return { holds: validated };
 }
 
 /** Validates and extracts the `output` field from the raw config object. */

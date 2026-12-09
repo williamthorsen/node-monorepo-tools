@@ -57,6 +57,15 @@ export interface SelfHostedRunnerConfig {
   exempt: string;
 }
 
+/** Settings of the Node version pin check, honored at the monorepo root. */
+export interface NodeVersionPinConfig {
+  /**
+   * Releases that the check never proposes, each an `X.Y.Z` version mapped to the reason for holding it. The check
+   * proposes the newest release in the pin's line that is not held, and reports each held release with its reason.
+   */
+  holds?: Record<string, string>;
+}
+
 /** Output settings honored at the monorepo root. */
 export interface OutputConfig {
   /**
@@ -81,6 +90,7 @@ export interface NmrConfig {
    */
   delegate?: false;
   fanOut?: FanOutConfig;
+  nodeVersionPin?: NodeVersionPinConfig;
   output?: OutputConfig;
   workspaceScripts?: Record<string, ScriptValue>;
   rootScripts?: Record<string, ScriptValue>;
