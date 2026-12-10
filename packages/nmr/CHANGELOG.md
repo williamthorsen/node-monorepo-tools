@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2.6.0 — 2026-12-10
+
+### 🎉 Features
+
+- Adds the `nodeVersionPin.files` setting to the root `.config/nmr.config.ts`, which lists the `.tool-versions` files, as paths or globs relative to the monorepo root, that the Node pin check of `nmr upgrade` at the root and `nmr upgrade:node` without `--file` check and rewrite under `--write` in place of the root `.tool-versions`. (#1404)
+
 ## 2.5.0 — 2026-12-09
 
 ### 🎉 Features
