@@ -1,5 +1,22 @@
 [
   {
+    "version": "2.6.1",
+    "date": "2026-12-12",
+    "sections": [
+      {
+        "title": "🐛 Bug fixes",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Fixes the issue that `nmr upgrade` printed an `Invalid package name` error for each pnpm override key with a `>` parent path or a `:peer`, `:prod`, or `:optional` suffix, by excluding those keys from every taze run that `nmr-taze` makes. (#1406)",
+            "hash": "e02018f6d24a52ea02f5de235d53fd7e52a564b0",
+            "entry": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.6.0",
     "date": "2026-12-10",
     "sections": [

@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2.6.1 — 2026-12-12
+
+### 🐛 Bug fixes
+
+- Fixes the issue that `nmr upgrade` printed an `Invalid package name` error for each pnpm override key with a `>` parent path or a `:peer`, `:prod`, or `:optional` suffix, by excluding those keys from every taze run that `nmr-taze` makes. (#1406)
+
 ## 2.6.0 — 2026-12-10
 
 ### 🎉 Features
