@@ -2,7 +2,7 @@ import fs from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
-/** The taze version whose override-key parsing `isUnresolvableByTaze` in `composeOverrideExclusions.ts` works around. */
+/** The taze version whose override-key parsing `isUnresolvableByTaze` works around. */
 const GUARDED_TAZE_VERSION = '21.3.0';
 
 describe('taze pin', () => {
@@ -12,7 +12,8 @@ describe('taze pin', () => {
 
     expect(
       declared,
-      `nmr now declares taze ${declared}. If that version includes https://github.com/made-in-common/taze/pull/344, ` +
+      `nmr now declares taze ${String(declared)}. ` +
+        'If that version includes https://github.com/made-in-common/taze/pull/344, ' +
         'remove isUnresolvableByTaze from composeOverrideExclusions.ts and this test; otherwise, set ' +
         'GUARDED_TAZE_VERSION in this test to the new version.',
     ).toBe(GUARDED_TAZE_VERSION);

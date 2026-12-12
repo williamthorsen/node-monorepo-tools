@@ -359,7 +359,7 @@ describe(runTaze, () => {
 
   describe('with pnpm overrides', () => {
     const overrides = { 'a>b': '1.0.0', 'c:peer': '>=17', lodash: '4.0.0' };
-    const exclusion = String.raw`/^a>b$/,/^c:peer$/`;
+    const exclusion = '/^a>b$/,/^c:peer$/';
 
     it('excludes the override keys that taze cannot upgrade, keeping a plain key in the run', async () => {
       const { spawned } = await runWithOverrides(['--recursive'], overrides);

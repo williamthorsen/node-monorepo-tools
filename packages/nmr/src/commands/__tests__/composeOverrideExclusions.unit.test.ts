@@ -38,7 +38,7 @@ describe(composeOverrideExclusions, () => {
   it('joins the filters in declaration order and omits the plain keys', () => {
     const exclusion = composeOverrideExclusions({ 'b>c': '1', lodash: '2', 'a:peer': '>=17' });
 
-    expect(exclusion).toBe(String.raw`/^b>c$/,/^a:peer$/`);
+    expect(exclusion).toBe('/^b>c$/,/^a:peer$/');
   });
 
   it('returns undefined when there are no overrides', () => {
