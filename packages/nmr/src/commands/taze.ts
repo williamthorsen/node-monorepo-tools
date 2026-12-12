@@ -7,11 +7,13 @@ import { type OutputStyle, reportError } from '@williamthorsen/nmr-core';
 import { describeError } from '@williamthorsen/toolbelt.errors';
 
 import { NMR_TAZE_BIN } from '../bins.ts';
+import { readWorkspaceOverrides } from '../workspace.ts';
+import { composeOverrideExclusions } from './composeOverrideExclusions.ts';
 import { loadPackageMaturityPeriod } from './loadPackageMaturityPeriod.ts';
 import { checkNodePin as checkNodePinDefault, type CheckNodePinOptions } from './node-pin.ts';
 import { planTazePasses, type TazePass } from './planTazePasses.ts';
 import { resolveInheritedExitCode, type SpawnInherited, spawnInherited } from './spawn-inherited.ts';
-import { isSilent, readFlag } from './taze-args.ts';
+import { insertBeforeTerminator, isSilent, readFlag } from './taze-args.ts';
 
 /**
  * taze's declared CLI export, which is the module imported by taze's own `bin/taze.mjs`. Resolving it
@@ -46,6 +48,8 @@ export interface RunTazeOptions {
   checkNodePin?: (dir: string, options: CheckNodePinOptions) => Promise<void>;
   /** Returns the `packageMaturityPeriod` that the taze config governing a directory declares. Injected by tests. */
   loadConfig?: (cwd: string) => Promise<unknown>;
+  /** Returns the `overrides` that the `pnpm-workspace.yaml` in a directory declares. Injected by tests. */
+  readOverrides?: (dir: string) => Record<string, string> | undefined;
   /** Resolves the absolute path of taze's CLI entry. Injected by tests. */
   resolveCliPath?: () => string;
   /**
@@ -75,6 +79,10 @@ export interface RunTazeOptions {
  * newer release in the pin's major line and rewriting the pin under `--write`. The check only warns on failure, so
  * it does not affect the exit code.
  *
+ * Every pass also excludes each pnpm override key, declared in the `pnpm-workspace.yaml` that taze reads, that taze
+ * cannot upgrade: a `:peer` key, whose value is a peer range to keep, and a key that taze 21.3.0 misreads as a
+ * package name (see `composeOverrideExclusions`).
+ *
  * Every pass also receives a request timeout, unless `args` sets one. Neither other site can declare it: Because
  * an invocation's trailing arguments are appended to the resolved command string, the same flag in the `upgrade`
  * script would be doubled by `nmr upgrade --request-timeout ...`, and taze's parser collects the pair into an
@@ -88,6 +96,7 @@ export async function runTaze(args: string[], options: RunTazeOptions = {}): Pro
   const resolveCliPath = options.resolveCliPath ?? resolveTazeCliPath;
   const spawn = options.spawn ?? spawnInherited;
   const loadConfig = options.loadConfig ?? loadPackageMaturityPeriod;
+  const readOverrides = options.readOverrides ?? readWorkspaceOverrides;
 
   let cliPath: string;
   try {
@@ -104,7 +113,10 @@ export async function runTaze(args: string[], options: RunTazeOptions = {}): Pro
 
   let passes: TazePass[];
   try {
-    passes = planTazePasses(args, await loadConfig(resolveConfigDir(args)));
+    passes = planTazePasses(
+      composeExclusionArgs(args, readOverrides(resolveConfigDir(args))),
+      await loadConfig(resolveConfigDir(args)),
+    );
   } catch (error: unknown) {
     reportError(NMR_TAZE_BIN, `Could not read the taze config: ${describeError(error)}`, stderr);
     return 1;
@@ -149,6 +161,12 @@ export function resolveTazeCliPath(): string {
 }
 
 // region | Helpers
+
+/** Returns `args` with an `--exclude` for each override key that taze cannot upgrade, ahead of a bare `--`. */
+function composeExclusionArgs(args: string[], overrides: Record<string, string> | undefined): string[] {
+  const exclusion = composeOverrideExclusions(overrides);
+  return exclusion === undefined ? args : insertBeforeTerminator(args, ['--exclude', exclusion]);
+}
 
 /** Returns the request-timeout argument to prepend, or nothing when the invocation sets one of its own. */
 function composeRequestTimeoutArgs(args: readonly string[]): string[] {

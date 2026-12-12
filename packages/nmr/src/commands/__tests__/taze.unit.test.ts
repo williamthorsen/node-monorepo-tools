@@ -63,6 +63,7 @@ describe(runTaze, () => {
     await runTaze([], {
       loadConfig: noConfig,
       checkNodePin: skipNodePin,
+      readOverrides: noOverrides,
       resolveCliPath: () => '/fake/taze/cli.mjs',
       spawn: (nodePath) => {
         spawnedWith = nodePath;
@@ -77,6 +78,7 @@ describe(runTaze, () => {
     const exitCode = await runTaze([], {
       loadConfig: noConfig,
       checkNodePin: skipNodePin,
+      readOverrides: noOverrides,
       resolveCliPath: () => '/fake/taze/cli.mjs',
       spawn: () => ({ signal: null, status: 3 }),
     });
@@ -89,6 +91,7 @@ describe(runTaze, () => {
 
     const exitCode = await runTaze([], {
       checkNodePin: skipNodePin,
+      readOverrides: noOverrides,
       resolveCliPath: () => {
         throw new Error("Cannot find package 'taze'");
       },
@@ -106,6 +109,7 @@ describe(runTaze, () => {
 
     await runTaze([], {
       checkNodePin: skipNodePin,
+      readOverrides: noOverrides,
       resolveCliPath: () => {
         throw new Error("Cannot find package 'taze'");
       },
@@ -127,6 +131,7 @@ describe(runTaze, () => {
     const exitCode = await runTaze([], {
       loadConfig: noConfig,
       checkNodePin: skipNodePin,
+      readOverrides: noOverrides,
       resolveCliPath: () => '/fake/taze/cli.mjs',
       spawn: (): InheritedOutcome => ({ error: new Error('spawn ENOENT'), signal: null, status: null }),
       stderr,
@@ -140,6 +145,7 @@ describe(runTaze, () => {
     const exitCode = await runTaze([], {
       loadConfig: noConfig,
       checkNodePin: skipNodePin,
+      readOverrides: noOverrides,
       resolveCliPath: () => '/fake/taze/cli.mjs',
       spawn: () => ({ signal: 'SIGKILL', status: null }),
     });
@@ -272,6 +278,7 @@ describe(runTaze, () => {
       const exitCode = await runTaze([], {
         loadConfig: () => Promise.resolve({ a: 1 }),
         checkNodePin: skipNodePin,
+        readOverrides: noOverrides,
         resolveCliPath: () => FAKE_CLI_PATH,
         spawn: (): InheritedOutcome => {
           spawnCount += 1;
@@ -292,6 +299,7 @@ describe(runTaze, () => {
       const exitCode = await runTaze([], {
         loadConfig: () => Promise.resolve({ '/^@acme/': 1 }),
         checkNodePin: skipNodePin,
+        readOverrides: noOverrides,
         resolveCliPath: () => FAKE_CLI_PATH,
         spawn: () => {
           spawned = true;
@@ -312,6 +320,7 @@ describe(runTaze, () => {
       const exitCode = await runTaze([], {
         loadConfig: () => Promise.reject(new Error('broken config')),
         checkNodePin: skipNodePin,
+        readOverrides: noOverrides,
         resolveCliPath: () => FAKE_CLI_PATH,
         spawn: () => {
           spawned = true;
@@ -339,11 +348,87 @@ describe(runTaze, () => {
           return Promise.resolve(undefined);
         },
         checkNodePin: skipNodePin,
+        readOverrides: noOverrides,
         resolveCliPath: () => FAKE_CLI_PATH,
         spawn: () => ({ signal: null, status: 0 }),
       });
 
       expect(loadedFrom).toBe(path.resolve(dir));
+    });
+  });
+
+  describe('with pnpm overrides', () => {
+    const overrides = { 'a>b': '1.0.0', 'c:peer': '>=17', lodash: '4.0.0' };
+    const exclusion = String.raw`/^a>b$/,/^c:peer$/`;
+
+    it('excludes the override keys that taze cannot upgrade, keeping a plain key in the run', async () => {
+      const { spawned } = await runWithOverrides(['--recursive'], overrides);
+
+      expect(spawned).toStrictEqual([
+        [FAKE_CLI_PATH, '--request-timeout', '30000', '--recursive', '--exclude', exclusion],
+      ]);
+    });
+
+    it("keeps the invocation's own --exclude alongside the generated one", async () => {
+      const { spawned } = await runWithOverrides(['--exclude', 'typescript'], overrides);
+
+      expect(spawned[0]).toStrictEqual([
+        FAKE_CLI_PATH,
+        '--request-timeout',
+        '30000',
+        '--exclude',
+        'typescript',
+        '--exclude',
+        exclusion,
+      ]);
+    });
+
+    it('places the generated --exclude ahead of a bare --', async () => {
+      const { spawned } = await runWithOverrides(['--', '--exclude', 'x'], overrides);
+
+      expect(spawned[0]).toStrictEqual([
+        FAKE_CLI_PATH,
+        '--request-timeout',
+        '30000',
+        '--exclude',
+        exclusion,
+        '--',
+        '--exclude',
+        'x',
+      ]);
+    });
+
+    it('excludes the keys from every per-package maturity-period pass', async () => {
+      const { spawned } = await runWithOverrides([], overrides, { 'eslint*': 3 });
+
+      expect(spawned).toHaveLength(2);
+      for (const argv of spawned) expect(argv).toContain(exclusion);
+    });
+
+    it('adds no --exclude when every override key is plain', async () => {
+      const { spawned } = await runWithOverrides([], { lodash: '4.0.0' });
+
+      expect(spawned[0]).toStrictEqual([FAKE_CLI_PATH, '--request-timeout', '30000']);
+    });
+
+    it.each([
+      [['--cwd', 'packages/a'], 'packages/a'],
+      [[], '.'],
+    ])('reads the overrides from the directory that %j names', async (args, dir) => {
+      let readFrom = '';
+
+      await runTaze(args, {
+        loadConfig: noConfig,
+        checkNodePin: skipNodePin,
+        readOverrides: (cwd) => {
+          readFrom = cwd;
+          return undefined;
+        },
+        resolveCliPath: () => FAKE_CLI_PATH,
+        spawn: () => ({ signal: null, status: 0 }),
+      });
+
+      expect(readFrom).toBe(path.resolve(dir));
     });
   });
 });
@@ -376,6 +461,11 @@ function noConfig(): Promise<unknown> {
   return Promise.resolve(undefined);
 }
 
+/** Returns no pnpm overrides, as a directory without `pnpm-workspace.yaml` does. */
+function noOverrides(): undefined {
+  return undefined;
+}
+
 /** Runs `runTaze` against a stubbed CLI path and spawn, returning the argv that the spawn received. */
 async function runCapturingArgv(args: string[]): Promise<string[]> {
   let capturedArgs: string[] = [];
@@ -383,6 +473,7 @@ async function runCapturingArgv(args: string[]): Promise<string[]> {
   await runTaze(args, {
     loadConfig: noConfig,
     checkNodePin: skipNodePin,
+    readOverrides: noOverrides,
     resolveCliPath: () => FAKE_CLI_PATH,
     spawn: (_nodePath, argv) => {
       capturedArgs = [...argv];
@@ -405,6 +496,7 @@ async function runSplit(
   const exitCode = await runTaze(args, {
     loadConfig: () => Promise.resolve(packageMaturityPeriod),
     checkNodePin: skipNodePin,
+    readOverrides: noOverrides,
     resolveCliPath: () => FAKE_CLI_PATH,
     spawn: (_nodePath, argv) => {
       spawned.push([...argv]);
@@ -414,6 +506,29 @@ async function runSplit(
   });
 
   return { spawned, exitCode, read };
+}
+
+/** Runs `runTaze` with the given pnpm overrides and maturity periods, returning each pass's argv. */
+async function runWithOverrides(
+  args: string[],
+  overrides: Record<string, string>,
+  packageMaturityPeriod?: Record<string, number>,
+): Promise<{ spawned: string[][] }> {
+  const spawned: string[][] = [];
+
+  await runTaze(args, {
+    loadConfig: () => Promise.resolve(packageMaturityPeriod),
+    checkNodePin: skipNodePin,
+    readOverrides: () => overrides,
+    resolveCliPath: () => FAKE_CLI_PATH,
+    spawn: (_nodePath, argv) => {
+      spawned.push([...argv]);
+      return { signal: null, status: 0 };
+    },
+    stderr: new PassThrough(),
+  });
+
+  return { spawned };
 }
 
 /** Stands in for the Node pin check, so that a test does not read `.tool-versions` or reach the network. */
