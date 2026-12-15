@@ -23,7 +23,7 @@ export type { LabelMap } from './taxonomy/derive-label-map.ts';
 export { deriveLabelMap } from './taxonomy/derive-label-map.ts';
 export { CANONICAL_TAXONOMY } from './taxonomy/taxonomy.ts';
 export type { TemplateNode, TokenNode } from './template/compile-template.ts';
-export { compileTemplate } from './template/compile-template.ts';
+export { compileTemplate, namesToken } from './template/compile-template.ts';
 export { canonicalizeType, parse, TICKET_PREFIX_PATTERNS } from './template/parse.ts';
 export { render } from './template/render.ts';
 export type { ConventionName } from './template/templates.ts';
