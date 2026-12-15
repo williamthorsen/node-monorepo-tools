@@ -24,7 +24,7 @@
           "checklist": "release-kit",
           "checks": [
             "@williamthorsen/release-kit in devDependencies",
-            "@williamthorsen/release-kit >= 18.7.4",
+            "@williamthorsen/release-kit >= 18.7.5",
             "release.yaml workflow exists",
             "release.yaml matches template",
             "release.yaml does not reference deprecated tag ref",
@@ -164,7 +164,7 @@
           "path": "lib/workflow-hashes.ts"
         },
         {
-          "hash": "423600b5",
+          "hash": "5ba1e2da",
           "kind": "inline",
           "path": "../package.json",
           "paths": [
@@ -217,7 +217,7 @@
       "readyupVersion": "0.47.3",
       "source": "kits/default.ts",
       "sourceHash": "53a14b51",
-      "targetHash": "1f629f7f"
+      "targetHash": "9b8d3bc3"
     },
     {
       "bundledDependencies": {

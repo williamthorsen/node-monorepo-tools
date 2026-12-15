@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.5.0 — 2026-12-15
+
+### 🎉 Features
+
+- Exports `namesToken` from `@williamthorsen/change-grammar`, which reports whether the nodes returned by `compileTemplate` name a given token at any depth of nesting. (#1408)
+
 ## 0.4.3 — 2026-12-09
 
 ### ♻️ Refactoring

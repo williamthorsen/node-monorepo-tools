@@ -1,5 +1,16 @@
 [
   {
+    "version": "18.7.5",
+    "date": "2026-12-15",
+    "sections": [
+      {
+        "title": "📦 Dependencies",
+        "audience": "dev",
+        "items": [{ "description": "Bumped `@williamthorsen/change-grammar` to 0.5.0" }]
+      }
+    ]
+  },
+  {
     "version": "18.7.4",
     "date": "2026-12-09",
     "sections": [

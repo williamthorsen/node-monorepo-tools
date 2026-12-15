@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 18.7.5 — 2026-12-15
+
+### 📦 Dependencies
+
+- Bumped `@williamthorsen/change-grammar` to 0.5.0
+
 ## 18.7.4 — 2026-12-09
 
 ### ♻️ Refactoring

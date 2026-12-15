@@ -1,5 +1,22 @@
 [
   {
+    "version": "0.5.0",
+    "date": "2026-12-15",
+    "sections": [
+      {
+        "title": "🎉 Features",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Exports `namesToken` from `@williamthorsen/change-grammar`, which reports whether the nodes returned by `compileTemplate` name a given token at any depth of nesting. (#1408)",
+            "hash": "fd0f325e401f635af85752901ce4b4bbbb27c3da",
+            "entry": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.4.3",
     "date": "2026-12-09",
     "sections": [
