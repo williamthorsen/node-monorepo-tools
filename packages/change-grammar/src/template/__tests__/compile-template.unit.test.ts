@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { namesToken } from '../../index.ts';
 import { compileTemplate, tryCompileTemplate } from '../compile-template.ts';
 
 describe(compileTemplate, () => {
@@ -80,6 +81,24 @@ describe(compileTemplate, () => {
 
   it('refuses an unmatched closing bracket, naming the template', () => {
     expect(() => compileTemplate('{title}]')).toThrow(/Unmatched "\]" in template "\{title\}\]"/);
+  });
+});
+
+describe(namesToken, () => {
+  it('reports a token named at the top level', () => {
+    expect(namesToken(compileTemplate('{type}: {title}'), 'type')).toBe(true);
+  });
+
+  it('reports a token named only inside a nested group', () => {
+    expect(namesToken(compileTemplate('{title}[ [({scope})]]'), 'scope')).toBe(true);
+  });
+
+  it('does not report a token that the template does not name', () => {
+    expect(namesToken(compileTemplate('{type}: {title}'), 'scope')).toBe(false);
+  });
+
+  it('does not report an undeclared token, which compiles to literal text', () => {
+    expect(namesToken(compileTemplate('{titel}'), 'title')).toBe(false);
   });
 });
 
