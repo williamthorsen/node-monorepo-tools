@@ -3,7 +3,7 @@ packages:
 
 catalog:
   '@williamthorsen/toolbelt.cli': 0.14.0
-  '@williamthorsen/toolbelt.datetime': 5.2.0
+  '@williamthorsen/toolbelt.datetime': 5.3.0
   '@williamthorsen/toolbelt.errors': 0.11.4
   '@williamthorsen/toolbelt.filesystem': 0.12.0
   '@williamthorsen/toolbelt.packaging': 0.10.0
@@ -11,7 +11,7 @@ catalog:
   '@williamthorsen/toolbelt.testing': 0.9.0
   '@williamthorsen/toolbelt.vitest': 0.14.0
   esbuild: 0.28.2
-  prettier: 3.10.2
+  prettier: 3.10.3
   readyup: 0.47.3
   vite: 8.4.2
   vitest: 5.1.2
