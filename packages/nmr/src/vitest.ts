@@ -8,7 +8,12 @@ import type { InlineConfig, ProjectConfig } from 'vitest/node';
 import { listGitIgnoredPaths } from './listGitIgnoredPaths.ts';
 import { ALL_TEST_PATTERNS, buildTierPatterns, TEST_COLLECTION_EXCLUDE, TIER_NAMES, type TierName } from './tiers.ts';
 import { toWorkspacePackageGlobs } from './toWorkspacePackageGlobs.ts';
-import { deriveDefaultMaxWorkers, readMachineCapacity, readMaxWorkersFlag } from './vitest-max-workers.ts';
+import {
+  deriveDefaultMaxWorkers,
+  readMachineCapacity,
+  readMaxWorkersFlag,
+  readWorkerBudget,
+} from './vitest-max-workers.ts';
 import { createSourceResolutionPlugin } from './vitest-source-resolution.ts';
 import { getWorkspacePackageDirs } from './workspace.ts';
 
@@ -415,7 +420,9 @@ function buildProjects(
   ];
 
   const collectionExclude = buildCollectionExclude(layers, ignoredPathsRoot);
-  const defaultMaxWorkers = deriveDefaultMaxWorkers(readMachineCapacity());
+  // A fan-out's budget keeps the runs that it starts together within the machine's count.
+  const derivedMaxWorkers = deriveDefaultMaxWorkers(readMachineCapacity());
+  const defaultMaxWorkers = Math.min(derivedMaxWorkers, readWorkerBudget(process.env) ?? derivedMaxWorkers);
   // Vitest does not forward `--maxWorkers` to projects, and a project's own value hides the flag's.
   const flagMaxWorkers = readMaxWorkersFlag(process.argv.slice(2));
   const shouldIsolateGit = resolveFlag(layers, 'shouldIsolateGit', true);

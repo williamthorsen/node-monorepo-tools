@@ -7,7 +7,7 @@ import { describe, expect, it as baseIt } from 'vitest';
 
 import { stageFixtureFiles } from '../test-utils/stageFixtureFiles.ts';
 import { runVitest, scaffoldProject, unlinkNodeModules, type VitestRun } from '../test-utils/vitest-run.ts';
-import { deriveDefaultMaxWorkers } from '../vitest-max-workers.ts';
+import { deriveDefaultMaxWorkers, readMachineCapacity } from '../vitest-max-workers.ts';
 
 const CONFIG_SOURCE = path.join(import.meta.dirname, '../vitest.ts');
 const SETUP_LOG = 'setup-order.log';
@@ -539,7 +539,7 @@ describe('worker counts, run for real', { timeout: 120_000 }, () => {
   const TIER_NAMES = ['localhost', 'remote', 'tool', 'unit'];
 
   it('gives every project the worker count derived from the machine', ({ workerCounts }) => {
-    const derived = deriveDefaultMaxWorkers({ coreCount: os.availableParallelism(), totalMemoryBytes: os.totalmem() });
+    const derived = deriveDefaultMaxWorkers(readMachineCapacity());
 
     expect(workerCounts.byDefault).toStrictEqual(buildWorkerCounts(TIER_NAMES, derived));
   });
