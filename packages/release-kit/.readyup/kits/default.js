@@ -18,18 +18,25 @@ import {
 // src/init/detectRepoType.ts
 import { existsSync as existsSync2, readFileSync as readFileSync2 } from "node:fs";
 
-// ../../node_modules/.pnpm/@williamthorsen+toolbelt.errors@0.11.4/node_modules/@williamthorsen/toolbelt.errors/dist/esm/4-release/isError.js
+// ../../node_modules/.pnpm/@williamthorsen+toolbelt.errors@0.12.0/node_modules/@williamthorsen/toolbelt.errors/dist/esm/4-release/isError.js
 function isError(error) {
   return error instanceof Error || Object.prototype.toString.call(error) === "[object Error]";
 }
 
-// ../../node_modules/.pnpm/@williamthorsen+toolbelt.errors@0.11.4/node_modules/@williamthorsen/toolbelt.errors/dist/esm/4-release/describeError.js
+// ../../node_modules/.pnpm/@williamthorsen+toolbelt.errors@0.12.0/node_modules/@williamthorsen/toolbelt.errors/dist/esm/4-release/describeError.js
 function describeError(error) {
   try {
     if (isError(error) && typeof error.message === "string" && error.message !== "") {
       return error.message;
     }
     return String(error);
+  } catch {
+    return describeByTag(error);
+  }
+}
+function describeByTag(value) {
+  try {
+    return Object.prototype.toString.call(value);
   } catch {
     return "[unstringifiable value]";
   }
