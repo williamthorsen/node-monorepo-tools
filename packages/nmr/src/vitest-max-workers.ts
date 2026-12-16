@@ -10,9 +10,9 @@ const SMALL_MACHINE_MAX_CORES = 2;
 const SMALL_MACHINE_MAX_WORKERS = 3;
 
 /**
- * Memory budgeted to each worker, in GiB. It leaves room for several concurrent test runs and other workloads, rather
- * than measuring one worker's footprint. The divisor is total memory, not free memory: `os.freemem()` on macOS
- * excludes cached pages and reports near zero.
+ * Memory budgeted to each worker, in GiB. It leaves room for other workloads, rather than measuring one worker's
+ * footprint. The divisor is total memory, not free memory: `os.freemem()` on macOS excludes cached pages and reports
+ * near zero.
  */
 const GIB_PER_WORKER = 4;
 
@@ -30,10 +30,10 @@ const POSITIVE_INTEGER_PATTERN = /^[1-9]\d*$/;
 export const WORKER_BUDGET_ENV_VAR = 'NMR_FAN_OUT_WORKER_BUDGET';
 
 export interface FanOutBudget {
+  /** The workers that each package's run may start. */
+  childBudget: number;
   /** The packages that pnpm runs at once. */
   concurrency: number;
-  /** The workers that each of those runs may start. */
-  childBudget: number;
 }
 
 export interface MachineCapacity {
