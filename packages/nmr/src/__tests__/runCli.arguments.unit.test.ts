@@ -6,6 +6,7 @@ import { DELEGATE_ENV_VAR } from '../delegation/remote-run.ts';
 import type { FilterSelection } from '../helpers/filter-selection.ts';
 import { runCli } from '../runCli.ts';
 import { renderChain } from '../steps.ts';
+import { holdMachineCapacity } from '../test-utils/machine-capacity.ts';
 import { it } from '../test-utils/run-cli-fixtures.ts';
 import { writeConfig } from '../test-utils/run-cli-harness.ts';
 
@@ -15,11 +16,16 @@ describe(runCli, () => {
       await nmr.run(['-R', 'build'], tree.dir);
 
       expect(nmr.readStepsFromCall()).toStrictEqual([
-        { kind: 'structural', argv: ['pnpm', '--recursive', 'exec', 'nmr', 'build'], shouldWithholdInput: true },
+        {
+          kind: 'structural',
+          argv: ['pnpm', '--recursive', '--workspace-concurrency=1', 'exec', 'nmr', 'build'],
+          shouldWithholdInput: true,
+        },
       ]);
     });
 
     it('withholds stdin from the packages of a filter selecting several', async ({ nmr, tree }) => {
+      using _machine = holdMachineCapacity({ coreCount: 10, totalMemoryGib: 64 });
       nmr.readFilterSelection.mockReturnValue('multiple');
 
       await nmr.run(['-F', './packages/*', 'build'], tree.dir);
@@ -27,7 +33,7 @@ describe(runCli, () => {
       expect(nmr.readStepsFromCall()).toStrictEqual([
         {
           kind: 'structural',
-          argv: ['pnpm', '--filter', './packages/*', 'exec', 'nmr', 'build'],
+          argv: ['pnpm', '--filter', './packages/*', '--workspace-concurrency=4', 'exec', 'nmr', 'build'],
           shouldWithholdInput: true,
         },
       ]);
@@ -40,9 +46,7 @@ describe(runCli, () => {
 
         await nmr.run(['-F', 'my-pkg', 'build'], tree.dir);
 
-        expect(nmr.readStepsFromCall()).toStrictEqual([
-          { kind: 'structural', argv: ['pnpm', '--filter', 'my-pkg', 'exec', 'nmr', 'build'] },
-        ]);
+        expect(nmr.readStepsFromCall()?.[0]).not.toHaveProperty('shouldWithholdInput');
       },
     );
 

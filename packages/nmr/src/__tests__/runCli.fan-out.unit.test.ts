@@ -5,11 +5,17 @@ import { captureWarnings, createTempTree } from '@williamthorsen/toolbelt.testin
 import { makeFixture } from '@williamthorsen/toolbelt.vitest';
 import { describe, expect } from 'vitest';
 
+import type { FilterSelection } from '../helpers/filter-selection.ts';
 import { LOCK_DIR_ENV_VAR, LOCK_TOKEN_ENV_VAR, NO_LOCK_ENV_VAR } from '../machine-lock.ts';
 import { runCli } from '../runCli.ts';
 import { renderChain } from '../steps.ts';
+import { holdMachineCapacity } from '../test-utils/machine-capacity.ts';
 import { it as sharedIt } from '../test-utils/run-cli-fixtures.ts';
 import { writeConfig, writePackageScripts } from '../test-utils/run-cli-harness.ts';
+import { WORKER_BUDGET_ENV_VAR } from '../vitest-max-workers.ts';
+
+// The default tree contains one package, which a recursive fan-out runs alone whatever the machine.
+const ONE_AT_A_TIME = '--workspace-concurrency=1';
 
 const it = sharedIt
   .extend(
@@ -49,6 +55,20 @@ const it = sharedIt
     'taggedTree',
     makeFixture(() =>
       createTempTree({ 'pnpm-workspace.yaml': 'packages:\n  - !packages/legacy\n' }, { prefix: 'nmr-runcli-tagged-' }),
+    ),
+  )
+  .extend(
+    'sevenPackageTree',
+    makeFixture(() =>
+      createTempTree(
+        {
+          ...Object.fromEntries(
+            Array.from({ length: 7 }, (_, index) => [`packages/pkg-${index}/package.json`, `{"name":"pkg-${index}"}`]),
+          ),
+          'pnpm-workspace.yaml': 'packages:\n  - packages/*\n',
+        },
+        { prefix: 'nmr-runcli-seven-' },
+      ),
     ),
   )
   .extend(
@@ -92,7 +112,7 @@ describe(runCli, () => {
 
     describe('topological order', () => {
       it.for([
-        { args: ['-R', 'build'], scope: ['--recursive'] },
+        { args: ['-R', 'build'], scope: ['--recursive', ONE_AT_A_TIME] },
         { args: ['-F', 'my-pkg', 'build'], scope: ['--filter', 'my-pkg'] },
       ])('keeps the order for `$args`', async ({ args, scope }, { nmr, tree }) => {
         await nmr.run(args, tree.dir);
@@ -101,14 +121,14 @@ describe(runCli, () => {
       });
 
       it.for([
-        { args: ['-R', 'test'], scope: ['--recursive'], command: 'test' },
-        { args: ['-R', 'typecheck'], scope: ['--recursive'], command: 'typecheck' },
-        { args: ['-F', 'my-pkg', 'test:unit'], scope: ['--filter', 'my-pkg'], command: 'test:unit' },
-      ])('drops the order for `$args`', async ({ args, command, scope }, { nmr, tree }) => {
+        { args: ['-R', 'test'], scope: ['--recursive'], concurrency: [ONE_AT_A_TIME], command: 'test' },
+        { args: ['-R', 'typecheck'], scope: ['--recursive'], concurrency: [ONE_AT_A_TIME], command: 'typecheck' },
+        { args: ['-F', 'my-pkg', 'test:unit'], scope: ['--filter', 'my-pkg'], concurrency: [], command: 'test:unit' },
+      ])('drops the order for `$args`', async ({ args, command, concurrency, scope }, { nmr, tree }) => {
         await nmr.run(args, tree.dir);
 
         expect(nmr.readStepsFromCall()?.[0]).toMatchObject({
-          argv: ['pnpm', ...scope, '--no-sort', 'exec', 'nmr', command],
+          argv: ['pnpm', ...scope, '--no-sort', ...concurrency, 'exec', 'nmr', command],
         });
       });
 
@@ -118,7 +138,7 @@ describe(runCli, () => {
         await nmr.run(['-R', 'typecheck'], tree.dir);
 
         expect(nmr.readStepsFromCall()?.[0]).toMatchObject({
-          argv: ['pnpm', '--recursive', 'exec', 'nmr', 'typecheck'],
+          argv: ['pnpm', '--recursive', ONE_AT_A_TIME, 'exec', 'nmr', 'typecheck'],
         });
       });
 
@@ -127,7 +147,9 @@ describe(runCli, () => {
 
         await nmr.run(['-R', 'build'], tree.dir);
 
-        expect(nmr.readStepsFromCall()?.[0]).toMatchObject({ argv: ['pnpm', '--recursive', 'exec', 'nmr', 'build'] });
+        expect(nmr.readStepsFromCall()?.[0]).toMatchObject({
+          argv: ['pnpm', '--recursive', ONE_AT_A_TIME, 'exec', 'nmr', 'build'],
+        });
       });
     });
 
@@ -176,7 +198,7 @@ describe(runCli, () => {
         args: ['-R', '--log', 'test'],
         expectedStep: {
           kind: 'structural',
-          argv: ['pnpm', '--recursive', '--no-sort', 'exec', 'nmr', '--log', 'test'],
+          argv: ['pnpm', '--recursive', '--no-sort', ONE_AT_A_TIME, 'exec', 'nmr', '--log', 'test'],
           shouldWithholdInput: true,
         },
       },
@@ -192,6 +214,60 @@ describe(runCli, () => {
       await nmr.run(['-F', 'my-pkg', '--log', 'test'], tree.dir);
 
       expect(nmr.runSteps.mock.calls[0]?.[2].env).toMatchObject({ NMR_RUN_IF_PRESENT: '1' });
+    });
+  });
+
+  describe('worker budget', () => {
+    it('runs four packages at once and gives each a quarter of the derived count', async ({
+      nmr,
+      sevenPackageTree,
+    }) => {
+      // Derives 9 workers: one per 4 GiB of 64 GiB is 16, bounded by one fewer than the 10 cores.
+      using _machine = holdMachineCapacity({ coreCount: 10, totalMemoryGib: 64 });
+
+      await nmr.run(['-R', 'test'], sevenPackageTree.dir);
+
+      expect(renderChain(nmr.readStepsFromCall() ?? [])).toContain('--workspace-concurrency=4');
+      expect(nmr.runSteps.mock.calls[0]?.[2].env).toMatchObject({ [WORKER_BUDGET_ENV_VAR]: '2' });
+    });
+
+    it('runs no more packages at once than the derived count has workers', async ({ nmr, sevenPackageTree }) => {
+      // Derives 2 workers from 8 GiB.
+      using _machine = holdMachineCapacity({ coreCount: 8, totalMemoryGib: 8 });
+
+      await nmr.run(['-R', 'test'], sevenPackageTree.dir);
+
+      expect(renderChain(nmr.readStepsFromCall() ?? [])).toContain('--workspace-concurrency=2');
+      expect(nmr.runSteps.mock.calls[0]?.[2].env).toMatchObject({ [WORKER_BUDGET_ENV_VAR]: '1' });
+    });
+
+    it('divides the budget inherited from an enclosing fan-out', async ({ nmr, sevenPackageTree }) => {
+      using _machine = holdMachineCapacity({ coreCount: 10, totalMemoryGib: 64 });
+
+      await nmr.run(['-R', 'test'], sevenPackageTree.dir, { [WORKER_BUDGET_ENV_VAR]: '3' });
+
+      expect(renderChain(nmr.readStepsFromCall() ?? [])).toContain('--workspace-concurrency=3');
+      expect(nmr.runSteps.mock.calls[0]?.[2].env).toMatchObject({ [WORKER_BUDGET_ENV_VAR]: '1' });
+    });
+
+    it.for<{ selection: FilterSelection }>([{ selection: 'multiple' }, { selection: 'unresolved' }])(
+      'divides a filter whose selection reads $selection by the most packages that pnpm runs at once',
+      async ({ selection }, { nmr, tree }) => {
+        using _machine = holdMachineCapacity({ coreCount: 10, totalMemoryGib: 64 });
+        nmr.readFilterSelection.mockReturnValue(selection);
+
+        await nmr.run(['-F', './packages/*', 'test'], tree.dir);
+
+        expect(renderChain(nmr.readStepsFromCall() ?? [])).toContain('--workspace-concurrency=4');
+        expect(nmr.runSteps.mock.calls[0]?.[2].env).toMatchObject({ [WORKER_BUDGET_ENV_VAR]: '2' });
+      },
+    );
+
+    it('leaves a filter that selects one package the whole count', async ({ nmr, tree }) => {
+      await nmr.run(['-F', 'my-pkg', 'test'], tree.dir);
+
+      expect(renderChain(nmr.readStepsFromCall() ?? [])).not.toContain('--workspace-concurrency');
+      expect(nmr.runSteps.mock.calls[0]?.[2].env).not.toHaveProperty(WORKER_BUDGET_ENV_VAR);
     });
   });
 
@@ -334,13 +410,17 @@ describe(runCli, () => {
     // nmr refuses only on an answered probe: an unresolved one leaves pnpm to report the selector that it
     // rejected.
     it('delegates when the probe could not resolve the selection', async ({ nmr, tree }) => {
+      using _machine = holdMachineCapacity({ coreCount: 10, totalMemoryGib: 64 });
       nmr.readFilterSelection.mockReturnValue('unresolved');
 
       const { exitCode } = await nmr.runReadingStderr(['-F', '[bogus-ref]', 'build'], tree.dir);
 
       expect(exitCode).toBe(0);
       expect(nmr.readStepsFromCall()).toStrictEqual([
-        { kind: 'structural', argv: ['pnpm', '--filter', '[bogus-ref]', 'exec', 'nmr', 'build'] },
+        {
+          kind: 'structural',
+          argv: ['pnpm', '--filter', '[bogus-ref]', '--workspace-concurrency=4', 'exec', 'nmr', 'build'],
+        },
       ]);
     });
 
@@ -445,7 +525,11 @@ describe(runCli, () => {
 
       expect(exitCode).toBe(0);
       expect(nmr.readStepsFromCall()).toStrictEqual([
-        { kind: 'structural', argv: ['pnpm', '--recursive', 'exec', 'nmr', 'build'], shouldWithholdInput: true },
+        {
+          kind: 'structural',
+          argv: ['pnpm', '--recursive', ONE_AT_A_TIME, 'exec', 'nmr', 'build'],
+          shouldWithholdInput: true,
+        },
       ]);
     });
 

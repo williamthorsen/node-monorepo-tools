@@ -23,6 +23,19 @@ const MAX_WORKERS_FLAGS = ['--maxWorkers', '--max-workers'];
 const PERCENTAGE_PATTERN = /^\d+%$/;
 const POSITIVE_INTEGER_PATTERN = /^[1-9]\d*$/;
 
+/**
+ * Carries the most workers that each Vitest run below a fan-out may start. A fan-out divides its own budget among
+ * the packages that it runs at once, so the runs together stay within it, at every depth of nesting.
+ */
+export const WORKER_BUDGET_ENV_VAR = 'NMR_FAN_OUT_WORKER_BUDGET';
+
+export interface FanOutBudget {
+  /** The packages that pnpm runs at once. */
+  concurrency: number;
+  /** The workers that each of those runs may start. */
+  childBudget: number;
+}
+
 export interface MachineCapacity {
   coreCount: number;
   totalMemoryBytes: number;
@@ -35,6 +48,25 @@ export function deriveDefaultMaxWorkers({ coreCount, totalMemoryBytes }: Machine
   const memoryBound = Math.max(1, Math.floor(totalMemoryBytes / (GIB_PER_WORKER * BYTES_PER_GIB)));
 
   return Math.min(coreCount - 1, memoryBound);
+}
+
+/**
+ * Splits a fan-out's worker budget, the derived count capped by any budget inherited from an enclosing fan-out,
+ * among the packages that it runs at once. The concurrency never exceeds the budget, so each run keeps at least one
+ * worker and the runs together stay within the budget. `packageCount` is `undefined` when the selection's size is
+ * not known.
+ */
+export function divideWorkerBudget(options: {
+  derivedMaxWorkers: number;
+  inheritedBudget: number | undefined;
+  maxConcurrency: number;
+  packageCount: number | undefined;
+}): FanOutBudget {
+  const { derivedMaxWorkers, inheritedBudget, maxConcurrency, packageCount } = options;
+  const budget = Math.min(derivedMaxWorkers, inheritedBudget ?? derivedMaxWorkers);
+  const concurrency = Math.max(1, Math.min(maxConcurrency, packageCount ?? maxConcurrency, budget));
+
+  return { concurrency, childBudget: Math.floor(budget / concurrency) };
 }
 
 /** Reads the cores available to this process and the memory bound that `resolveMemoryBound` derives. */
@@ -63,6 +95,13 @@ export function readMaxWorkersFlag(args: readonly string[]): number | string | u
   });
 
   return parseMaxWorkersValue(rawValue);
+}
+
+/** Returns the worker budget that an enclosing fan-out set, or `undefined` when none did or its value is malformed. */
+export function readWorkerBudget(env: NodeJS.ProcessEnv): number | undefined {
+  const rawValue = env[WORKER_BUDGET_ENV_VAR];
+
+  return rawValue !== undefined && POSITIVE_INTEGER_PATTERN.test(rawValue) ? Number(rawValue) : undefined;
 }
 
 /**

@@ -4,9 +4,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   deriveDefaultMaxWorkers,
+  divideWorkerBudget,
   readMachineCapacity,
   readMaxWorkersFlag,
+  readWorkerBudget,
   resolveMemoryBound,
+  WORKER_BUDGET_ENV_VAR,
 } from '../vitest-max-workers.ts';
 
 const GIB = 2 ** 30;
@@ -31,6 +34,59 @@ describe(deriveDefaultMaxWorkers, () => {
 
   it('allows at least one worker on a machine with little memory', () => {
     expect(deriveDefaultMaxWorkers({ coreCount: 8, totalMemoryBytes: 2 * GIB })).toBe(1);
+  });
+});
+
+describe(divideWorkerBudget, () => {
+  it('runs as many packages at once as the cap allows and splits the derived count among them', () => {
+    expect(
+      divideWorkerBudget({ derivedMaxWorkers: 9, inheritedBudget: undefined, maxConcurrency: 4, packageCount: 7 }),
+    ).toStrictEqual({ concurrency: 4, childBudget: 2 });
+  });
+
+  it('runs no more packages at once than the selection contains', () => {
+    expect(
+      divideWorkerBudget({ derivedMaxWorkers: 9, inheritedBudget: undefined, maxConcurrency: 4, packageCount: 2 }),
+    ).toStrictEqual({ concurrency: 2, childBudget: 4 });
+  });
+
+  it('runs no more packages at once than the budget has workers, so the runs stay within it', () => {
+    expect(
+      divideWorkerBudget({ derivedMaxWorkers: 2, inheritedBudget: undefined, maxConcurrency: 4, packageCount: 7 }),
+    ).toStrictEqual({ concurrency: 2, childBudget: 1 });
+  });
+
+  it('divides an inherited budget below the derived count rather than the whole machine', () => {
+    expect(
+      divideWorkerBudget({ derivedMaxWorkers: 9, inheritedBudget: 3, maxConcurrency: 4, packageCount: 7 }),
+    ).toStrictEqual({ concurrency: 3, childBudget: 1 });
+  });
+
+  it('caps the concurrency alone when the selection size is unknown', () => {
+    expect(
+      divideWorkerBudget({
+        derivedMaxWorkers: 9,
+        inheritedBudget: undefined,
+        maxConcurrency: 4,
+        packageCount: undefined,
+      }),
+    ).toStrictEqual({ concurrency: 4, childBudget: 2 });
+  });
+
+  it('keeps every run within the budget across machines and selections', () => {
+    for (let derivedMaxWorkers = 1; derivedMaxWorkers <= 20; derivedMaxWorkers++) {
+      for (let packageCount = 0; packageCount <= 10; packageCount++) {
+        const { childBudget, concurrency } = divideWorkerBudget({
+          derivedMaxWorkers,
+          inheritedBudget: undefined,
+          maxConcurrency: 4,
+          packageCount,
+        });
+
+        expect(childBudget).toBeGreaterThanOrEqual(1);
+        expect(childBudget * concurrency).toBeLessThanOrEqual(derivedMaxWorkers);
+      }
+    }
   });
 });
 
@@ -70,6 +126,16 @@ describe(readMaxWorkersFlag, () => {
       expect(readMaxWorkersFlag(args)).toBeUndefined();
     },
   );
+});
+
+describe(readWorkerBudget, () => {
+  it('reads a positive integer', () => {
+    expect(readWorkerBudget({ [WORKER_BUDGET_ENV_VAR]: '3' })).toBe(3);
+  });
+
+  it.each([[undefined], [''], ['0'], ['-2'], ['4.5'], ['4abc']])('treats %j as absent', (rawValue) => {
+    expect(readWorkerBudget({ [WORKER_BUDGET_ENV_VAR]: rawValue })).toBeUndefined();
+  });
 });
 
 describe(resolveMemoryBound, () => {
