@@ -11,8 +11,8 @@ const SMALL_MACHINE_MAX_WORKERS = 3;
 
 /**
  * Memory budgeted to each worker, in GiB. It leaves room for other workloads, rather than measuring one worker's
- * footprint. The divisor is total memory, not free memory: `os.freemem()` on macOS excludes cached pages and reports
- * near zero.
+ * footprint. The divisor is the memory bound that `resolveMemoryBound` returns, not free memory: `os.freemem()` on
+ * macOS excludes cached pages and reports near zero.
  */
 const GIB_PER_WORKER = 4;
 
