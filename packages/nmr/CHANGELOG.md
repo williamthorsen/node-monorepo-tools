@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2.7.0 — 2026-12-16
+
+### 🎉 Features
+
+- Derives the default Vitest worker count from a container's memory limit, as `process.constrainedMemory()` reports it, when that limit is lower than the machine's total memory. (#1411)
+
+### 🐛 Bug fixes
+
+- Fixes the issue that each package's Vitest run in a `-R` or multi-package `-F` fan-out, such as a root `nmr test`, took the machine's full worker count while pnpm ran several packages at once, by setting pnpm's `--workspace-concurrency` and giving each run an equal share of the count. (#1411)
+
 ## 2.6.1 — 2026-12-12
 
 ### 🐛 Bug fixes
