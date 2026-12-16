@@ -243,9 +243,11 @@ describe('worker count', () => {
   const GIB = 2 ** 30;
   const originalArgv = process.argv;
 
-  // Hide any `--maxWorkers` that the run itself was given, which the factory would read.
+  // Hide any `--maxWorkers` that the run itself was given, and any container limit on the host, both of which the
+  // factory would read.
   beforeEach(() => {
     process.argv = [...originalArgv.slice(0, 2), 'run'];
+    vi.spyOn(process, 'constrainedMemory').mockReturnValue(0);
   });
 
   // Restore the machine spies; `restoreAllMocks` leaves the `listGitIgnoredPaths.ts` module mock in place.
@@ -263,6 +265,16 @@ describe('worker count', () => {
     for (const config of configs) {
       expect(getProjects(config).map((project) => project.test?.maxWorkers)).toStrictEqual(PROJECT_NAMES.map(() => 4));
     }
+  });
+
+  it('derives the count from a container memory limit below total memory', () => {
+    vi.spyOn(os, 'availableParallelism').mockReturnValue(10);
+    vi.spyOn(os, 'totalmem').mockReturnValue(64 * GIB);
+    vi.spyOn(process, 'constrainedMemory').mockReturnValue(8 * GIB);
+
+    expect(getProjects(defineVitestConfig()).map((project) => project.test?.maxWorkers)).toStrictEqual(
+      PROJECT_NAMES.map(() => 2),
+    );
   });
 
   it('gives every project three workers on a machine with two or fewer cores', ({ workspaceTree }) => {

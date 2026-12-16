@@ -1,3 +1,5 @@
+import os from 'node:os';
+
 /**
  * Core count at or below which every project gets `SMALL_MACHINE_MAX_WORKERS`, whatever the memory. Vitest's run-mode
  * default is one fewer worker than the core count, so a 2-core CI runner would run every file serially on one worker.
@@ -35,6 +37,14 @@ export function deriveDefaultMaxWorkers({ coreCount, totalMemoryBytes }: Machine
   return Math.min(coreCount - 1, memoryBound);
 }
 
+/** Reads the cores available to this process and the memory bound that `resolveMemoryBound` derives. */
+export function readMachineCapacity(): MachineCapacity {
+  return {
+    coreCount: os.availableParallelism(),
+    totalMemoryBytes: resolveMemoryBound(os.totalmem(), process.constrainedMemory()),
+  };
+}
+
 /**
  * Returns the value of the last `--maxWorkers` argument: a number, or a percentage string that Vitest resolves against
  * the core count. An argument whose value is neither counts as absent, which leaves Vitest to report it.
@@ -53,6 +63,17 @@ export function readMaxWorkersFlag(args: readonly string[]): number | string | u
   });
 
   return parseMaxWorkersValue(rawValue);
+}
+
+/**
+ * Returns the memory that the process may use: a container's limit when it is below total memory, and total memory
+ * otherwise. `process.constrainedMemory()` returns 0 where no limit applies, and can return a value above total memory
+ * under cgroup v1 without a limit.
+ */
+export function resolveMemoryBound(totalMemoryBytes: number, constrainedMemoryBytes: number): number {
+  if (constrainedMemoryBytes <= 0) return totalMemoryBytes;
+
+  return Math.min(totalMemoryBytes, constrainedMemoryBytes);
 }
 
 // region | Helpers

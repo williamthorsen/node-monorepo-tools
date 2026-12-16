@@ -1,6 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import os from 'node:os';
 
-import { deriveDefaultMaxWorkers, readMaxWorkersFlag } from '../vitest-max-workers.ts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  deriveDefaultMaxWorkers,
+  readMachineCapacity,
+  readMaxWorkersFlag,
+  resolveMemoryBound,
+} from '../vitest-max-workers.ts';
 
 const GIB = 2 ** 30;
 
@@ -27,6 +34,20 @@ describe(deriveDefaultMaxWorkers, () => {
   });
 });
 
+describe(readMachineCapacity, () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('bounds the memory by a container limit below total memory', () => {
+    vi.spyOn(os, 'availableParallelism').mockReturnValue(8);
+    vi.spyOn(os, 'totalmem').mockReturnValue(64 * GIB);
+    vi.spyOn(process, 'constrainedMemory').mockReturnValue(8 * GIB);
+
+    expect(readMachineCapacity()).toStrictEqual({ coreCount: 8, totalMemoryBytes: 8 * GIB });
+  });
+});
+
 describe(readMaxWorkersFlag, () => {
   it.each([
     [['--maxWorkers=2'], 2],
@@ -49,4 +70,18 @@ describe(readMaxWorkersFlag, () => {
       expect(readMaxWorkersFlag(args)).toBeUndefined();
     },
   );
+});
+
+describe(resolveMemoryBound, () => {
+  it('takes total memory where no limit applies', () => {
+    expect(resolveMemoryBound(16 * GIB, 0)).toBe(16 * GIB);
+  });
+
+  it('takes a limit below total memory', () => {
+    expect(resolveMemoryBound(16 * GIB, 6 * GIB)).toBe(6 * GIB);
+  });
+
+  it('takes total memory when the reported limit exceeds it', () => {
+    expect(resolveMemoryBound(16 * GIB, 2 ** 63)).toBe(16 * GIB);
+  });
 });
