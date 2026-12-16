@@ -15,6 +15,7 @@ import {
   TIERED_PATTERNS,
 } from '../test-utils/vitest-config-fixtures.ts';
 import { defineRootVitestConfig, defineVitestConfig, type VitestConfigOptions } from '../vitest.ts';
+import { WORKER_BUDGET_ENV_VAR } from '../vitest-max-workers.ts';
 
 // Keep the config from spawning git, which would move this file out of the unit tier.
 vi.mock(import('../listGitIgnoredPaths.ts'), () => ({ listGitIgnoredPaths: vi.fn(() => []) }));
@@ -243,14 +244,18 @@ describe('worker count', () => {
   const GIB = 2 ** 30;
   const originalArgv = process.argv;
 
-  // Hide any `--maxWorkers` that the run itself was given, which the factory would read.
+  // Hide any `--maxWorkers` that the run itself was given, and any container limit on the host, both of which the
+  // factory would read.
   beforeEach(() => {
     process.argv = [...originalArgv.slice(0, 2), 'run'];
+    vi.spyOn(process, 'constrainedMemory').mockReturnValue(0);
+    vi.stubEnv(WORKER_BUDGET_ENV_VAR, undefined);
   });
 
   // Restore the machine spies; `restoreAllMocks` leaves the `listGitIgnoredPaths.ts` module mock in place.
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
     process.argv = originalArgv;
   });
 
@@ -263,6 +268,52 @@ describe('worker count', () => {
     for (const config of configs) {
       expect(getProjects(config).map((project) => project.test?.maxWorkers)).toStrictEqual(PROJECT_NAMES.map(() => 4));
     }
+  });
+
+  it('derives the count from a container memory limit below total memory', () => {
+    vi.spyOn(os, 'availableParallelism').mockReturnValue(10);
+    vi.spyOn(os, 'totalmem').mockReturnValue(64 * GIB);
+    vi.spyOn(process, 'constrainedMemory').mockReturnValue(8 * GIB);
+
+    expect(getProjects(defineVitestConfig()).map((project) => project.test?.maxWorkers)).toStrictEqual(
+      PROJECT_NAMES.map(() => 2),
+    );
+  });
+
+  it('caps the derived count at the budget that an enclosing fan-out sets', () => {
+    vi.spyOn(os, 'availableParallelism').mockReturnValue(10);
+    vi.spyOn(os, 'totalmem').mockReturnValue(16 * GIB);
+    vi.stubEnv(WORKER_BUDGET_ENV_VAR, '2');
+
+    expect(getProjects(defineVitestConfig()).map((project) => project.test?.maxWorkers)).toStrictEqual(
+      PROJECT_NAMES.map(() => 2),
+    );
+  });
+
+  it('keeps the derived count when the budget exceeds it', () => {
+    vi.spyOn(os, 'availableParallelism').mockReturnValue(10);
+    vi.spyOn(os, 'totalmem').mockReturnValue(16 * GIB);
+    vi.stubEnv(WORKER_BUDGET_ENV_VAR, '8');
+
+    expect(getProjects(defineVitestConfig()).map((project) => project.test?.maxWorkers)).toStrictEqual(
+      PROJECT_NAMES.map(() => 4),
+    );
+  });
+
+  it('lets the seams and --maxWorkers override the budget', () => {
+    vi.spyOn(os, 'availableParallelism').mockReturnValue(10);
+    vi.spyOn(os, 'totalmem').mockReturnValue(16 * GIB);
+    vi.stubEnv(WORKER_BUDGET_ENV_VAR, '1');
+
+    expect(
+      getProjects(defineVitestConfig({ project: { maxWorkers: 3 } })).map((project) => project.test?.maxWorkers),
+    ).toStrictEqual(PROJECT_NAMES.map(() => 3));
+
+    process.argv = [...originalArgv.slice(0, 2), 'run', '--maxWorkers=5'];
+
+    expect(getProjects(defineVitestConfig()).map((project) => project.test?.maxWorkers)).toStrictEqual(
+      PROJECT_NAMES.map(() => 5),
+    );
   });
 
   it('gives every project three workers on a machine with two or fewer cores', ({ workspaceTree }) => {

@@ -14,6 +14,13 @@ import { buildRootRegistry, buildWorkspaceRegistry, readPackageJsonScripts } fro
 import type { RunSteps, RunStepsOptions } from './runner.ts';
 import type { Step } from './steps.ts';
 import type { NmrConfig } from './types.ts';
+import {
+  deriveDefaultMaxWorkers,
+  divideWorkerBudget,
+  readMachineCapacity,
+  readWorkerBudget,
+  WORKER_BUDGET_ENV_VAR,
+} from './vitest-max-workers.ts';
 import { readWorkspacePackageNames, resolveWorkspace } from './workspace.ts';
 
 /**
@@ -21,6 +28,12 @@ import { readWorkspacePackageNames, resolveWorkspace } from './workspace.ts';
  * contain any package.
  */
 const RECURSIVE_REJECTION = '-R/--recursive did not match any workspace:';
+
+/**
+ * The most packages that a fan-out runs at once: pnpm's own default for `--workspace-concurrency`, which nmr passes
+ * explicitly so that the worker budget that it gives each package matches the concurrency that pnpm applies.
+ */
+const MAX_FAN_OUT_CONCURRENCY = 4;
 
 /** The commands whose fan-out runs packages in topological order whatever the config adds. */
 const DEFAULT_SORTED_COMMANDS: ReadonlySet<string> = new Set(['build']);
@@ -134,12 +147,46 @@ export async function runDelegation(options: {
   }
 
   const shouldWithholdInput = parsedArgs.filter === undefined || selection === 'multiple';
-  const step = shouldWithholdInput ? { ...delegation.step, shouldWithholdInput } : delegation.step;
+  const { env, step } = applyWorkerBudget({ context, delegation, selection });
+  const runStep = shouldWithholdInput ? { ...step, shouldWithholdInput } : step;
 
-  return runSteps([step], context.monorepoRoot, { ...runOptions, env: delegation.env });
+  return runSteps([runStep], context.monorepoRoot, { ...runOptions, env });
 }
 
 // region | Helpers
+
+/**
+ * Sets the packages that pnpm runs at once and gives each the share of the worker budget that keeps their Vitest
+ * runs together within it. A filter that pnpm reports as one package runs alone and keeps the whole budget; one that
+ * it did not report may select several, so it is divided as though it did, by the most that pnpm runs at once.
+ */
+function applyWorkerBudget(options: {
+  context: ResolvedContext;
+  delegation: { env: NodeJS.ProcessEnv; step: Extract<Step, { kind: 'structural' }> };
+  selection: FilterSelection | undefined;
+}): { env: NodeJS.ProcessEnv; step: Extract<Step, { kind: 'structural' }> } {
+  const { context, delegation, selection } = options;
+  if (selection === 'single') return delegation;
+
+  const { childBudget, concurrency } = divideWorkerBudget({
+    derivedMaxWorkers: deriveDefaultMaxWorkers(readMachineCapacity()),
+    inheritedBudget: readWorkerBudget(delegation.env),
+    maxConcurrency: MAX_FAN_OUT_CONCURRENCY,
+    packageCount: selection === undefined ? context.workspacePackageDirs.length : undefined,
+  });
+
+  // The delegate's `exec` is the one that `nmr` follows; a filter pattern spelled `exec` is not.
+  const { argv } = delegation.step;
+  const execIndex = argv.findIndex((token, index) => token === 'exec' && argv[index + 1] === 'nmr');
+
+  return {
+    env: { ...delegation.env, [WORKER_BUDGET_ENV_VAR]: String(childBudget) },
+    step: {
+      ...delegation.step,
+      argv: [argv[0], ...argv.slice(1, execIndex), `--workspace-concurrency=${concurrency}`, ...argv.slice(execIndex)],
+    },
+  };
+}
 
 /**
  * Returns the clause naming what a non-empty `packages` list declares. The resolver reports a manifest that

@@ -52,6 +52,10 @@ export default defineConfig({ fanOut: { extraSortedCommands: ['generate'] } });
 
 The list adds to `build` and cannot remove it, and a name in it that does not resolve to any command fails when the config loads.
 
+#### Packages run at once in a fan-out
+
+A `-R` fan-out, and a `-F` fan-out that selects several packages, passes `--workspace-concurrency` to pnpm, whatever the command: at most 4 packages, pnpm's own default, and never more than the workspace contains or than the machine's [worker count](vitest.md#worker-count). A `workspace-concurrency` set in `pnpm-workspace.yaml`, `.npmrc`, or the environment does not apply to an nmr fan-out. nmr sets the number itself so that it can give each package's Vitest runs a matching share of the worker count.
+
 #### Running a step in the background
 
 A composite runs its steps in series. An element declared with `shouldRunInBackground` starts and is left running while the steps after it run:

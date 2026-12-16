@@ -1,3 +1,5 @@
+import os from 'node:os';
+
 /**
  * Core count at or below which every project gets `SMALL_MACHINE_MAX_WORKERS`, whatever the memory. Vitest's run-mode
  * default is one fewer worker than the core count, so a 2-core CI runner would run every file serially on one worker.
@@ -8,9 +10,9 @@ const SMALL_MACHINE_MAX_CORES = 2;
 const SMALL_MACHINE_MAX_WORKERS = 3;
 
 /**
- * Memory budgeted to each worker, in GiB. It leaves room for several concurrent test runs and other workloads, rather
- * than measuring one worker's footprint. The divisor is total memory, not free memory: `os.freemem()` on macOS
- * excludes cached pages and reports near zero.
+ * Memory budgeted to each worker, in GiB. It leaves room for other workloads, rather than measuring one worker's
+ * footprint. The divisor is the memory bound that `resolveMemoryBound` returns, not free memory: `os.freemem()` on
+ * macOS excludes cached pages and reports near zero.
  */
 const GIB_PER_WORKER = 4;
 
@@ -20,6 +22,19 @@ const MAX_WORKERS_FLAGS = ['--maxWorkers', '--max-workers'];
 
 const PERCENTAGE_PATTERN = /^\d+%$/;
 const POSITIVE_INTEGER_PATTERN = /^[1-9]\d*$/;
+
+/**
+ * Carries the most workers that each Vitest run below a fan-out may start. A fan-out divides its own budget among
+ * the packages that it runs at once, so the runs together stay within it, at every depth of nesting.
+ */
+export const WORKER_BUDGET_ENV_VAR = 'NMR_FAN_OUT_WORKER_BUDGET';
+
+export interface FanOutBudget {
+  /** The workers that each package's run may start. */
+  childBudget: number;
+  /** The packages that pnpm runs at once. */
+  concurrency: number;
+}
 
 export interface MachineCapacity {
   coreCount: number;
@@ -33,6 +48,33 @@ export function deriveDefaultMaxWorkers({ coreCount, totalMemoryBytes }: Machine
   const memoryBound = Math.max(1, Math.floor(totalMemoryBytes / (GIB_PER_WORKER * BYTES_PER_GIB)));
 
   return Math.min(coreCount - 1, memoryBound);
+}
+
+/**
+ * Splits a fan-out's worker budget, the derived count capped by any budget inherited from an enclosing fan-out,
+ * among the packages that it runs at once. The concurrency never exceeds the budget, so each run keeps at least one
+ * worker and the runs together stay within the budget. `packageCount` is `undefined` when the selection's size is
+ * not known.
+ */
+export function divideWorkerBudget(options: {
+  derivedMaxWorkers: number;
+  inheritedBudget: number | undefined;
+  maxConcurrency: number;
+  packageCount: number | undefined;
+}): FanOutBudget {
+  const { derivedMaxWorkers, inheritedBudget, maxConcurrency, packageCount } = options;
+  const budget = Math.min(derivedMaxWorkers, inheritedBudget ?? derivedMaxWorkers);
+  const concurrency = Math.max(1, Math.min(maxConcurrency, packageCount ?? maxConcurrency, budget));
+
+  return { concurrency, childBudget: Math.floor(budget / concurrency) };
+}
+
+/** Reads the cores available to this process and the memory bound that `resolveMemoryBound` derives. */
+export function readMachineCapacity(): MachineCapacity {
+  return {
+    coreCount: os.availableParallelism(),
+    totalMemoryBytes: resolveMemoryBound(os.totalmem(), process.constrainedMemory()),
+  };
 }
 
 /**
@@ -53,6 +95,24 @@ export function readMaxWorkersFlag(args: readonly string[]): number | string | u
   });
 
   return parseMaxWorkersValue(rawValue);
+}
+
+/** Returns the worker budget that an enclosing fan-out set, or `undefined` when none did or its value is malformed. */
+export function readWorkerBudget(env: NodeJS.ProcessEnv): number | undefined {
+  const rawValue = env[WORKER_BUDGET_ENV_VAR];
+
+  return rawValue !== undefined && POSITIVE_INTEGER_PATTERN.test(rawValue) ? Number(rawValue) : undefined;
+}
+
+/**
+ * Returns the memory that the process may use: a container's limit when it is below total memory, and total memory
+ * otherwise. `process.constrainedMemory()` returns 0 where no limit applies, and can return a value above total memory
+ * under cgroup v1 without a limit.
+ */
+export function resolveMemoryBound(totalMemoryBytes: number, constrainedMemoryBytes: number): number {
+  if (constrainedMemoryBytes <= 0) return totalMemoryBytes;
+
+  return Math.min(totalMemoryBytes, constrainedMemoryBytes);
 }
 
 // region | Helpers

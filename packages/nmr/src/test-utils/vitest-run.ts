@@ -4,6 +4,8 @@ import path from 'node:path';
 
 import type { TempTree } from '@williamthorsen/toolbelt.testing/candidate';
 
+import { WORKER_BUDGET_ENV_VAR } from '../vitest-max-workers.ts';
+
 /** The monorepo root, which contains the `node_modules` through which a fixture project resolves Vitest. */
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..');
 
@@ -12,8 +14,11 @@ const VITEST_CLI = path.join(REPO_ROOT, 'node_modules/vitest/vitest.mjs');
 /** The `nmr-vitest` entry, run from source so that a test of it does not need a build. */
 const NMR_VITEST_CLI = path.resolve(import.meta.dirname, '../cli-vitest.ts');
 
-/** The exact environment names that `buildChildEnv` strips, alongside its `VITEST` and `GIT_CONFIG_` prefixes. */
-const STRIPPED_ENV_NAMES = new Set(['GIT_ATTR_NOSYSTEM', 'NODE_V8_COVERAGE', 'TEST']);
+/**
+ * The exact environment names that `buildChildEnv` strips, alongside its `VITEST` and `GIT_CONFIG_` prefixes. The
+ * worker budget of a fan-out that runs this suite would otherwise cap the run's derived count.
+ */
+const STRIPPED_ENV_NAMES = new Set(['GIT_ATTR_NOSYSTEM', 'NODE_V8_COVERAGE', 'TEST', WORKER_BUDGET_ENV_VAR]);
 
 /**
  * Runs `nmr-vitest` once in `cwd`, in a child process of its own, under the same stripped environment as `runVitest`.
