@@ -18,7 +18,7 @@ export function resolveAuditCiBin(): string {
   try {
     const resolvedUrl = import.meta.resolve('audit-ci');
     const modulePath = new URL(resolvedUrl).pathname;
-    // audit-ci v7 publishes its CLI at dist/bin.js
+    // audit-ci publishes its CLI at dist/bin.js
     const packageDir = modulePath.replace(/\/dist\/.*$/, '');
     return `${packageDir}/dist/bin.js`;
   } catch {

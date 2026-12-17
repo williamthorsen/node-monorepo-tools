@@ -60,7 +60,6 @@ interface RunAuditOptions {
   configPath: string;
   cwd?: string;
   isJson?: boolean;
-  reportType?: 'full';
 }
 
 /** Result of extracting stale entries, including any warnings. */
@@ -157,18 +156,14 @@ export function parseAuditCiOutput(jsonString: string): ParseResult {
 /**
  * Invokes audit-ci with the given config file in normal (CI) mode.
  *
- * Returns the exit code faithfully. When `isJson` is true, output is JSON;
- * otherwise audit-ci uses its default text format. Stale overrides are
- * detected from JSON output and returned.
+ * Returns the exit code faithfully. `isJson` states whether the config file selects JSON output, from which stale
+ * overrides are detected and returned.
  */
 export function runAudit(
   { configPath, cwd, isJson }: RunAuditOptions,
   runner: AuditCiRunner = runAuditCi,
 ): AuditRunResult {
-  const outputFormat = isJson ? 'json' : 'text';
-  const args = ['--config', configPath, '--output-format', outputFormat];
-
-  const result = runner(args, cwd ?? process.cwd());
+  const result = runner(['--config', configPath], cwd ?? process.cwd());
 
   if (result.error) {
     throw new UserError(`Failed to launch audit-ci: ${result.error.message}`);
@@ -188,21 +183,16 @@ export function runAudit(
 }
 
 /**
- * Invokes audit-ci with JSON output and parses the advisories into `AuditResult` objects.
+ * Invokes audit-ci with a config file that selects JSON output, and parses the advisories into `AuditResult` objects.
  *
  * Decides on the output rather than the exit code, because audit-ci exits non-zero both when it finds vulnerabilities
  * and when it cannot audit. Throws when stdout does not contain a JSON report.
  */
 export function runReport(
-  { configPath, cwd, reportType }: Omit<RunAuditOptions, 'isJson'>,
+  { configPath, cwd }: Omit<RunAuditOptions, 'isJson'>,
   runner: AuditCiRunner = runAuditCi,
 ): ReportResult {
-  const args = ['--config', configPath, '--output-format', 'json'];
-  if (reportType === 'full') {
-    args.push('--report-type', 'full');
-  }
-
-  const result = runner(args, cwd ?? process.cwd());
+  const result = runner(['--config', configPath], cwd ?? process.cwd());
 
   if (result.error) {
     throw new UserError(`Failed to launch audit-ci: ${result.error.message}`);

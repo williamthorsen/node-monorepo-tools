@@ -5,7 +5,7 @@ import { describeError } from '@williamthorsen/toolbelt.errors';
 
 import { BIN } from './bin.ts';
 import { type CheckResult, classifyScopeResults, resolveSeverityThreshold } from './check-result.ts';
-import { generateAuditCiConfig } from './clients/audit-ci/generateAuditCiConfig.ts';
+import { type AuditCiOutputOptions, generateAuditCiConfig } from './clients/audit-ci/generateAuditCiConfig.ts';
 import { parseAuditCiOutput, runAudit, runReport } from './clients/audit-ci/run-audit.ts';
 import { loadConfig, type LoadConfigResult } from './config.ts';
 import { formatCheckJson, formatCheckText } from './format/check.ts';
@@ -37,7 +37,9 @@ export async function auditCommand(
     const allResults: AuditResult[] = [];
 
     for (const scope of scopes) {
-      const configPath = await dependencies.generateAuditCiConfig(config[scope], scope, tempDir);
+      const configPath = await dependencies.generateAuditCiConfig(config[scope], scope, tempDir, {
+        outputFormat: options.isJson ? 'json' : 'text',
+      });
 
       const result = dependencies.runAudit({ configPath, isJson: options.isJson });
 
@@ -110,13 +112,18 @@ export async function checkCommand(
 
       // Generate a stripped config (empty allowlist, low threshold) so that audit-ci reports all vulnerabilities.
       const strippedScopeConfig = { ...scopeConfig, allowlist: [], severityThreshold: 'low' as const };
-      const strippedConfigPath = await dependencies.generateAuditCiConfig(strippedScopeConfig, scope, tempDir);
-
-      const reportOptions: { configPath: string; reportType?: 'full' } = { configPath: strippedConfigPath };
+      const outputOptions: AuditCiOutputOptions = { outputFormat: 'json' };
       if (options.verbose) {
-        reportOptions.reportType = 'full';
+        outputOptions.reportType = 'full';
       }
-      const report = dependencies.runReport(reportOptions);
+      const strippedConfigPath = await dependencies.generateAuditCiConfig(
+        strippedScopeConfig,
+        scope,
+        tempDir,
+        outputOptions,
+      );
+
+      const report = dependencies.runReport({ configPath: strippedConfigPath });
       for (const warning of report.warnings) {
         process.stderr.write(`warning: ${warning}\n`);
       }
@@ -197,7 +204,9 @@ export async function syncCommand(
     for (const scope of scopes) {
       // Generate a config without the allowlist so that sync sees all vulnerabilities.
       const strippedScopeConfig = { ...config[scope], allowlist: [] };
-      const strippedConfigPath = await dependencies.generateAuditCiConfig(strippedScopeConfig, scope, tempDir);
+      const strippedConfigPath = await dependencies.generateAuditCiConfig(strippedScopeConfig, scope, tempDir, {
+        outputFormat: 'json',
+      });
 
       const report = dependencies.runReport({ configPath: strippedConfigPath });
       for (const warning of report.warnings) {

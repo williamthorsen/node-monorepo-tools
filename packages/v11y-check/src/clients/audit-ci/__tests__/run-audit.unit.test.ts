@@ -329,20 +329,12 @@ describe(extractStaleEntries, () => {
 });
 
 describe(runAudit, () => {
-  it('passes --config and --output-format json to the runner when isJson is true', () => {
+  it.each([true, false])('passes only --config to the runner when isJson is %s', (isJson) => {
     const runner = buildRunner({ stdout: '{}' });
 
-    runAudit({ configPath: '/path/to/config.json', cwd: '/repo', isJson: true }, runner);
+    runAudit({ configPath: '/path/to/config.json', cwd: '/repo', isJson }, runner);
 
-    expect(runner).toHaveBeenCalledWith(['--config', '/path/to/config.json', '--output-format', 'json'], '/repo');
-  });
-
-  it('passes --output-format text when isJson is false', () => {
-    const runner = buildRunner();
-
-    runAudit({ configPath: '/path/to/config.json', cwd: '/repo', isJson: false }, runner);
-
-    expect(runner).toHaveBeenCalledWith(['--config', '/path/to/config.json', '--output-format', 'text'], '/repo');
+    expect(runner).toHaveBeenCalledWith(['--config', '/path/to/config.json'], '/repo');
   });
 
   it('runs in the current directory when cwd is not given', () => {
@@ -350,7 +342,7 @@ describe(runAudit, () => {
 
     runAudit({ configPath: '/cfg.json' }, runner);
 
-    expect(runner).toHaveBeenCalledWith(['--config', '/cfg.json', '--output-format', 'text'], process.cwd());
+    expect(runner).toHaveBeenCalledWith(['--config', '/cfg.json'], process.cwd());
   });
 
   it("returns the runner's exit status", () => {
@@ -419,23 +411,20 @@ describe(runReport, () => {
     expect(() => runReport({ configPath: '/cfg.json' }, runner)).toThrow('was terminated by SIGKILL');
   });
 
-  it('appends --report-type full when reportType is "full"', () => {
+  it('passes only --config to the runner, in the given directory', () => {
     const runner = buildRunner({ stdout: '{}' });
 
-    runReport({ configPath: '/cfg.json', cwd: '/repo', reportType: 'full' }, runner);
+    runReport({ configPath: '/cfg.json', cwd: '/repo' }, runner);
 
-    expect(runner).toHaveBeenCalledWith(
-      ['--config', '/cfg.json', '--output-format', 'json', '--report-type', 'full'],
-      '/repo',
-    );
+    expect(runner).toHaveBeenCalledWith(['--config', '/cfg.json'], '/repo');
   });
 
-  it('omits --report-type and runs in the current directory by default', () => {
+  it('runs in the current directory by default', () => {
     const runner = buildRunner({ stdout: '{}' });
 
     runReport({ configPath: '/cfg.json' }, runner);
 
-    expect(runner).toHaveBeenCalledWith(['--config', '/cfg.json', '--output-format', 'json'], process.cwd());
+    expect(runner).toHaveBeenCalledWith(['--config', '/cfg.json'], process.cwd());
   });
 });
 

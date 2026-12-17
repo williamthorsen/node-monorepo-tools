@@ -51,6 +51,7 @@ describe(syncCommand, () => {
       expect.objectContaining({ allowlist: [] }),
       'dev',
       expect.any(String),
+      { outputFormat: 'json' },
     );
   });
 

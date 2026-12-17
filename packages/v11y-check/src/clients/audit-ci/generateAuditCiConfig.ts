@@ -1,13 +1,14 @@
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
+import type { AuditCiConfig } from 'audit-ci';
+
 import type { AuditScope, ScopeConfig } from '../../types.ts';
 
-/** Flat JSON shape that audit-ci expects as its config file. */
-interface AuditCiFlatConfig {
-  [key: string]: boolean | string | string[] | undefined;
-  allowlist: string[];
-  'show-not-found'?: boolean;
+/** How audit-ci presents a run's result, which it reads only from its config file. */
+export interface AuditCiOutputOptions {
+  outputFormat: 'json' | 'text';
+  reportType?: 'full';
 }
 
 /**
@@ -15,13 +16,22 @@ interface AuditCiFlatConfig {
  *
  * Translates `severityThreshold` to the corresponding audit-ci boolean,
  * adds scope-specific flags (`skip-dev` for prod, `extra-args: ["--dev"]` for dev),
- * and flattens the typed allowlist to an array of ID strings.
+ * flattens the typed allowlist to an array of ID strings, and sets the output options.
  */
-export function buildFlatConfig(scopeConfig: ScopeConfig, scope: AuditScope): AuditCiFlatConfig {
-  const flatConfig: AuditCiFlatConfig = {
+export function buildFlatConfig(
+  scopeConfig: ScopeConfig,
+  scope: AuditScope,
+  outputOptions: AuditCiOutputOptions,
+): AuditCiConfig {
+  const flatConfig: AuditCiConfig = {
     allowlist: scopeConfig.allowlist.map((entry) => entry.id),
+    'output-format': outputOptions.outputFormat,
     'show-not-found': true,
   };
+
+  if (outputOptions.reportType !== undefined) {
+    flatConfig['report-type'] = outputOptions.reportType;
+  }
 
   if (scopeConfig.severityThreshold !== undefined) {
     flatConfig[scopeConfig.severityThreshold] = true;
@@ -47,9 +57,10 @@ export async function generateAuditCiConfig(
   scopeConfig: ScopeConfig,
   scope: AuditScope,
   outputDir: string,
+  outputOptions: AuditCiOutputOptions,
 ): Promise<string> {
   const outputPath = path.join(outputDir, `audit-ci.${scope}.json`);
-  const flatConfig = buildFlatConfig(scopeConfig, scope);
+  const flatConfig = buildFlatConfig(scopeConfig, scope, outputOptions);
   const content = JSON.stringify(flatConfig, null, 2) + '\n';
 
   await writeFile(outputPath, content, 'utf8');
