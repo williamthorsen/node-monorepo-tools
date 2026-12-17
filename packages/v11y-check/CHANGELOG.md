@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.0.7 — 2026-12-17
+
+### 📦 Dependencies
+
+- Upgrades `audit-ci` from 7.1.1 to 8.0.1 and moves `output-format` and `report-type` from `v11y-check`'s audit-ci command line into the config file that it generates for each scope, because audit-ci 8 rejects every option except `--config`. (#1413)
+
 ## 1.0.6 — 2026-12-09
 
 ### ♻️ Refactoring
