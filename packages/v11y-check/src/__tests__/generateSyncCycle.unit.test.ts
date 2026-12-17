@@ -32,8 +32,12 @@ describe('generate -> sync cycle', () => {
     expect(loadedConfigResult.config.prod.allowlist).toHaveLength(1);
 
     const outputDir = tree.mkdir('tmp');
-    const devPath = await generateAuditCiConfig(loadedConfigResult.config.dev, 'dev', outputDir);
-    const prodPath = await generateAuditCiConfig(loadedConfigResult.config.prod, 'prod', outputDir);
+    const devPath = await generateAuditCiConfig(loadedConfigResult.config.dev, 'dev', outputDir, {
+      outputFormat: 'json',
+    });
+    const prodPath = await generateAuditCiConfig(loadedConfigResult.config.prod, 'prod', outputDir, {
+      outputFormat: 'json',
+    });
 
     expect(devPath).toBe(path.join(outputDir, 'audit-ci.dev.json'));
     expect(prodPath).toBe(path.join(outputDir, 'audit-ci.prod.json'));
@@ -71,7 +75,9 @@ describe('generate -> sync cycle', () => {
     expect(reloadedConfigResult.config.prod.allowlist[0]?.id).toBe('GHSA-new1');
     expect(reloadedConfigResult.config.prod.allowlist[0]?.reason).toBe('Added by v11y sync at 2025-06-15 00:00:00 UTC');
 
-    const updatedProdPath = await generateAuditCiConfig(reloadedConfigResult.config.prod, 'prod', outputDir);
+    const updatedProdPath = await generateAuditCiConfig(reloadedConfigResult.config.prod, 'prod', outputDir, {
+      outputFormat: 'json',
+    });
     const updatedProdContent: unknown = JSON.parse(await readFile(updatedProdPath, 'utf8'));
     expect(updatedProdContent).toHaveProperty('allowlist', ['GHSA-new1']);
   });
@@ -88,7 +94,9 @@ describe('generate -> sync cycle', () => {
     expect(loadedConfigResult.configFilePath).toBe(customConfigPath);
     expect(loadedConfigResult.configDir).toBe(customConfigDir);
 
-    const devPath = await generateAuditCiConfig(loadedConfigResult.config.dev, 'dev', customConfigDir);
+    const devPath = await generateAuditCiConfig(loadedConfigResult.config.dev, 'dev', customConfigDir, {
+      outputFormat: 'json',
+    });
     expect(devPath).toBe(path.join(customConfigDir, 'audit-ci.dev.json'));
 
     const content: unknown = JSON.parse(await readFile(devPath, 'utf8'));

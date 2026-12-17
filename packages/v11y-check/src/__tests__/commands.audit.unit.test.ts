@@ -184,6 +184,24 @@ describe(auditCommand, () => {
     expect(parsedOutput).toHaveLength(3);
   });
 
+  it.each([
+    { isJson: true, outputFormat: 'json' },
+    { isJson: false, outputFormat: 'text' },
+  ])(
+    'generates a config that selects $outputFormat output when isJson is $isJson',
+    async ({ isJson, outputFormat }) => {
+      dependencies.loadConfig.mockResolvedValue(buildLoadConfigResult());
+      dependencies.runAudit.mockReturnValue({ exitCode: 0, staleEntries: [], stderr: '', stdout: '[]', warnings: [] });
+
+      await auditCommand(makeOptions({ isJson, scopes: ['prod'] }), dependencies);
+
+      expect(dependencies.generateAuditCiConfig).toHaveBeenCalledWith(expect.anything(), 'prod', expect.any(String), {
+        outputFormat,
+      });
+      expect(dependencies.runAudit).toHaveBeenCalledWith(expect.objectContaining({ isJson }));
+    },
+  );
+
   it('audits both scopes when the options do not specify any scope', async () => {
     dependencies.loadConfig.mockResolvedValue(buildLoadConfigResult());
     dependencies.runAudit.mockReturnValue({ exitCode: 0, staleEntries: [], stderr: '', stdout: '', warnings: [] });

@@ -234,23 +234,27 @@ describe(checkCommand, () => {
     expect(capture.stderr).toContain('warning: Parse warning');
   });
 
-  it('invokes runReport with reportType "full" when verbose is true', async () => {
+  it('generates a config that selects JSON output and the full report when verbose is true', async () => {
     dependencies.loadConfig.mockResolvedValue(buildLoadConfigResult());
     dependencies.runReport.mockReturnValue({ results: [], stdout: '', stderr: '', warnings: [] });
 
     await checkCommand(makeOptions({ scopes: ['prod'], verbose: true }), dependencies);
 
-    expect(dependencies.runReport).toHaveBeenCalledWith(expect.objectContaining({ reportType: 'full' }));
+    expect(dependencies.generateAuditCiConfig).toHaveBeenCalledWith(expect.anything(), 'prod', expect.any(String), {
+      outputFormat: 'json',
+      reportType: 'full',
+    });
   });
 
-  it('omits reportType when verbose is false', async () => {
+  it('generates a config that selects JSON output without a report type when verbose is false', async () => {
     dependencies.loadConfig.mockResolvedValue(buildLoadConfigResult());
     dependencies.runReport.mockReturnValue({ results: [], stdout: '', stderr: '', warnings: [] });
 
     await checkCommand(makeOptions({ scopes: ['prod'] }), dependencies);
 
-    const call = dependencies.runReport.mock.calls[0]?.[0];
-    expect(call).not.toHaveProperty('reportType');
+    expect(dependencies.generateAuditCiConfig).toHaveBeenCalledWith(expect.anything(), 'prod', expect.any(String), {
+      outputFormat: 'json',
+    });
   });
 
   it('renders verbose text output when verbose is true and isJson is false', async () => {
@@ -358,6 +362,7 @@ describe(checkCommand, () => {
       expect.objectContaining({ severityThreshold: 'low' }),
       'prod',
       expect.any(String),
+      expect.anything(),
     );
   });
 
