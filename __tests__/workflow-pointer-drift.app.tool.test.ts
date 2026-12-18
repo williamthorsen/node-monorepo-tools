@@ -74,7 +74,7 @@ describe(createGitAdapter, () => {
 });
 
 describe('the command', () => {
-  it('fails on a drifted tag and an invalid holds file, and writes the report to stdout and the job summary', ({
+  it('fails on a drifted tag and an invalid holds file, writing the report to stdout and the job summary and the verdict to the step output', ({
     repo,
     tree,
   }) => {

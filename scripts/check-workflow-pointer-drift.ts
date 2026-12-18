@@ -277,7 +277,7 @@ function listPointerTags(repoDir: string): string[] {
   return output === '' ? [] : output.split('\n').map((ref) => ref.replace(/^refs\/tags\//, ''));
 }
 
-/** Runs the check against the current directory and writes the report to stdout and the job summary. */
+/** Runs the check against the current directory, writes the report to stdout and the job summary, and sets `failing`. */
 function main(): void {
   const repoDir = process.cwd();
   const mainRef = process.argv[2] ?? 'origin/main';
