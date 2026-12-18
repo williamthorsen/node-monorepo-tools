@@ -21,7 +21,7 @@ export interface PointerHold {
 /** The state of one pointer tag relative to main. */
 export type PointerStatus =
   | { kind: 'current'; tag: string }
-  | { kind: 'drifted'; tag: string; missingCommits: string[] }
+  | { kind: 'drifted'; tag: string; missingCommits: string[]; hold?: PointerHold }
   | { kind: 'held'; tag: string; hold: PointerHold }
   | { kind: 'orphaned'; tag: string; workflowPath: string }
   | { kind: 'unrecognized'; tag: string };
@@ -79,7 +79,7 @@ export function checkWorkflowPointerDrift(options: {
     const unheldCommits = git.listCommitsTouching([mainRef, `^${tag}`, `^${hold.through}`], workflowPath);
     return unheldCommits.length === 0
       ? { kind: 'held', tag, hold }
-      : { kind: 'drifted', tag, missingCommits: unheldCommits };
+      : { kind: 'drifted', tag, missingCommits: unheldCommits, hold };
   });
 
   return { holdErrors, statuses };
@@ -181,7 +181,8 @@ function findHighestMajors(statuses: PointerStatus[]): Map<string, string> {
 
 /**
  * Renders the remedy for each drifted tag: a `git-move-workflow-tags` command per distinct newest missing commit of a
- * highest-major tag, and for a lower major either a note that moving the highest major clears it or a hold suggestion.
+ * highest-major tag, and for a lower major either a note that moving the highest major clears it, when its hold runs
+ * through that drifted highest major, or a hold suggestion.
  */
 function formatFixSection(report: DriftReport): string[] {
   const highestByName = findHighestMajors(report.statuses);
@@ -202,13 +203,15 @@ function formatFixSection(report: DriftReport): string[] {
         sha,
         pr === undefined ? `git-move-workflow-tags ${sha}` : `git-move-workflow-tags --pr ${pr} ${sha}`,
       );
-    } else if (driftedTags.has(highest)) {
+    } else if (driftedTags.has(highest) && status.hold?.through === highest) {
       notes.push('', `\`${status.tag}\` clears once \`${highest}\` moves.`);
     } else {
       const hold = { tag: status.tag, through: highest, reason: '<why the tag stays behind>' };
       notes.push(
         '',
-        `Hold \`${status.tag}\` by adding this entry to \`${HOLDS_PATH}\`:`,
+        status.hold === undefined
+          ? `Hold \`${status.tag}\` by adding this entry to \`${HOLDS_PATH}\`:`
+          : `Hold \`${status.tag}\` through \`${highest}\` by replacing its entry in \`${HOLDS_PATH}\`:`,
         '',
         '```json',
         JSON.stringify(hold),
@@ -277,7 +280,7 @@ function listPointerTags(repoDir: string): string[] {
   return output === '' ? [] : output.split('\n').map((ref) => ref.replace(/^refs\/tags\//, ''));
 }
 
-/** Runs the check against the current directory, writes the report to stdout and the job summary, and sets `failing`. */
+/** Runs the check in the current directory, writes the report to stdout and the job summary, and sets `failing`. */
 function main(): void {
   const repoDir = process.cwd();
   const mainRef = process.argv[2] ?? 'origin/main';

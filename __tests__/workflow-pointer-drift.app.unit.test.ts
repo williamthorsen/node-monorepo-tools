@@ -69,7 +69,12 @@ describe(checkWorkflowPointerDrift, () => {
     const report = check(git, [{ reason: 'consumers migrating', tag: AUDIT_TAG, through: THROUGH }]);
 
     expect(report.statuses).toStrictEqual([
-      { kind: 'drifted', tag: AUDIT_TAG, missingCommits: ['ddd Change audit after the hold'] },
+      {
+        kind: 'drifted',
+        tag: AUDIT_TAG,
+        missingCommits: ['ddd Change audit after the hold'],
+        hold: { reason: 'consumers migrating', tag: AUDIT_TAG, through: THROUGH },
+      },
     ]);
   });
 
@@ -212,17 +217,46 @@ describe(formatDriftReport, () => {
     expect(markdown.match(/git-move-workflow-tags/g)).toHaveLength(1);
   });
 
-  it('says that moving the highest major clears a drifted lower major', () => {
+  it('says that moving the highest major clears a drifted lower major held through it', () => {
+    const hold = { reason: 'v2 supersedes v1', tag: 'workflow/release-v1', through: 'workflow/release-v2' };
     const markdown = formatDriftReport({
       holdErrors: [],
       statuses: [
-        { kind: 'drifted', tag: 'workflow/release-v1', missingCommits: ['ccc Change release'] },
+        { kind: 'drifted', tag: 'workflow/release-v1', missingCommits: ['ccc Change release'], hold },
         { kind: 'drifted', tag: 'workflow/release-v2', missingCommits: ['ccc Change release'] },
       ],
     });
 
     expect(markdown).toContain('git-move-workflow-tags ccc\n');
     expect(markdown).toContain('`workflow/release-v1` clears once `workflow/release-v2` moves.');
+  });
+
+  it('suggests a hold for a drifted lower major without one, beside the move of its drifted highest major', () => {
+    const markdown = formatDriftReport({
+      holdErrors: [],
+      statuses: [
+        { kind: 'drifted', tag: 'workflow/release-v2', missingCommits: ['ccc Change release'] },
+        { kind: 'drifted', tag: 'workflow/release-v3', missingCommits: ['ccc Change release'] },
+      ],
+    });
+
+    expect(markdown).toContain('git-move-workflow-tags ccc\n');
+    expect(markdown).toContain('Hold `workflow/release-v2` by adding this entry to');
+    expect(markdown).not.toContain('clears once');
+  });
+
+  it('suggests replacing the hold of a drifted lower major held through a fixed commit', () => {
+    const hold = { reason: 'migrating', tag: 'workflow/release-v1', through: THROUGH };
+    const markdown = formatDriftReport({
+      holdErrors: [],
+      statuses: [
+        { kind: 'drifted', tag: 'workflow/release-v1', missingCommits: ['ccc Change release'], hold },
+        { kind: 'drifted', tag: 'workflow/release-v2', missingCommits: ['ccc Change release'] },
+      ],
+    });
+
+    expect(markdown).toContain('Hold `workflow/release-v1` through `workflow/release-v2` by replacing its entry in');
+    expect(markdown).not.toContain('clears once');
   });
 
   it('suggests a hold through the highest major for a drifted lower major whose highest major is current', () => {
