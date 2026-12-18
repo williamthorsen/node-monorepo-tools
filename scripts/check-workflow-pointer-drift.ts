@@ -41,7 +41,8 @@ export interface PointerDriftGit {
 }
 
 const HOLDS_PATH = '.config/workflow-pointer-holds.json';
-const POINTER_TAG_PATTERN = /^workflow\/(?<name>.+)-v\d+$/;
+const POINTER_TAG_PATTERN = /^workflow\/(?<name>.+)-v(?<major>\d+)$/;
+const PR_SUFFIX_PATTERN = /\(#(?<number>\d+)\)$/;
 
 /** Compares every `workflow/*` tag that `git` lists against `mainRef`, applying `holds`. */
 export function checkWorkflowPointerDrift(options: {
@@ -55,7 +56,7 @@ export function checkWorkflowPointerDrift(options: {
   const holdsByTag = new Map(holds.map((hold) => [hold.tag, hold]));
 
   const statuses = tags.map((tag): PointerStatus => {
-    const name = POINTER_TAG_PATTERN.exec(tag)?.groups?.['name'];
+    const name = parsePointerTag(tag)?.name;
     if (name === undefined) {
       return { kind: 'unrecognized', tag };
     }
@@ -112,11 +113,10 @@ export function formatDriftReport(report: DriftReport): string {
     lines.push('', `### Invalid holds in \`${HOLDS_PATH}\``, '', ...report.holdErrors.map((error) => `- ${error}`));
   }
 
+  lines.push(...formatFixSection(report));
+
   if (isFailing(report)) {
-    lines.push(
-      '',
-      'Move each drifted tag to the commit that it should point to, or add a hold for it. See `.github/workflows/README.md`.',
-    );
+    lines.push('', 'See the pointer drift check in `.github/workflows/README.md`.');
   }
 
   return `${lines.join('\n')}\n`;
@@ -162,6 +162,70 @@ if (import.meta.main) {
 }
 
 // region | Helpers
+
+/** Maps each workflow name to its pointer tag with the largest major. */
+function findHighestMajors(statuses: PointerStatus[]): Map<string, string> {
+  const highest = new Map<string, { major: number; tag: string }>();
+  for (const { tag } of statuses) {
+    const parsed = parsePointerTag(tag);
+    if (parsed === undefined) {
+      continue;
+    }
+    const current = highest.get(parsed.name);
+    if (current === undefined || parsed.major > current.major) {
+      highest.set(parsed.name, { major: parsed.major, tag });
+    }
+  }
+  return new Map([...highest].map(([name, { tag }]) => [name, tag]));
+}
+
+/**
+ * Renders the remedy for each drifted tag: a `git-move-workflow-tags` command per distinct newest missing commit of a
+ * highest-major tag, and for a lower major either a note that moving the highest major clears it or a hold suggestion.
+ */
+function formatFixSection(report: DriftReport): string[] {
+  const highestByName = findHighestMajors(report.statuses);
+  const driftedTags = new Set(report.statuses.filter((status) => status.kind === 'drifted').map(({ tag }) => tag));
+  const commands = new Map<string, string>();
+  const notes: string[] = [];
+
+  for (const status of report.statuses) {
+    if (status.kind !== 'drifted') {
+      continue;
+    }
+    const highest = highestByName.get(parsePointerTag(status.tag)?.name ?? '') ?? status.tag;
+    const newest = status.missingCommits[0];
+    if (highest === status.tag && newest !== undefined) {
+      const [sha = '', ...subject] = newest.split(' ');
+      const pr = PR_SUFFIX_PATTERN.exec(subject.join(' '))?.groups?.['number'];
+      commands.set(
+        sha,
+        pr === undefined ? `git-move-workflow-tags ${sha}` : `git-move-workflow-tags --pr ${pr} ${sha}`,
+      );
+    } else if (driftedTags.has(highest)) {
+      notes.push('', `\`${status.tag}\` clears once \`${highest}\` moves.`);
+    } else {
+      const hold = { tag: status.tag, through: highest, reason: '<why the tag stays behind>' };
+      notes.push(
+        '',
+        `Hold \`${status.tag}\` by adding this entry to \`${HOLDS_PATH}\`:`,
+        '',
+        '```json',
+        JSON.stringify(hold),
+        '```',
+      );
+    }
+  }
+
+  if (commands.size === 0 && notes.length === 0) {
+    return [];
+  }
+  const lines = ['', '### Fix'];
+  if (commands.size > 0) {
+    lines.push('', "Move each drifted tag to its workflow's newest commit:", '', '```sh', ...commands.values(), '```');
+  }
+  return [...lines, ...notes];
+}
 
 /** Formats one status as a single Markdown line. */
 function formatStatusLine(status: PointerStatus): string {
@@ -229,9 +293,23 @@ function main(): void {
     appendFileSync(summaryPath, markdown);
   }
 
+  // The workflow acts on the standing issue only when this verdict is present, so a crash leaves the issue alone.
+  const outputPath = process.env['GITHUB_OUTPUT'];
+  if (outputPath !== undefined && outputPath !== '') {
+    appendFileSync(outputPath, `failing=${String(isFailing(report))}\n`);
+  }
+
   if (isFailing(report)) {
     process.exitCode = 1;
   }
+}
+
+/** Parses a `workflow/{name}-v{major}` tag into its name and major. */
+function parsePointerTag(tag: string): { major: number; name: string } | undefined {
+  const groups = POINTER_TAG_PATTERN.exec(tag)?.groups;
+  const name = groups?.['name'];
+  const major = groups?.['major'];
+  return name === undefined || major === undefined ? undefined : { major: Number(major), name };
 }
 
 /** Reports whether `revision` names a commit. */
