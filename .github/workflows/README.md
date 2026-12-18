@@ -64,7 +64,9 @@ This repo's own callers use that same external ref rather than a relative path, 
 
 ### Pointer drift check
 
-`workflow-pointer-drift.yaml` runs `scripts/check-workflow-pointer-drift.ts` daily. The run fails when a `workflow/{name}-v{major}` tag lacks a commit on main that touches its `{name}.reusable.yaml`, and its job summary lists the missing commits. After moving a tag, run the workflow by dispatch to confirm that the drift is cleared.
+`workflow-pointer-drift.yaml` runs `scripts/check-workflow-pointer-drift.ts` daily, and on each push to main that changes a `*.reusable.yaml` or the holds file, so that drift is reported when it starts. The run fails when a `workflow/{name}-v{major}` tag lacks a commit on main that touches its `{name}.reusable.yaml`. Its job summary lists the missing commits and the `git-move-workflow-tags` command or hold that fixes each tag.
+
+A failing run also writes that report into one standing issue, which it creates when none is open and rewrites otherwise. A passing run closes the issue. After moving a tag, run the workflow by dispatch to confirm that the drift is cleared and to close the issue.
 
 A tag kept behind main on purpose, such as while external consumers migrate, takes a hold in `.config/workflow-pointer-holds.json`:
 

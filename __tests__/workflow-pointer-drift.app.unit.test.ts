@@ -69,7 +69,12 @@ describe(checkWorkflowPointerDrift, () => {
     const report = check(git, [{ reason: 'consumers migrating', tag: AUDIT_TAG, through: THROUGH }]);
 
     expect(report.statuses).toStrictEqual([
-      { kind: 'drifted', tag: AUDIT_TAG, missingCommits: ['ddd Change audit after the hold'] },
+      {
+        kind: 'drifted',
+        tag: AUDIT_TAG,
+        missingCommits: ['ddd Change audit after the hold'],
+        hold: { reason: 'consumers migrating', tag: AUDIT_TAG, through: THROUGH },
+      },
     ]);
   });
 
@@ -172,7 +177,7 @@ describe(readHolds, () => {
 });
 
 describe(formatDriftReport, () => {
-  it('lists each drifted tag’s missing commits beneath it and closes with the remedy', () => {
+  it('lists each drifted tag’s missing commits beneath it and points to the README', () => {
     const markdown = formatDriftReport({
       holdErrors: [],
       statuses: [{ kind: 'drifted', tag: AUDIT_TAG, missingCommits: ['abc123 Change audit'] }],
@@ -181,7 +186,103 @@ describe(formatDriftReport, () => {
     expect(markdown).toContain(
       '- ❌ `workflow/audit-v1` lacks 1 commit(s) that touch its workflow:\n  - abc123 Change audit\n',
     );
-    expect(markdown).toContain('Move each drifted tag');
+    expect(markdown).toContain('See the pointer drift check in `.github/workflows/README.md`.');
+  });
+
+  it('moves a drifted highest major to its newest missing commit, with `--pr` from a squash-merge subject', () => {
+    const markdown = formatDriftReport({
+      holdErrors: [],
+      statuses: [
+        { kind: 'drifted', tag: AUDIT_TAG, missingCommits: ['ccc Change audit (#42)', 'bbb Change audit earlier'] },
+        { kind: 'drifted', tag: 'workflow/sync-labels-v1', missingCommits: ['ddd Push straight to main'] },
+      ],
+    });
+
+    expect(markdown).toContain(
+      "### Fix\n\nMove each drifted tag to its workflow's newest commit:\n\n```sh\n" +
+        'git-move-workflow-tags --pr 42 ccc\ngit-move-workflow-tags ddd\n```\n',
+    );
+    expect(markdown).not.toContain('bbb\n');
+  });
+
+  it('gives tags whose newest missing commit is the same commit one command', () => {
+    const markdown = formatDriftReport({
+      holdErrors: [],
+      statuses: [
+        { kind: 'drifted', tag: AUDIT_TAG, missingCommits: ['ccc Change both (#7)'] },
+        { kind: 'drifted', tag: 'workflow/publish-v2', missingCommits: ['ccc Change both (#7)'] },
+      ],
+    });
+
+    expect(markdown.match(/git-move-workflow-tags/g)).toHaveLength(1);
+  });
+
+  it('says that moving the highest major clears a drifted lower major held through it', () => {
+    const hold = { reason: 'v2 supersedes v1', tag: 'workflow/release-v1', through: 'workflow/release-v2' };
+    const markdown = formatDriftReport({
+      holdErrors: [],
+      statuses: [
+        { kind: 'drifted', tag: 'workflow/release-v1', missingCommits: ['ccc Change release'], hold },
+        { kind: 'drifted', tag: 'workflow/release-v2', missingCommits: ['ccc Change release'] },
+      ],
+    });
+
+    expect(markdown).toContain('git-move-workflow-tags ccc\n');
+    expect(markdown).toContain('`workflow/release-v1` clears once `workflow/release-v2` moves.');
+  });
+
+  it('suggests a hold for a drifted lower major without one, beside the move of its drifted highest major', () => {
+    const markdown = formatDriftReport({
+      holdErrors: [],
+      statuses: [
+        { kind: 'drifted', tag: 'workflow/release-v2', missingCommits: ['ccc Change release'] },
+        { kind: 'drifted', tag: 'workflow/release-v3', missingCommits: ['ccc Change release'] },
+      ],
+    });
+
+    expect(markdown).toContain('git-move-workflow-tags ccc\n');
+    expect(markdown).toContain('Hold `workflow/release-v2` by adding this entry to');
+    expect(markdown).not.toContain('clears once');
+  });
+
+  it('suggests replacing the hold of a drifted lower major held through a fixed commit', () => {
+    const hold = { reason: 'migrating', tag: 'workflow/release-v1', through: THROUGH };
+    const markdown = formatDriftReport({
+      holdErrors: [],
+      statuses: [
+        { kind: 'drifted', tag: 'workflow/release-v1', missingCommits: ['ccc Change release'], hold },
+        { kind: 'drifted', tag: 'workflow/release-v2', missingCommits: ['ccc Change release'] },
+      ],
+    });
+
+    expect(markdown).toContain('Hold `workflow/release-v1` through `workflow/release-v2` by replacing its entry in');
+    expect(markdown).not.toContain('clears once');
+  });
+
+  it('suggests a hold through the highest major for a drifted lower major whose highest major is current', () => {
+    const markdown = formatDriftReport({
+      holdErrors: [],
+      statuses: [
+        { kind: 'drifted', tag: 'workflow/release-v1', missingCommits: ['ccc Change release'] },
+        { kind: 'current', tag: 'workflow/release-v2' },
+      ],
+    });
+
+    expect(markdown).toContain(
+      'Hold `workflow/release-v1` by adding this entry to `.config/workflow-pointer-holds.json`:\n\n```json\n' +
+        '{"tag":"workflow/release-v1","through":"workflow/release-v2","reason":"<why the tag stays behind>"}\n```\n',
+    );
+    expect(markdown).not.toContain('git-move-workflow-tags');
+  });
+
+  it('omits the fix section when only the holds are invalid', () => {
+    const markdown = formatDriftReport({
+      holdErrors: ['`workflow/adit-v1` is not a `workflow/*` tag.'],
+      statuses: [{ kind: 'current', tag: AUDIT_TAG }],
+    });
+
+    expect(markdown).not.toContain('### Fix');
+    expect(markdown).toContain('See the pointer drift check');
   });
 });
 

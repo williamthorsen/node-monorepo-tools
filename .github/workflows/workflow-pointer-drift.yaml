@@ -1,9 +1,17 @@
 # yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
 name: Workflow pointer drift
 
-# Fails when a `workflow/*` pointer tag lags main's newest commit touching its reusable workflow. A failed scheduled run
-# notifies the maintainer who last edited the cron line. Holds live in `.config/workflow-pointer-holds.json`.
+# Fails when a `workflow/*` pointer tag lags main's newest commit touching its reusable workflow. A failing run writes
+# the report, with the command that fixes each tag, into one standing issue; a passing run closes that issue. Holds
+# live in `.config/workflow-pointer-holds.json`.
 on:
+  # Open the issue when the drift starts, whether the change was merged or pushed straight to main.
+  push:
+    branches: [main]
+    paths:
+      - '.config/workflow-pointer-holds.json'
+      - '.github/workflows/*.reusable.yaml'
+
   schedule:
     - cron: '0 9 * * *'
 
@@ -12,6 +20,12 @@ on:
 
 permissions:
   contents: read
+  issues: write
+
+# Serialize runs, so that two failing runs cannot each create a standing issue.
+concurrency:
+  group: workflow-pointer-drift
+  cancel-in-progress: false
 
 defaults:
   run:
@@ -36,5 +50,74 @@ jobs:
           node-version-file: .tool-versions
           package-manager-cache: false
 
+      # The script writes `failing` to the step's outputs only once it has a complete report.
       - name: Report drifted pointer tags
-        run: node scripts/check-workflow-pointer-drift.ts origin/main
+        id: check
+        run: node scripts/check-workflow-pointer-drift.ts origin/main | tee "$RUNNER_TEMP/drift-report.md"
+        continue-on-error: true
+
+      - name: Require a verdict
+        if: steps.check.outputs.failing != 'true' && steps.check.outputs.failing != 'false'
+        run: |
+          echo '::error::The drift check did not report a verdict; the standing issue is left unchanged.'
+          exit 1
+
+      # `createdBy` requires the literal `github-actions[bot]`. Ordering by `UPDATED_AT` keeps the standing issue,
+      # which each failing run rewrites, within `first`. The issue is not labelled, because `gh issue create --label`
+      # fails on a missing label.
+      - name: Find standing issue
+        id: find-issue
+        run: |
+          # The single quotes keep `$owner` and `$repo` for GraphQL, which binds them from the `-f` fields.
+          # shellcheck disable=SC2016
+          ISSUE_NUMBER=$(gh api graphql \
+            -f owner="${GITHUB_REPOSITORY%/*}" -f repo="${GITHUB_REPOSITORY#*/}" \
+            -f query='
+              query($owner:String!,$repo:String!){
+                repository(owner:$owner,name:$repo){
+                  issues(first:30, states:OPEN,
+                         filterBy:{createdBy:"github-actions[bot]"},
+                         orderBy:{field:UPDATED_AT, direction:DESC}){
+                    nodes{ number title }
+                  }
+                }
+              }' \
+            --jq '[.data.repository.issues.nodes[]
+                   | select(.title | contains("Workflow pointer tags have drifted"))] | .[0].number // empty')
+          echo "number=$ISSUE_NUMBER" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Write report to standing issue
+        if: steps.check.outputs.failing == 'true'
+        run: |
+          BODY_PATH="$RUNNER_TEMP/drift-issue.md"
+          {
+            cat "$RUNNER_TEMP/drift-report.md"
+            echo ''
+            echo "Last updated: $(date -u '+%Y-%m-%d %H:%M UTC') by [this run](${RUN_URL})."
+          } > "$BODY_PATH"
+          if [ -z "$ISSUE_NUMBER" ]; then
+            gh issue create --title "$TITLE" --body-file "$BODY_PATH"
+          else
+            gh issue edit "$ISSUE_NUMBER" --title "$TITLE" --body-file "$BODY_PATH"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ steps.find-issue.outputs.number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TITLE: '🤖 Workflow pointer tags have drifted'
+
+      - name: Close standing issue
+        if: steps.check.outputs.failing == 'false' && steps.find-issue.outputs.number != ''
+        run: gh issue close "$ISSUE_NUMBER" --comment "Every pointer tag is current or held, as of [this run](${RUN_URL})."
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ steps.find-issue.outputs.number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+      - name: Fail on drift
+        if: steps.check.outputs.failing == 'true'
+        run: |
+          echo '::error::Pointer tags have drifted; see the job summary or the standing issue.'
+          exit 1

@@ -74,23 +74,40 @@ describe(createGitAdapter, () => {
 });
 
 describe('the command', () => {
-  it('fails on a drifted tag and an invalid holds file, and writes the report to stdout and the job summary', ({
+  it('fails on a drifted tag and an invalid holds file, writing the report to stdout and the job summary and the verdict to the step output', ({
     repo,
     tree,
   }) => {
     repo.tree.write('.config/workflow-pointer-holds.json', '[{ "tag": ');
+    const outputPath = path.join(tree.dir, 'output.txt');
     const summaryPath = path.join(tree.dir, 'summary.md');
 
     const result = spawnSync(process.execPath, [SCRIPT_PATH, 'main'], {
       cwd: repo.tree.dir,
       encoding: 'utf8',
-      env: { ...process.env, GITHUB_STEP_SUMMARY: summaryPath },
+      env: { ...process.env, GITHUB_OUTPUT: outputPath, GITHUB_STEP_SUMMARY: summaryPath },
     });
 
     expect(result.status).toBe(1);
     expect(result.stdout).toContain('- ❌ `workflow/audit-v1` lacks 2 commit(s) that touch its workflow:');
+    expect(result.stdout).toContain(`git-move-workflow-tags ${shortSha(repo, repo.twiceSha)}\n`);
     expect(result.stdout).toContain('- The holds file is not valid JSON: SyntaxError');
     expect(readFileSync(summaryPath, 'utf8')).toBe(result.stdout);
+    expect(readFileSync(outputPath, 'utf8')).toBe('failing=true\n');
+  });
+
+  it('reports a passing verdict to the step output when every tag is current', ({ repo, tree }) => {
+    repo.tree.write('.config/workflow-pointer-holds.json', '[]');
+    const outputPath = path.join(tree.dir, 'passing-output.txt');
+
+    const result = spawnSync(process.execPath, [SCRIPT_PATH, AUDIT_TAG], {
+      cwd: repo.tree.dir,
+      encoding: 'utf8',
+      env: { ...process.env, GITHUB_OUTPUT: outputPath, GITHUB_STEP_SUMMARY: '' },
+    });
+
+    expect(result.status).toBe(0);
+    expect(readFileSync(outputPath, 'utf8')).toBe('failing=false\n');
   });
 });
 
