@@ -2,7 +2,7 @@ import { createTempTree } from '@williamthorsen/toolbelt.testing/candidate';
 import { makeFixture } from '@williamthorsen/toolbelt.vitest';
 import { describe, expect, it as baseIt } from 'vitest';
 
-import { loadPackageMaturityPeriod } from '../loadPackageMaturityPeriod.ts';
+import { loadFastNpmMetaApiEndpoint, loadPackageMaturityPeriod } from '../loadPackageMaturityPeriod.ts';
 
 const it = baseIt.extend(
   'tree',
@@ -46,5 +46,17 @@ describe(loadPackageMaturityPeriod, () => {
     tree.write('taze.config.mjs', "throw new Error('broken config');\n");
 
     await expect(loadPackageMaturityPeriod(tree.dir)).rejects.toThrow('broken config');
+  });
+});
+
+describe(loadFastNpmMetaApiEndpoint, () => {
+  it('reads the endpoint from the same config', async ({ tree }) => {
+    tree.write('taze.config.mjs', "export default { fastNpmMetaApiEndpoint: 'https://meta.example.test/' };\n");
+
+    await expect(loadFastNpmMetaApiEndpoint(tree.dir)).resolves.toBe('https://meta.example.test/');
+  });
+
+  it('returns undefined without a config file', async ({ tree }) => {
+    await expect(loadFastNpmMetaApiEndpoint(tree.dir)).resolves.toBeUndefined();
   });
 });

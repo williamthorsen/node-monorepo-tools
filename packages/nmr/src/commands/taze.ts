@@ -9,10 +9,10 @@ import { describeError } from '@williamthorsen/toolbelt.errors';
 import { NMR_TAZE_BIN } from '../bins.ts';
 import { readWorkspaceOverrides } from '../workspace.ts';
 import { composeOverrideExclusions } from './composeOverrideExclusions.ts';
-import { loadPackageMaturityPeriod } from './loadPackageMaturityPeriod.ts';
+import { loadFastNpmMetaApiEndpoint, loadPackageMaturityPeriod } from './loadPackageMaturityPeriod.ts';
 import { checkNodePin as checkNodePinDefault, type CheckNodePinOptions, type NodePinFailure } from './node-pin.ts';
 import { planTazePasses, type TazePass } from './planTazePasses.ts';
-import { probeRegistry, type RegistryProbe, resolveRegistry } from './registry-preflight.ts';
+import { probeRegistry, type RegistryProbe, resolveLookupEndpoint, resolveRegistry } from './registry-preflight.ts';
 import { resolveInheritedExitCode, type SpawnInherited, spawnInherited } from './spawn-inherited.ts';
 import { insertBeforeTerminator, isSilent, readFlag } from './taze-args.ts';
 
@@ -44,14 +44,14 @@ const NO_REQUEST_FLAGS = ['--help', '-h', '--version', '-v'];
 /** Flags that skip the Node pin check: taze's opt-out from its own Node version-file checks, and `NO_REQUEST_FLAGS`. */
 const NODE_PIN_SKIP_FLAGS = ['--no-node-version', ...NO_REQUEST_FLAGS];
 
-/** The registry that a run's lookups use, and whether it answered. */
+/** The host that a run's lookups query, and whether it answered. */
 export type RegistryCheck = RegistryProbe & { url: string };
 
 export interface RunTazeOptions {
   /** Checks the Node pin files that apply to a directory, returning its lookup failures. Injected by tests. */
   checkNodePin?: (dir: string, options: CheckNodePinOptions) => Promise<NodePinFailure[]>;
-  /** Reports whether the registry that the npm config of a directory names answers. Injected by tests. */
-  checkRegistry?: (dir: string) => Promise<RegistryCheck>;
+  /** Reports whether the host that taze queries for package versions answers. Injected by tests. */
+  checkRegistry?: (dir: string, args: readonly string[]) => Promise<RegistryCheck>;
   /** Returns the `packageMaturityPeriod` that the taze config governing a directory declares. Injected by tests. */
   loadConfig?: (cwd: string) => Promise<unknown>;
   /** Returns the `overrides` that the `pnpm-workspace.yaml` in a directory declares. Injected by tests. */
@@ -85,8 +85,9 @@ export interface RunTazeOptions {
  * newer release in the pin's major line and rewriting the pin under `--write`. A failed lookup of Node's releases
  * or node-build's definitions fails the command once every pass has run; any other failure of the check only warns.
  *
- * Before the passes, also sends one request to the default registry of the npm config, and fails without running
- * any pass when the registry does not answer, because every lookup of every pass would fail. taze itself exits 0
+ * Before the passes, also sends one request to the host that taze queries for package versions on the default
+ * registry of the npm config, and fails without running any pass when the host does not answer, because every lookup
+ * of every pass would fail. taze itself exits 0
  * when a lookup fails, so a failed lookup of a single package, or of a scoped registry, does not fail the command.
  *
  * Every pass also excludes each pnpm override key, declared in the `pnpm-workspace.yaml` that taze reads, that taze
@@ -167,9 +168,14 @@ export function resolveTazeCliPath(): string {
 
 // region | Helpers
 
-/** Probes the default registry of the npm config that applies to `dir`. */
-async function checkConfiguredRegistry(dir: string): Promise<RegistryCheck> {
-  const url = resolveRegistry(dir);
+/** Probes the host that taze queries for package versions when run in `dir` with `args`. */
+async function checkConfiguredRegistry(dir: string, args: readonly string[]): Promise<RegistryCheck> {
+  const url = resolveLookupEndpoint({
+    args,
+    configuredEndpoint: await loadFastNpmMetaApiEndpoint(dir),
+    doNotTrack: Boolean(process.env['DO_NOT_TRACK']),
+    registry: resolveRegistry(dir),
+  });
   return { url, ...(await probeRegistry(url)) };
 }
 
@@ -190,17 +196,17 @@ function composeRequestTimeoutArgs(args: readonly string[]): string[] {
  */
 async function confirmRegistry(
   args: readonly string[],
-  checkRegistry: (dir: string) => Promise<RegistryCheck>,
+  checkRegistry: (dir: string, args: readonly string[]) => Promise<RegistryCheck>,
   stderr: Writable,
 ): Promise<boolean> {
   if (readFlag(args, NO_REQUEST_FLAGS) !== undefined) return true;
 
-  const registry = await checkRegistry(resolveConfigDir(args));
+  const registry = await checkRegistry(resolveConfigDir(args), args);
   if (registry.reachable) return true;
 
   reportError(
     NMR_TAZE_BIN,
-    `Could not reach the registry ${registry.url} (${registry.detail}), so no dependency was checked.`,
+    `Could not reach ${registry.url} for package versions (${registry.detail}), so no dependency was checked.`,
     stderr,
   );
   return false;

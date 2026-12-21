@@ -38,17 +38,17 @@ describe('runTaze when a lookup fails', () => {
     expect(events).toStrictEqual(['pin', 'registry', 'pass']);
   });
 
-  it('checks the registry of the config directory', async () => {
-    const dirs: string[] = [];
+  it('checks the registry of the config directory, with the invocation', async () => {
+    const calls: Array<{ dir: string; args: readonly string[] }> = [];
 
     await run(['--cwd', 'some/dir'], {
-      checkRegistry: (dir) => {
-        dirs.push(dir);
+      checkRegistry: (dir, args) => {
+        calls.push({ dir, args });
         return reachable();
       },
     });
 
-    expect(dirs).toStrictEqual([path.resolve('some/dir')]);
+    expect(calls).toStrictEqual([{ dir: path.resolve('some/dir'), args: ['--cwd', 'some/dir'] }]);
   });
 
   it('fails without running a pass when the registry does not answer, naming it', async () => {
@@ -64,7 +64,7 @@ describe('runTaze when a lookup fails', () => {
 
     expect(exitCode).toBe(1);
     expect(spawnCount).toBe(0);
-    expect(output).toContain(`Could not reach the registry ${REGISTRY} (fetch failed (bad port))`);
+    expect(output).toContain(`Could not reach ${REGISTRY} for package versions (fetch failed (bad port))`);
   });
 
   it.each(['--help', '-h', '--version', '-v'])('does not check the registry under %s', async (flag) => {
