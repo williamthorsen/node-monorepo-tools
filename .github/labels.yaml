@@ -97,6 +97,7 @@
 - name: scope:build-info-react
   color: 00ff96
   description: ''
+  archived: true
 - name: scope:change-grammar
   color: 00ff96
   description: ''
