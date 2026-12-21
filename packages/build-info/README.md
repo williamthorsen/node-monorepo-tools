@@ -23,6 +23,8 @@ const info = parseBuildInfo(await (await fetch('/build-info.json')).text());
 formatBuildLabel(info); // 'v0.7.0 · a59f2f8 · 2026-10-08 06:29Z'
 ```
 
+To render a `BuildInfo` in React, use [`@williamthorsen/build-info-react`](https://github.com/williamthorsen/showroom/tree/main/packages/build-info-react).
+
 ## Collecting at build time
 
 `collectBuildInfo` reads the `package.json` and changelog of `cwd`, the build host's environment variables (Vercel, EAS Build, GitHub Actions), and git for whatever the host does not report. It is synchronous, so any config file can call it.
