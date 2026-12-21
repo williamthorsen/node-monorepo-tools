@@ -34,7 +34,8 @@ describe('runTaze with pnpm overrides, against the real taze', () => {
     let output = '';
 
     const exitCode = await runTaze(['--cwd', tree.dir, '--write'], {
-      checkNodePin: () => Promise.resolve(),
+      checkNodePin: () => Promise.resolve([]),
+      checkRegistry: () => Promise.resolve({ reachable: true, url: 'https://registry.npmjs.org/' }),
       // The shared setup fails a test whose child writes to the worker's streams, so the child's are piped.
       spawn: (file, args): InheritedOutcome => {
         const result = spawnSync(file, args, { encoding: 'utf8' });

@@ -5,9 +5,9 @@ import { PassThrough } from 'node:stream';
 
 import { describe, expect, it } from 'vitest';
 
-import type { CheckNodePinOptions } from '../node-pin.ts';
+import type { CheckNodePinOptions, NodePinFailure } from '../node-pin.ts';
 import type { InheritedOutcome } from '../spawn-inherited.ts';
-import { resolveTazeCliPath, runTaze } from '../taze.ts';
+import { type RegistryCheck, resolveTazeCliPath, runTaze } from '../taze.ts';
 
 const FAKE_CLI_PATH = '/fake/taze/cli.mjs';
 
@@ -61,6 +61,7 @@ describe(runTaze, () => {
     let spawnedWith = '';
 
     await runTaze([], {
+      checkRegistry: reachableRegistry,
       loadConfig: noConfig,
       checkNodePin: skipNodePin,
       readOverrides: noOverrides,
@@ -76,6 +77,7 @@ describe(runTaze, () => {
 
   it("propagates taze's exit code", async () => {
     const exitCode = await runTaze([], {
+      checkRegistry: reachableRegistry,
       loadConfig: noConfig,
       checkNodePin: skipNodePin,
       readOverrides: noOverrides,
@@ -90,6 +92,7 @@ describe(runTaze, () => {
     const { stderr, read } = captureStream();
 
     const exitCode = await runTaze([], {
+      checkRegistry: reachableRegistry,
       checkNodePin: skipNodePin,
       readOverrides: noOverrides,
       resolveCliPath: () => {
@@ -108,6 +111,7 @@ describe(runTaze, () => {
     let spawned = false;
 
     await runTaze([], {
+      checkRegistry: reachableRegistry,
       checkNodePin: skipNodePin,
       readOverrides: noOverrides,
       resolveCliPath: () => {
@@ -129,6 +133,7 @@ describe(runTaze, () => {
     const { stderr, read } = captureStream();
 
     const exitCode = await runTaze([], {
+      checkRegistry: reachableRegistry,
       loadConfig: noConfig,
       checkNodePin: skipNodePin,
       readOverrides: noOverrides,
@@ -143,6 +148,7 @@ describe(runTaze, () => {
 
   it('reports a taze killed by a signal as 128 plus the signal number', async () => {
     const exitCode = await runTaze([], {
+      checkRegistry: reachableRegistry,
       loadConfig: noConfig,
       checkNodePin: skipNodePin,
       readOverrides: noOverrides,
@@ -159,10 +165,11 @@ describe(runTaze, () => {
       const calls: Array<{ dir: string; options: CheckNodePinOptions }> = [];
 
       await runTaze(['--cwd', 'some/dir', '--write'], {
+        checkRegistry: reachableRegistry,
         checkNodePin: (dir, options) => {
           events.push('check');
           calls.push({ dir, options });
-          return Promise.resolve();
+          return Promise.resolve([]);
         },
         loadConfig: () => Promise.resolve({ '@acme/*': 1 }),
         resolveCliPath: () => FAKE_CLI_PATH,
@@ -186,9 +193,10 @@ describe(runTaze, () => {
       let received: boolean | undefined;
 
       await runTaze(args, {
+        checkRegistry: reachableRegistry,
         checkNodePin: (_dir, options) => {
           received = options.shouldWrite;
-          return Promise.resolve();
+          return Promise.resolve([]);
         },
         loadConfig: noConfig,
         resolveCliPath: () => FAKE_CLI_PATH,
@@ -202,9 +210,10 @@ describe(runTaze, () => {
       let checkCount = 0;
 
       await runTaze([flag], {
+        checkRegistry: reachableRegistry,
         checkNodePin: () => {
           checkCount++;
-          return Promise.resolve();
+          return Promise.resolve([]);
         },
         loadConfig: noConfig,
         resolveCliPath: () => FAKE_CLI_PATH,
@@ -218,6 +227,7 @@ describe(runTaze, () => {
       const { stderr, read } = captureStream();
 
       const exitCode = await runTaze([], {
+        checkRegistry: reachableRegistry,
         checkNodePin: () => Promise.reject(new Error('unexpected')),
         loadConfig: noConfig,
         resolveCliPath: () => FAKE_CLI_PATH,
@@ -276,6 +286,7 @@ describe(runTaze, () => {
       let spawnCount = 0;
 
       const exitCode = await runTaze([], {
+        checkRegistry: reachableRegistry,
         loadConfig: () => Promise.resolve({ a: 1 }),
         checkNodePin: skipNodePin,
         readOverrides: noOverrides,
@@ -297,6 +308,7 @@ describe(runTaze, () => {
       let spawned = false;
 
       const exitCode = await runTaze([], {
+        checkRegistry: reachableRegistry,
         loadConfig: () => Promise.resolve({ '/^@acme/': 1 }),
         checkNodePin: skipNodePin,
         readOverrides: noOverrides,
@@ -318,6 +330,7 @@ describe(runTaze, () => {
       let spawned = false;
 
       const exitCode = await runTaze([], {
+        checkRegistry: reachableRegistry,
         loadConfig: () => Promise.reject(new Error('broken config')),
         checkNodePin: skipNodePin,
         readOverrides: noOverrides,
@@ -343,6 +356,7 @@ describe(runTaze, () => {
       let loadedFrom = '';
 
       await runTaze(args, {
+        checkRegistry: reachableRegistry,
         loadConfig: (cwd) => {
           loadedFrom = cwd;
           return Promise.resolve(undefined);
@@ -418,6 +432,7 @@ describe(runTaze, () => {
       let readFrom = '';
 
       await runTaze(args, {
+        checkRegistry: reachableRegistry,
         loadConfig: noConfig,
         checkNodePin: skipNodePin,
         readOverrides: (cwd) => {
@@ -466,11 +481,17 @@ function noOverrides(): undefined {
   return undefined;
 }
 
+/** Stands in for the registry preflight, so that a test does not reach the network. */
+function reachableRegistry(): Promise<RegistryCheck> {
+  return Promise.resolve({ reachable: true, url: 'https://registry.example.test/' });
+}
+
 /** Runs `runTaze` against a stubbed CLI path and spawn, returning the argv that the spawn received. */
 async function runCapturingArgv(args: string[]): Promise<string[]> {
   let capturedArgs: string[] = [];
 
   await runTaze(args, {
+    checkRegistry: reachableRegistry,
     loadConfig: noConfig,
     checkNodePin: skipNodePin,
     readOverrides: noOverrides,
@@ -494,6 +515,7 @@ async function runSplit(
   const spawned: string[][] = [];
 
   const exitCode = await runTaze(args, {
+    checkRegistry: reachableRegistry,
     loadConfig: () => Promise.resolve(packageMaturityPeriod),
     checkNodePin: skipNodePin,
     readOverrides: noOverrides,
@@ -517,6 +539,7 @@ async function runWithOverrides(
   const spawned: string[][] = [];
 
   await runTaze(args, {
+    checkRegistry: reachableRegistry,
     loadConfig: () => Promise.resolve(packageMaturityPeriod),
     checkNodePin: skipNodePin,
     readOverrides: () => overrides,
@@ -532,8 +555,8 @@ async function runWithOverrides(
 }
 
 /** Stands in for the Node pin check, so that a test does not read `.tool-versions` or reach the network. */
-function skipNodePin(): Promise<void> {
-  return Promise.resolve();
+function skipNodePin(): Promise<NodePinFailure[]> {
+  return Promise.resolve([]);
 }
 
 // endregion | Helpers
