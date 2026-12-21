@@ -24,6 +24,9 @@ const config = defineConfig([
     rules: {
       'no-console': ['error', { allow: ['debug', 'info', 'warn'] }],
       'no-restricted-syntax': ['error', ...syntaxRestrictions],
+      // Off here: The escapes are emoji and control characters in glyph sets, keyed tables, and expected output, and
+      // the rule accepts only a `const` initializer, without an option to accept a named property.
+      'unicorn/no-magic-escape-sequences': 'off',
     },
   },
   {

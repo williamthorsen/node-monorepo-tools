@@ -9,6 +9,7 @@ export default defineConfig({
     holds: {
       '26.14.0': ESM_DECORATION_REASON,
       '26.15.0': ESM_DECORATION_REASON,
+      '26.15.1': ESM_DECORATION_REASON,
     },
   },
   rootScripts: {
