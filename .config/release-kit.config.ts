@@ -11,7 +11,7 @@ export default defineConfig({
     labels: {
       'scope:root': { color: '00ff96' },
       'scope:build-info': { color: '00ff96' },
-      'scope:build-info-react': { color: '00ff96' },
+      'scope:build-info-react': { color: '00ff96', archived: true },
       'scope:change-grammar': { color: '00ff96' },
       'scope:core': { color: '00ff96' },
       'scope:nmr': { color: '00ff96' },
@@ -20,7 +20,10 @@ export default defineConfig({
       'scope:v11y-check': { color: '00ff96' },
     },
   },
-  retiredPackages: [{ name: '@williamthorsen/preflight', tagPrefix: 'preflight-v', successor: 'readyup' }],
+  retiredPackages: [
+    { name: '@williamthorsen/build-info-react', tagPrefix: 'build-info-react-v', successor: 'showroom' },
+    { name: '@williamthorsen/preflight', tagPrefix: 'preflight-v', successor: 'readyup' },
+  ],
   workspaces: [
     { dir: 'nmr-core', legacyIdentities: [{ name: '@williamthorsen/node-monorepo-core', tagPrefix: 'core-v' }] },
     { dir: 'v11y-check', legacyIdentities: [{ name: '@williamthorsen/audit-deps', tagPrefix: 'audit-deps-v' }] },
