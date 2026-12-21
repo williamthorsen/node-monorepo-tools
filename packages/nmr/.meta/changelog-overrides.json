@@ -1,4 +1,5 @@
 {
+  "$schema": "../../release-kit/schemas/changelog-overrides.json",
   "1ce3d2f915d39eba52f1792b44ad02d21deafba5": {
     "audience": "skip"
   },
