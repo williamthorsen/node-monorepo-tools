@@ -34,6 +34,13 @@ const SOAK_MS = 2 * 24 * 60 * 60 * 1000;
 
 const FETCH_TIMEOUT_MS = 10_000;
 
+/** Failures of a lookup on a remote host, which `checkNodePin` returns to fail the upgrade that runs it. */
+const LOOKUP_FAILURE_REASONS: ReadonlySet<NodePinFailureReason> = new Set([
+  'index-invalid',
+  'index-unreachable',
+  'node-build-unreachable',
+]);
+
 const RELEASE_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 export interface CheckNodePinOptions {
@@ -80,6 +87,9 @@ export type NodePinFailureReason =
   | 'read-failed'
   | 'write-failed';
 
+/** A check that could not run or complete. */
+export type NodePinFailure = Extract<NodePinResult, { status: 'failed' }>;
+
 /** A release newer than the proposed one that the check passed over, with the reason. */
 export interface NodePinHold {
   version: string;
@@ -106,10 +116,11 @@ export interface NodePinSources {
  *
  * At the monorepo root, it checks the files that the root config's `nodeVersionPin.files` declares; elsewhere, or
  * when none are declared, `dir`'s `.tool-versions`. Reports nothing for a pin that is current with nothing held back,
- * or for an undeclared file that is absent or lacks a `nodejs` entry. Every failure of the check is a warning, so
- * that it never fails the upgrade that runs it; a config that fails to load throws.
+ * or for an undeclared file that is absent or lacks a `nodejs` entry. Reports every failure as a warning, and
+ * returns the failures of a lookup on a remote host, which `isSilent` does not suppress; a config that fails to load
+ * throws.
  */
-export async function checkNodePin(dir: string, options: CheckNodePinOptions): Promise<void> {
+export async function checkNodePin(dir: string, options: CheckNodePinOptions): Promise<NodePinFailure[]> {
   const stderr = options.stderr ?? process.stderr;
   const settings = await loadNodeVersionPinConfig(dir);
   const { declaredLiterals, targets } = selectCheckTargets(dir, settings);
@@ -133,6 +144,10 @@ export async function checkNodePin(dir: string, options: CheckNodePinOptions): P
       stderr.write(`${formatGlyphLine(NMR_GLYPHS, options.style, 'pin', line)}\n`);
     }
   }
+
+  return results.filter(
+    (result): result is NodePinFailure => result.status === 'failed' && LOOKUP_FAILURE_REASONS.has(result.reason),
+  );
 }
 
 /**
