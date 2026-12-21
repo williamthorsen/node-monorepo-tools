@@ -135,6 +135,31 @@ describe(checkNodePin, () => {
     expect(output).toContain('ENOTFOUND');
   });
 
+  it.each([
+    ['index-unreachable', { fetchReleases: () => Promise.reject(new Error('offline')) }],
+    ['index-invalid', { fetchReleases: () => Promise.resolve({}) }],
+    ['node-build-unreachable', { isNodeBuildDefined: () => Promise.reject(new Error('HTTP 503')) }],
+  ] satisfies Array<[string, Partial<CheckNodePinOptions>]>)(
+    'returns the lookup failure %s, even when silent',
+    async (reason, overrides) => {
+      const tree = disposeOnTestFinished(createTempTree({ '.tool-versions': 'nodejs 24.22.1\n' }));
+
+      const failures = await checkNodePin(tree.dir, { ...checkOptions(), isSilent: true, ...overrides });
+
+      expect(failures).toStrictEqual([expect.objectContaining({ path: '.tool-versions', reason })]);
+    },
+  );
+
+  it.each([
+    ['a missing declared file', declaringWorkspace(['missing.tool-versions'])],
+    ['an unreadable file', { '.tool-versions/nested': 'x' }],
+    ['a current pin', { '.tool-versions': 'nodejs 24.22.3\n' }],
+  ])('returns no failures for %s', async (_case, entries: Record<string, string>) => {
+    const tree = disposeOnTestFinished(createTempTree(entries));
+
+    await expect(checkNodePin(tree.dir, checkOptions())).resolves.toStrictEqual([]);
+  });
+
   it('warns when the release index is not a list', async () => {
     const tree = disposeOnTestFinished(createTempTree({ '.tool-versions': 'nodejs 24.22.1\n' }));
 
@@ -519,17 +544,21 @@ async function captureCheck(dir: string, overrides: Partial<CheckNodePinOptions>
     chunks.push(chunk.toString());
   });
 
-  await checkNodePin(dir, {
+  await checkNodePin(dir, { ...checkOptions(), stderr, ...overrides });
+
+  return chunks.join('');
+}
+
+/** Returns check options with the fixture releases, a fixed clock, and a discarded stderr. */
+function checkOptions(): CheckNodePinOptions {
+  return {
     fetchReleases: () => Promise.resolve(RELEASES),
     isSilent: false,
     now: NOW,
     shouldWrite: false,
-    stderr,
+    stderr: new PassThrough(),
     style: 'plain',
-    ...overrides,
-  });
-
-  return chunks.join('');
+  };
 }
 
 /** Returns the entries of a pnpm workspace whose root config declares `files` as its pin files. */
