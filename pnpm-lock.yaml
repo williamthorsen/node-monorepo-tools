@@ -276,8 +276,8 @@ importers:
         specifier: 0.14.1
         version: 0.14.1(readyup@0.47.3(esbuild@0.28.2))
       codeassembly:
-        specifier: 0.23.1
-        version: 0.23.1(esbuild@0.28.2)
+        specifier: 0.24.0
+        version: 0.24.0(esbuild@0.28.2)
       eslint:
         specifier: 10.17.0
         version: 10.17.0(jiti@2.7.0)
@@ -1668,8 +1668,8 @@ packages:
     resolution: {integrity: sha512-5uyZew3nYoDgyltqSI8OER6DuyecorYOSVDAXl9wQ9Y8Re/HaQ/5qP0HmTUOUQqmvtpB+mlsf1gG/FUS3U1gLQ==}
     engines: {node: '>=22'}
 
-  codeassembly@0.23.1:
-    resolution: {integrity: sha512-jIElN+q47j1KWhsYbDKcIXU1cHv90m0jwr0ILhBq88MNyK2UrZZqlf6/uZ9bBvFwUoVqla6fVAiHq4l0NIGqJA==}
+  codeassembly@0.24.0:
+    resolution: {integrity: sha512-PCHvo3ULj8xoDUQWnyYRS/jVfEHHS+nH7ivhPIzHZ7HefLbR2BfR7rZFre1kQgW6eCwm/P2+dwksSe501gGpsg==}
     engines: {node: '>=24'}
     hasBin: true
     peerDependencies:
@@ -4196,7 +4196,7 @@ snapshots:
       slice-ansi: 10.0.1
       string-width: 8.3.0
 
-  codeassembly@0.23.1(esbuild@0.28.2):
+  codeassembly@0.24.0(esbuild@0.28.2):
     dependencies:
       '@williamthorsen/change-grammar': 0.5.0
       '@williamthorsen/nmr-core': 0.16.6
