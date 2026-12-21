@@ -9,7 +9,6 @@ const repoRoot = resolve(import.meta.dirname, '..');
 const schemaPaths = listPublishedSchemaPaths();
 const referencingPaths = listReferencingDirectories().flatMap(listJsonPaths);
 
-// eslint-disable-next-line unicorn/prefer-https -- draft-07's meta-schema $id is canonically http; it identifies the schema, it is not fetched
 const DRAFT_07_URI = 'http://json-schema.org/draft-07/schema#';
 
 /** Keywords that later drafts introduced, which a draft-07 validator ignores rather than applies. */
