@@ -15,10 +15,11 @@ name: 'Reusable: Publish'
 # when HEAD does not have any release tags, as on a pull request; both behaviors need a consumer's release-kit to be
 # recent enough to have them. Outside a dry run, the `report-outcome` job opens or updates an issue labelled
 # `publish-failure` in the calling repository when the publish fails, and closes it once a publish of the same tags
-# succeeds; release-kit's `docs/publishing.md`, section "Failure issue", describes its lifecycle. The calling workflow
-# must grant `id-token: write`, `contents: read`, and `issues: write` permissions, for a dry run as well; only the
-# report job holds `issues: write`. A pull request from a fork does not receive `id-token: write`, so a dry run cannot
-# run on one.
+# succeeds. When the consumer's release-kit writes a failure report to `RELEASE_KIT_PUBLISH_REPORT`, the issue states
+# the cause and its fix; release-kit's `docs/publishing.md`, section "Failure issue", describes its lifecycle. The
+# calling workflow must grant `id-token: write`, `contents: read`, and `issues: write` permissions, for a dry run as
+# well; only the report job holds `issues: write`. A pull request from a fork does not receive `id-token: write`, so a
+# dry run cannot run on one.
 #
 # Consumer prerequisites: a `nodejs` entry in `.tool-versions`, which names the
 # Node.js version to install unless the `node-version` input overrides it, and a
@@ -77,6 +78,8 @@ jobs:
     runs-on: ubuntu-latest
     # Exceeds release-kit's 15-minute registry wait (`REGISTRY_WAIT_TIMEOUT_MS`) plus the steps before it.
     timeout-minutes: 25
+    outputs:
+      report: ${{ steps.failure-report.outputs.report }}
 
     steps:
       - name: Check out repository
@@ -102,6 +105,7 @@ jobs:
         env:
           DRY_RUN: ${{ inputs.dry-run }}
           PROVENANCE: ${{ inputs.provenance }}
+          RELEASE_KIT_PUBLISH_REPORT: ${{ runner.temp }}/publish-failure-report.json
           TAGS: ${{ inputs.tags }}
         run: |
           args=()
@@ -116,6 +120,23 @@ jobs:
           fi
           pnpm exec release-kit publish "${args[@]}"
 
+      # `report-outcome` runs on another runner, so it receives the report as a job output rather than as a file.
+      - name: Expose the failure report
+        id: failure-report
+        if: ${{ failure() }}
+        env:
+          REPORT_PATH: ${{ runner.temp }}/publish-failure-report.json
+        run: |
+          if [ -s "$REPORT_PATH" ]; then
+            delimiter="EOF_$(openssl rand -hex 16)"
+            {
+              echo "report<<$delimiter"
+              cat "$REPORT_PATH"
+              echo
+              echo "$delimiter"
+            } >>"$GITHUB_OUTPUT"
+          fi
+
   report-outcome:
     name: Report publish outcome
     needs: publish
@@ -129,6 +150,7 @@ jobs:
       - name: Open, update, or close the publish-failure issue
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
+          PUBLISH_REPORT: ${{ needs.publish.outputs.report }}
           PUBLISH_RESULT: ${{ needs.publish.result }}
           RUN_ID: ${{ github.run_id }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}
@@ -137,7 +159,14 @@ jobs:
         with:
           script: |
             const label = 'publish-failure';
-            const { PUBLISH_RESULT: result, RUN_ID: runId, RUN_URL: runUrl, SHA: sha, TAGS: tagsInput } = process.env;
+            const {
+              PUBLISH_REPORT: reportInput,
+              PUBLISH_RESULT: result,
+              RUN_ID: runId,
+              RUN_URL: runUrl,
+              SHA: sha,
+              TAGS: tagsInput,
+            } = process.env;
             if (result !== 'failure' && result !== 'success') {
               core.info(`The publish job's result is ${result}; leaving publish-failure issues as they are.`);
               return;
@@ -147,7 +176,7 @@ jobs:
             const key = tags.length > 0 ? tags.join(',') : `commit:${sha}`;
             const marker = `<!-- publish-failure-key: ${key} -->`;
             // Issues opened before the marker existed are identified by this title alone.
-            const title =
+            const legacyTitle =
               tags.length > 0 ? `Publish failed: ${tags.join(', ')}` : `Publish failed: release tags on ${sha.slice(0, 7)}`;
 
             if (result === 'failure') {
@@ -162,7 +191,8 @@ jobs:
             });
             const matches = openIssues.filter(
               (issue) =>
-                issue.pull_request === undefined && (issue.title === title || (issue.body ?? '').includes(marker)),
+                issue.pull_request === undefined &&
+                (issue.title === legacyTitle || (issue.body ?? '').includes(marker)),
             );
 
             if (result === 'success') {
@@ -183,14 +213,18 @@ jobs:
               return;
             }
 
+            const report = parseReport(reportInput);
+            const diagnosis = report === undefined ? [] : renderDiagnosis(report);
             const [existing] = matches;
             if (existing === undefined) {
               const repository = `${context.repo.owner}/${context.repo.repo}`;
+              const title = report === undefined ? legacyTitle : `Publish failed: ${report.summary}`;
               const { data } = await github.rest.issues.create({
                 ...context.repo,
                 title,
                 labels: [label],
                 body: [
+                  ...diagnosis,
                   'The Publish workflow failed, so these packages may not be on npm.',
                   '',
                   `Run: ${runUrl}`,
@@ -211,9 +245,57 @@ jobs:
               await github.rest.issues.createComment({
                 ...context.repo,
                 issue_number: existing.number,
-                body: `Publish failed again: ${runUrl}`,
+                body: [`Publish failed again: ${runUrl}`, ...(diagnosis.length > 0 ? ['', ...diagnosis] : [])]
+                  .join('\n')
+                  .trimEnd(),
               });
               core.info(`Commented on #${existing.number}: ${existing.title}`);
+            }
+
+            /** Returns the release-kit failure report in `input`, or undefined when it is absent or not version 1. */
+            function parseReport(input) {
+              if ((input ?? '').trim() === '') return undefined;
+              let value;
+              try {
+                value = JSON.parse(input);
+              } catch {
+                core.warning('The publish failure report is not valid JSON; filing the generic issue.');
+                return undefined;
+              }
+              const isStep = (step) =>
+                typeof step === 'object' &&
+                step !== null &&
+                typeof step.text === 'string' &&
+                (step.command === undefined || typeof step.command === 'string');
+              const isReport =
+                typeof value === 'object' &&
+                value !== null &&
+                value.reportVersion === 1 &&
+                typeof value.summary === 'string' &&
+                value.summary.trim() !== '' &&
+                typeof value.errorLine === 'string' &&
+                Array.isArray(value.remedy) &&
+                value.remedy.every(isStep);
+              if (!isReport) {
+                core.warning('The publish failure report does not have the expected shape; filing the generic issue.');
+                return undefined;
+              }
+              return value;
+            }
+
+            /** Renders the report's summary, error line, and remedy steps as the lines that lead the issue's body. */
+            function renderDiagnosis({ errorLine, remedy, summary }) {
+              const lines = [`${summary}.`, '', '```', errorLine, '```', ''];
+              if (remedy.length > 0) {
+                lines.push('To fix it:', '');
+                remedy.forEach(({ command, text }, index) => {
+                  lines.push(`${index + 1}. ${text}`, '');
+                  if (command !== undefined) {
+                    lines.push('   ```sh', ...command.split('\n').map((line) => `   ${line}`), '   ```', '');
+                  }
+                });
+              }
+              return lines;
             }
 
             /** Creates the label when the repository does not have it. */

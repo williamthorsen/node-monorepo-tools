@@ -59,9 +59,24 @@ jobs:
 
 The caller grants the same permissions as a publish caller, which [the workflows README](../../../.github/workflows/README.md) lists; a pull request from a fork does not receive `id-token: write`, so the dry run cannot run on one. A failed dry run does not open a `publish-failure` issue.
 
+### Failure report
+
+When the environment variable `RELEASE_KIT_PUBLISH_REPORT` names a path, a failed `publish` writes a JSON diagnosis of the failure to that path before it exits; a successful run writes no file. The publish then runs the package manager with its output captured as well as printed, so that the diagnosis can read the error. Without the variable, `publish` writes no file and the package manager's output goes straight to the terminal.
+
+The report states the cause, a one-line summary, the tag and package in flight when the failure happened, the output line that states the failure, and the ordered remedy steps with their commands. The `PublishFailureReport` type in [`src/publish/diagnosePublishFailure.ts`](../src/publish/diagnosePublishFailure.ts) defines its fields. The causes:
+
+| Cause                     | Meaning                                                                                                                                                                                                                                |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `oidc-trust`              | npm answered the publish with 404, which is its answer to an OIDC publish that does not match the package's trusted publisher. The remedy points the trusted publisher at the calling repository and workflow with `npm trust github`. |
+| `package-not-on-registry` | npm answered with 404 for a package that the registry does not list. npm cannot hold a trusted publisher for such a package, so the remedy publishes the first version from a machine logged in to npm, then runs `npm trust github`.  |
+| `registry-wait-timeout`   | A published version did not appear within the [registry wait](#registry-wait). The remedy checks each version with `npm view`.                                                                                                         |
+| `unknown`                 | Any other failure, with its error line and without remedy steps.                                                                                                                                                                       |
+
+In GitHub Actions, the report takes the calling repository from `GITHUB_REPOSITORY` and the caller's workflow file from `GITHUB_WORKFLOW_REF`; outside it, the remedy commands keep placeholders for both.
+
 ### Failure issue
 
-When a publish through the reusable `publish` workflow fails outside a dry run, the workflow opens an issue labelled `publish-failure` in the caller's repository, creating the label when the repository lacks it. The issue links the failed run and gives the command that recovers from it: Fix the cause, then re-run the run's failed jobs with `gh run rerun {run id} --failed`, which publishes the same tags again. A later failure for the same tags comments on the open issue rather than opening another.
+When a publish through the reusable `publish` workflow fails outside a dry run, the workflow opens an issue labelled `publish-failure` in the caller's repository, creating the label when the repository lacks it. The issue links the failed run and gives the command that recovers from it: Fix the cause, then re-run the run's failed jobs with `gh run rerun {run id} --failed`, which publishes the same tags again. The workflow sets `RELEASE_KIT_PUBLISH_REPORT`, and when the consumer's release-kit writes a [failure report](#failure-report), the issue's title states the cause and its body leads with the error line and the remedy steps. When there is not a report, as when the failure precedes release-kit or the consumer's release-kit predates the report, the issue states only that the publish failed. A later failure for the same tags comments on the open issue rather than opening another, with the diagnosis when there is a report.
 
 The issue closes itself: When a publish of the same tags succeeds, whether through that rerun or through a new run, the workflow comments with the run's link and closes the issue. The workflow identifies the issue by a hidden marker in its body that names the tags, or the commit when the run publishes every release tag on HEAD, and by its title for an issue opened before the marker existed.
 

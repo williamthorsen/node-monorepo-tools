@@ -22,6 +22,7 @@ import { formatDirectoryPublishSkip } from './formatDirectoryPublishSkip.ts';
 import { formatProjectPublishSkip } from './formatProjectPublishSkip.ts';
 import { publishPackage } from './publishPackage.ts';
 import { waitForRegistryVersions } from './waitForRegistryVersions.ts';
+import { writePublishFailureReport } from './writePublishFailureReport.ts';
 
 export interface PublishCommandOptions {
   configPath: string | undefined;
@@ -33,20 +34,118 @@ export interface PublishCommandOptions {
   styles: StreamStyles;
 }
 
+/** The environment variable that names the file to which a failed publish writes its diagnosis. */
+export const PUBLISH_REPORT_ENV_VAR = 'RELEASE_KIT_PUBLISH_REPORT';
+
 /**
  * Orchestrates the CLI `publish` command: checks for a clean working tree, resolves the tags on HEAD, checks the
  * README that npm will receive for each publishable one and its tarball from a clean checkout, and publishes each one,
  * injecting release notes into its README for the duration of the publish. Outside a dry run, it then waits until the
  * registry lists every published version.
+ *
+ * When `RELEASE_KIT_PUBLISH_REPORT` names a path, a failure writes its diagnosis there before it propagates.
  */
-export async function publishCommand({
-  configPath,
-  isDryRun,
-  shouldGenerateProvenance,
-  shouldSkipGitChecks,
-  tags: requestedTags,
-  styles,
-}: PublishCommandOptions): Promise<void> {
+export async function publishCommand(options: PublishCommandOptions): Promise<void> {
+  const reportPath = process.env[PUBLISH_REPORT_ENV_VAR] ?? '';
+  const progress: PublishProgress = { shouldCaptureOutput: reportPath !== '' };
+
+  try {
+    await runPublish(options, progress);
+  } catch (error: unknown) {
+    if (reportPath !== '') {
+      writePublishFailureReport(
+        reportPath,
+        error,
+        {
+          repository: process.env['GITHUB_REPOSITORY'],
+          tag: progress.tag,
+          workflowRef: process.env['GITHUB_WORKFLOW_REF'],
+          workspacePath: progress.workspacePath,
+        },
+        options.styles.stderr,
+      );
+    }
+    throw error;
+  }
+}
+
+// region | Helpers
+
+/** What a running publish exposes to its failure report: whether to capture output, and the tag in flight. */
+interface PublishProgress {
+  shouldCaptureOutput: boolean;
+  tag?: string;
+  workspacePath?: string;
+}
+
+/** Describes why README injection was skipped, as a phrase naming the file or the version to which it applies. */
+function describeInjectionSkip(changelogJsonPath: string, skip: ReadmeInjectionSkip): string {
+  switch (skip.reason) {
+    case 'missing-file':
+      return describeChangelogFileProblem('missing', changelogJsonPath);
+    case 'unreadable-file':
+      return describeChangelogFileProblem('unreadable', changelogJsonPath);
+    case 'no-entry':
+      return `no changelog entry for version ${skip.version}`;
+    case 'empty-body':
+      return `no user-facing release notes for version ${skip.version}`;
+  }
+}
+
+/**
+ * Restricts the resolved tag set to publishable workspaces, which excludes every directory and project tag.
+ *
+ * When the user named tags explicitly via `--tags` (`isExplicit === true`), each unpublishable
+ * tag is skipped with a warning and the publishable tags still publish. When resolution was
+ * implicit, unpublishable tags are dropped silently.
+ */
+function filterPublishableTags(resolvedTags: ResolvedTag[], isExplicit: boolean): ResolvedTag[] {
+  const publishableTags: ResolvedTag[] = [];
+  const unpublishableTags: ResolvedTag[] = [];
+  for (const tag of resolvedTags) {
+    (tag.isPublishable ? publishableTags : unpublishableTags).push(tag);
+  }
+
+  // Warn only on explicit naming: An implicit HEAD scan routinely finds private-but-tagged workspaces, whereas
+  // naming a tag signals that the user expected it to publish.
+  if (isExplicit) {
+    for (const resolvedTag of unpublishableTags) {
+      console.warn(formatPublishSkip(resolvedTag));
+    }
+  }
+
+  return publishableTags;
+}
+
+/** Formats the warning for a README injection that `publish` skipped, naming the tag, its workspace, and the reason. */
+function formatInjectionSkip(resolvedTag: ResolvedTag, changelogJsonPath: string, skip: ReadmeInjectionSkip): string {
+  return `Skipping README injection for ${resolvedTag.tag} (${resolvedTag.workspacePath}): ${describeInjectionSkip(changelogJsonPath, skip)}`;
+}
+
+/** Formats the warning for a tag that `publish` skips, by what owns the tag. */
+function formatPublishSkip(resolvedTag: ResolvedTag): string {
+  switch (resolvedTag.kind) {
+    case 'directory':
+      return formatDirectoryPublishSkip(resolvedTag);
+    case 'project':
+      return formatProjectPublishSkip(resolvedTag);
+    case 'package':
+      return formatPrivateSkip(resolvedTag);
+  }
+}
+
+/** Runs the publish that `publishCommand` describes, recording each tag in `progress` while its publish runs. */
+async function runPublish(
+  {
+    configPath,
+    isDryRun,
+    shouldGenerateProvenance,
+    shouldSkipGitChecks,
+    tags: requestedTags,
+    styles,
+  }: PublishCommandOptions,
+  progress: PublishProgress,
+): Promise<void> {
   const userConfig = await loadUsableConfig(styles.stderr, configPath);
 
   // Run release-kit's own clean-tree check: `publishPackage` bypasses pnpm's, which would fail on the injected README.
@@ -109,7 +208,15 @@ export async function publishCommand({
       }
 
       try {
-        publishPackage(resolvedTag, packageManager, { isDryRun, shouldGenerateProvenance });
+        progress.tag = resolvedTag.tag;
+        progress.workspacePath = resolvedTag.workspacePath;
+        await publishPackage(resolvedTag, packageManager, {
+          isDryRun,
+          shouldCaptureOutput: progress.shouldCaptureOutput,
+          shouldGenerateProvenance,
+        });
+        delete progress.tag;
+        delete progress.workspacePath;
         publishedTags.push(resolvedTag.tag);
         publishedWorkspacePaths.push(resolvedTag.workspacePath);
       } finally {
@@ -130,64 +237,6 @@ export async function publishCommand({
 
   if (!isDryRun) {
     await waitForRegistryVersions(publishedWorkspacePaths);
-  }
-}
-
-// region | Helpers
-
-/** Describes why README injection was skipped, as a phrase naming the file or the version to which it applies. */
-function describeInjectionSkip(changelogJsonPath: string, skip: ReadmeInjectionSkip): string {
-  switch (skip.reason) {
-    case 'missing-file':
-      return describeChangelogFileProblem('missing', changelogJsonPath);
-    case 'unreadable-file':
-      return describeChangelogFileProblem('unreadable', changelogJsonPath);
-    case 'no-entry':
-      return `no changelog entry for version ${skip.version}`;
-    case 'empty-body':
-      return `no user-facing release notes for version ${skip.version}`;
-  }
-}
-
-/**
- * Restricts the resolved tag set to publishable workspaces, which excludes every directory and project tag.
- *
- * When the user named tags explicitly via `--tags` (`isExplicit === true`), each unpublishable
- * tag is skipped with a warning and the publishable tags still publish. When resolution was
- * implicit, unpublishable tags are dropped silently.
- */
-function filterPublishableTags(resolvedTags: ResolvedTag[], isExplicit: boolean): ResolvedTag[] {
-  const publishableTags: ResolvedTag[] = [];
-  const unpublishableTags: ResolvedTag[] = [];
-  for (const tag of resolvedTags) {
-    (tag.isPublishable ? publishableTags : unpublishableTags).push(tag);
-  }
-
-  // Warn only on explicit naming: An implicit HEAD scan routinely finds private-but-tagged workspaces, whereas
-  // naming a tag signals that the user expected it to publish.
-  if (isExplicit) {
-    for (const resolvedTag of unpublishableTags) {
-      console.warn(formatPublishSkip(resolvedTag));
-    }
-  }
-
-  return publishableTags;
-}
-
-/** Formats the warning for a README injection that `publish` skipped, naming the tag, its workspace, and the reason. */
-function formatInjectionSkip(resolvedTag: ResolvedTag, changelogJsonPath: string, skip: ReadmeInjectionSkip): string {
-  return `Skipping README injection for ${resolvedTag.tag} (${resolvedTag.workspacePath}): ${describeInjectionSkip(changelogJsonPath, skip)}`;
-}
-
-/** Formats the warning for a tag that `publish` skips, by what owns the tag. */
-function formatPublishSkip(resolvedTag: ResolvedTag): string {
-  switch (resolvedTag.kind) {
-    case 'directory':
-      return formatDirectoryPublishSkip(resolvedTag);
-    case 'project':
-      return formatProjectPublishSkip(resolvedTag);
-    case 'package':
-      return formatPrivateSkip(resolvedTag);
   }
 }
 

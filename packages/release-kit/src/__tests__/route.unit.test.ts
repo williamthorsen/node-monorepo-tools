@@ -30,7 +30,10 @@ vi.mock(import('../cli/enterRepoRoot.ts'), () => ({ enterRepoRoot: vi.fn() }));
 vi.mock(import('../init/initCommand.ts'), () => ({ initCommand: vi.fn().mockReturnValue(0) }));
 vi.mock(import('../init/updateTemplatesCommand.ts'), () => ({ updateTemplatesCommand: vi.fn().mockReturnValue(0) }));
 vi.mock(import('../prepare/prepareCommand.ts'), () => ({ prepareCommand: vi.fn() }));
-vi.mock(import('../publish/publishCommand.ts'), () => ({ publishCommand: vi.fn() }));
+vi.mock(import('../publish/publishCommand.ts'), () => ({
+  PUBLISH_REPORT_ENV_VAR: 'RELEASE_KIT_PUBLISH_REPORT' as const,
+  publishCommand: vi.fn(),
+}));
 vi.mock(import('../push/pushCommand.ts'), () => ({ pushCommand: vi.fn() }));
 vi.mock(import('../tags/showTagPrefixesCommand.ts'), () => ({ showTagPrefixesCommand: vi.fn().mockResolvedValue(0) }));
 vi.mock(import('../sync-labels/generateCommand.ts'), () => ({ generateCommand: vi.fn().mockResolvedValue(0) }));

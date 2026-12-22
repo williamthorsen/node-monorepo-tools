@@ -11,6 +11,17 @@ export const REGISTRY_POLL_INTERVAL_MS = 10_000;
 /** How long after the first query a version may take to appear before the wait fails. */
 export const REGISTRY_WAIT_TIMEOUT_MS = 15 * 60_000;
 
+/** The failure of a registry wait that ran out of time, naming each package version that did not appear. */
+export class RegistryWaitTimeoutError extends UserError {
+  readonly pendingSpecs: readonly string[];
+
+  constructor(message: string, pendingSpecs: readonly string[]) {
+    super(message);
+    this.name = 'RegistryWaitTimeoutError';
+    this.pendingSpecs = pendingSpecs;
+  }
+}
+
 /** The clock and the npm client that the wait uses, each replaceable for a test. */
 export interface RegistryWaitDependencies {
   now: () => number;
@@ -54,7 +65,10 @@ export async function waitForRegistryVersions(
     }
 
     if (now() >= deadline) {
-      throw new UserError(describeTimeout(pendingVersions, details));
+      throw new RegistryWaitTimeoutError(
+        describeTimeout(pendingVersions, details),
+        pendingVersions.map(({ spec }) => spec),
+      );
     }
 
     process.stderr.write(

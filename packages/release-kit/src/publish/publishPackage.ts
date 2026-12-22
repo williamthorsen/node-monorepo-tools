@@ -1,21 +1,27 @@
-import { type PackageManagerCli, realPackageManagerCli } from '../clients/package-manager/package-manager.ts';
+import {
+  type PackageManagerCli,
+  PublishCommandError,
+  realPackageManagerCli,
+} from '../clients/package-manager/package-manager.ts';
 import { asUserError } from '../portable/user-error-chaining.ts';
 import type { ResolvedTag } from '../tags/resolveReleaseTags.ts';
 import { type PackageManager, resolveExecutable } from './detectPackageManager.ts';
 
 export interface PublishOptions {
   isDryRun: boolean;
+  /** Captures the package manager's output, which a failure then carries as a `PublishCommandError`. */
+  shouldCaptureOutput?: boolean;
   shouldGenerateProvenance: boolean;
 }
 
 /** Publishes a single package by running `{pm} publish` from its workspace directory. */
-export function publishPackage(
+export async function publishPackage(
   resolvedTag: ResolvedTag,
   packageManager: PackageManager,
   options: PublishOptions,
   cli: PackageManagerCli = realPackageManagerCli,
-): void {
-  const { isDryRun, shouldGenerateProvenance } = options;
+): Promise<void> {
+  const { isDryRun, shouldCaptureOutput = false, shouldGenerateProvenance } = options;
   const executable = resolveExecutable(packageManager);
   const args = buildPublishArgs(packageManager, { isDryRun, shouldGenerateProvenance });
 
@@ -23,8 +29,15 @@ export function publishPackage(
     `\n${isDryRun ? '[dry-run] ' : ''}Running: ${executable} ${args.join(' ')} (cwd: ${resolvedTag.workspacePath})`,
   );
   try {
-    cli.publish(executable, args, resolvedTag.workspacePath);
+    if (shouldCaptureOutput) {
+      await cli.publishCapturing(executable, args, resolvedTag.workspacePath);
+    } else {
+      cli.publish(executable, args, resolvedTag.workspacePath);
+    }
   } catch (error: unknown) {
+    if (shouldCaptureOutput && !(error instanceof PublishCommandError)) {
+      throw new PublishCommandError(asUserError(error).message, '', { cause: error });
+    }
     throw asUserError(error);
   }
 }
