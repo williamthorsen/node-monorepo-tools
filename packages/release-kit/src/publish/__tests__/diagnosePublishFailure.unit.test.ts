@@ -78,6 +78,19 @@ describe(diagnosePublishFailure, () => {
     ]);
   });
 
+  it('names the repository root as the directory of a first publish of the root package', () => {
+    const report = diagnosePublishFailure({
+      error: PUBLISH_ERROR,
+      output: PNPM_404_OUTPUT,
+      registryStatus: 'unpublished',
+      workspacePath: '.',
+    });
+
+    expect(report.remedy[0]?.text).toBe(
+      'Publish the first version from a machine logged in to npm, in the repository root:',
+    );
+  });
+
   it('falls back to a trusted-publisher mismatch when the registry status is unverifiable', () => {
     const report = diagnosePublishFailure({
       ...IDENTITY,

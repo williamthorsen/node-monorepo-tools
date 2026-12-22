@@ -57,8 +57,9 @@ export const realPackageManagerCli: PackageManagerCli = {
           resolve();
           return;
         }
-        const reason = signal === null ? `exit code ${String(code)}` : `signal ${signal}`;
-        reject(new PublishCommandError(`Command failed: ${command} (${reason})`, output));
+        // Match the message of the inherited-output publish, which names a signal but not an exit code.
+        const suffix = signal === null ? '' : ` (signal ${signal})`;
+        reject(new PublishCommandError(`Command failed: ${command}${suffix}`, output));
       });
     }),
 };

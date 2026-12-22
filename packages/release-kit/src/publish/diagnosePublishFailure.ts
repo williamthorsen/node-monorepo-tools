@@ -89,7 +89,7 @@ export function diagnosePublishFailure(context: PublishFailureContext): PublishF
         errorLine: rejection,
         remedy: [
           {
-            text: `Publish the first version from a machine logged in to npm, in ${context.workspacePath ?? 'the package directory'}:`,
+            text: `Publish the first version from a machine logged in to npm, in ${describeDirectory(context.workspacePath)}:`,
             command: 'npm publish',
           },
           { ...trustStep, text: 'Then point its trusted publisher at this repository:' },
@@ -133,16 +133,25 @@ export function findPublish404(output: string): string | undefined {
 
 /** Caps the report's fields at their limits. */
 function buildReport(fields: Omit<PublishFailureReport, 'reportVersion'>): PublishFailureReport {
+  const { cause, packageName, tag } = fields;
   return {
     reportVersion: 1,
-    ...fields,
+    cause,
     summary: truncate(fields.summary, MAX_REPORT_SUMMARY_LENGTH),
+    ...(tag !== undefined && { tag }),
+    ...(packageName !== undefined && { packageName }),
     errorLine: truncate(fields.errorLine, MAX_REPORT_LINE_LENGTH),
     remedy: fields.remedy.slice(0, MAX_REPORT_REMEDY_STEPS).map(({ text, command }) => ({
       text: truncate(text, MAX_REPORT_LINE_LENGTH),
       ...(command !== undefined && { command: truncate(command, MAX_REPORT_LINE_LENGTH) }),
     })),
   };
+}
+
+/** Names a workspace directory for a remedy step, calling the repository root by that name. */
+function describeDirectory(workspacePath: string | undefined): string {
+  if (workspacePath === undefined) return 'the package directory';
+  return workspacePath === '.' ? 'the repository root' : workspacePath;
 }
 
 /** Returns the line that best states a failure: pnpm's `×` line when there is one, else the last error line. */

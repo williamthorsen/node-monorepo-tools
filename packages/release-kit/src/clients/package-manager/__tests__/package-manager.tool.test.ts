@@ -13,7 +13,7 @@ describe('realPackageManagerCli.publishCapturing', () => {
       realPackageManagerCli.publishCapturing(process.execPath, ['-e', SCRIPT], '.'),
     );
 
-    expect(error.message).toMatch(/^Command failed: .* \(exit code 1\)$/);
+    expect(error.message).toBe(`Command failed: ${process.execPath} -e ${SCRIPT}`);
     expect(error.output).toContain('out line\n');
     expect(error.output).toContain('err line\n');
     expect(stdio.stdout).toBe('out line\n');
