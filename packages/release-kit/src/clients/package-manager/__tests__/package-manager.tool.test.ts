@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { MAX_CAPTURED_OUTPUT_BYTES, PublishCommandError, realPackageManagerCli } from '../package-manager.ts';
 
-const SCRIPT = "process.stdout.write('out line\\n'); process.stderr.write('err line\\n'); process.exit(1);";
+const SCRIPT = "process.stdout.write('out line\\n'); process.stderr.write('err line\\n'); process.exitCode = 1;";
 
 describe('realPackageManagerCli.publishCapturing', () => {
   it('forwards the output and rejects with it when the command fails', async () => {
@@ -30,7 +30,7 @@ describe('realPackageManagerCli.publishCapturing', () => {
 
   it('keeps the end of a long output, starting at a line boundary', async () => {
     using _stdio = captureStdio();
-    const script = `for (let i = 0; i < ${MAX_CAPTURED_OUTPUT_BYTES / 8}; i++) process.stdout.write('line ' + String(i).padStart(6, '0') + '\\n'); process.exit(2);`;
+    const script = `for (let i = 0; i < ${MAX_CAPTURED_OUTPUT_BYTES / 8}; i++) process.stdout.write('line ' + String(i).padStart(6, '0') + '\\n'); process.exitCode = 2;`;
 
     const error = await captureError(PublishCommandError, () =>
       realPackageManagerCli.publishCapturing(process.execPath, ['-e', script], '.'),
