@@ -300,7 +300,7 @@ function createGithubMock() {
   };
 }
 
-/** Compiles the notification step's script into a function taking the parameters of `actions/github-script`. */
+/** Compiles the report step's script into a function taking the parameters of `actions/github-script`. */
 function loadScript(): GithubScript {
   const script = listSteps(reportJob)[0]?.with?.['script'];
   if (typeof script !== 'string') {
