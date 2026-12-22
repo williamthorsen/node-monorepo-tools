@@ -166,10 +166,19 @@ describe('publish.reusable.yaml reports a failed publish as an issue', () => {
   it('gives the rerun command, states when the issue closes, and ends the body with the marker', async () => {
     await runNotify({ tags: 'nmr-v2.4.0, release-kit-v18.5.0' });
 
-    const body: unknown = github.rest.issues.create.mock.calls[0]?.[0]?.body;
-    expect(body).toContain(`gh run rerun ${RUN_ID} --failed --repo acme/widgets`);
-    expect(body).toContain('This issue closes once a publish of the same tags succeeds.');
-    expect(body).toMatch(/<!-- publish-failure-key: nmr-v2\.4\.0,release-kit-v18\.5\.0 -->$/);
+    expect(github.rest.issues.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: expect.stringMatching(
+          new RegExp(
+            [
+              `gh run rerun ${RUN_ID} --failed --repo acme/widgets`,
+              'This issue closes once a publish of the same tags succeeds\\.',
+              '<!-- publish-failure-key: nmr-v2\\.4\\.0,release-kit-v18\\.5\\.0 -->$',
+            ].join('[\\s\\S]*'),
+          ),
+        ),
+      }),
+    );
   });
 
   /** Sets the step's environment for a failed publish and runs its script against the mocks. */
