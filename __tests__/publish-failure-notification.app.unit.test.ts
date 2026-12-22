@@ -9,11 +9,13 @@ import { isRecord } from '../packages/nmr-core/src/portable/isRecord.ts';
 import { listSteps, readJob, readReusableWorkflow } from '../test-utils/workflows.ts';
 
 const RUN_URL = 'https://github.com/acme/widgets/actions/runs/42/attempts/1';
+const RUN_ID = '42';
 const SHA = '0123456789abcdef0123456789abcdef01234567';
 
 interface Issue {
   number: number;
   title: string;
+  body?: string;
   pull_request?: unknown;
 }
 
@@ -25,16 +27,17 @@ type GithubScript = (
 ) => Promise<void>;
 
 const workflow = readReusableWorkflow('publish');
-const notifyJob = readJob(workflow, 'notify-failure');
+const reportJob = readJob(workflow, 'report-outcome');
 
-describe('publish.reusable.yaml wires the failure notification', () => {
-  it('runs only after the publish job fails outside a dry run', () => {
-    expect(notifyJob['needs']).toBe('publish');
-    expect(notifyJob['if']).toBe('${{ failure() && !inputs.dry-run }}');
+describe('publish.reusable.yaml wires the outcome report', () => {
+  it('runs after the publish job, whatever its result, outside a dry run', () => {
+    expect(reportJob['needs']).toBe('publish');
+    expect(reportJob['if']).toBe('${{ always() && !inputs.dry-run }}');
+    expect(listSteps(reportJob)[0]?.env?.['PUBLISH_RESULT']).toBe('${{ needs.publish.result }}');
   });
 
-  it('grants `issues: write` to the notification job alone', () => {
-    expect(notifyJob['permissions']).toStrictEqual({ issues: 'write' });
+  it('grants `issues: write` to the report job alone', () => {
+    expect(reportJob['permissions']).toStrictEqual({ issues: 'write' });
     expect(readJob(workflow, 'publish')['permissions']).toBeUndefined();
     expect(workflow['permissions']).toStrictEqual({ 'id-token': 'write', contents: 'read' });
   });
@@ -151,14 +154,117 @@ describe('publish.reusable.yaml reports a failed publish as an issue', () => {
     await expect(runNotify({ tags: 'nmr-v2.4.0' })).rejects.toThrow('Issues are disabled');
   });
 
-  /** Sets the step's environment and runs its script against the mocks. */
-  async function runNotify({ tags }: { tags: string }) {
-    vi.stubEnv('RUN_URL', RUN_URL);
-    vi.stubEnv('SHA', SHA);
-    vi.stubEnv('TAGS', tags);
+  it('comments on the open issue whose marker names the same tags, whatever its title', async () => {
+    github.paginate.mockResolvedValue([{ number: 4, title: 'Fix the publish of nmr', body: markerFor('nmr-v2.4.0') }]);
 
-    await loadScript()(github, { repo: { owner: 'acme', repo: 'widgets' } }, core);
+    await runNotify({ tags: 'nmr-v2.4.0' });
+
+    expect(github.rest.issues.createComment).toHaveBeenCalledWith(expect.objectContaining({ issue_number: 4 }));
+    expect(github.rest.issues.create).not.toHaveBeenCalled();
+  });
+
+  it('gives the rerun command, states when the issue closes, and ends the body with the marker', async () => {
+    await runNotify({ tags: 'nmr-v2.4.0, release-kit-v18.5.0' });
+
+    const body: unknown = github.rest.issues.create.mock.calls[0]?.[0]?.body;
+    expect(body).toContain(`gh run rerun ${RUN_ID} --failed --repo acme/widgets`);
+    expect(body).toContain('This issue closes once a publish of the same tags succeeds.');
+    expect(body).toMatch(/<!-- publish-failure-key: nmr-v2\.4\.0,release-kit-v18\.5\.0 -->$/);
+  });
+
+  /** Sets the step's environment for a failed publish and runs its script against the mocks. */
+  async function runNotify({ tags }: { tags: string }) {
+    await runReport(github, core, { result: 'failure', tags });
   }
+});
+
+describe('publish.reusable.yaml closes the publish-failure issue once a publish succeeds', () => {
+  let github: ReturnType<typeof createGithubMock>;
+  let core: ReturnType<typeof createCoreMock>;
+
+  beforeEach(() => {
+    github = createGithubMock();
+    core = createCoreMock();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('closes the issue whose marker names the same tags, with a comment linking the run', async () => {
+    github.paginate.mockResolvedValue([
+      { number: 5, title: 'Fix the publish of nmr', body: `Run: x\n\n${markerFor('nmr-v2.4.0')}` },
+    ]);
+
+    await runReport(github, core, { result: 'success', tags: 'nmr-v2.4.0' });
+
+    expect(github.rest.issues.createComment).toHaveBeenCalledWith({
+      owner: 'acme',
+      repo: 'widgets',
+      issue_number: 5,
+      body: `Published by ${RUN_URL}.`,
+    });
+    expect(github.rest.issues.update).toHaveBeenCalledWith({
+      owner: 'acme',
+      repo: 'widgets',
+      issue_number: 5,
+      state: 'closed',
+      state_reason: 'completed',
+    });
+  });
+
+  it('closes an issue opened before the marker existed, by its title', async () => {
+    github.paginate.mockResolvedValue([{ number: 6, title: 'Publish failed: nmr-v2.4.0', body: 'Run: x' }]);
+
+    await runReport(github, core, { result: 'success', tags: 'nmr-v2.4.0' });
+
+    expect(github.rest.issues.update).toHaveBeenCalledWith(
+      expect.objectContaining({ issue_number: 6, state: 'closed' }),
+    );
+  });
+
+  it('closes the issue for the same commit when no tags are given', async () => {
+    github.paginate.mockResolvedValue([
+      { number: 7, title: 'Publish failed', body: `<!-- publish-failure-key: commit:${SHA} -->` },
+    ]);
+
+    await runReport(github, core, { result: 'success', tags: '' });
+
+    expect(github.rest.issues.update).toHaveBeenCalledWith(expect.objectContaining({ issue_number: 7 }));
+  });
+
+  it('leaves open an issue for other tags', async () => {
+    github.paginate.mockResolvedValue([
+      { number: 8, title: 'Publish failed: nmr-v2.5.0', body: markerFor('nmr-v2.5.0') },
+      { number: 9, title: 'Publish failed: nmr-v2.4.0', body: markerFor('nmr-v2.4.0'), pull_request: {} },
+    ]);
+
+    await runReport(github, core, { result: 'success', tags: 'nmr-v2.4.0' });
+
+    expect(github.rest.issues.update).not.toHaveBeenCalled();
+    expect(github.rest.issues.createComment).not.toHaveBeenCalled();
+  });
+
+  it('does not create the label', async () => {
+    github.rest.issues.getLabel.mockRejectedValue(Object.assign(new Error('Not Found'), { status: 404 }));
+
+    await runReport(github, core, { result: 'success', tags: 'nmr-v2.4.0' });
+
+    expect(github.rest.issues.getLabel).not.toHaveBeenCalled();
+    expect(github.rest.issues.createLabel).not.toHaveBeenCalled();
+  });
+
+  it('leaves every issue as it is when the publish job was cancelled', async () => {
+    github.paginate.mockResolvedValue([
+      { number: 5, title: 'Publish failed: nmr-v2.4.0', body: markerFor('nmr-v2.4.0') },
+    ]);
+
+    await runReport(github, core, { result: 'cancelled', tags: 'nmr-v2.4.0' });
+
+    expect(github.paginate).not.toHaveBeenCalled();
+    expect(github.rest.issues.create).not.toHaveBeenCalled();
+    expect(github.rest.issues.update).not.toHaveBeenCalled();
+  });
 });
 
 // region | Helpers
@@ -179,6 +285,7 @@ function createGithubMock() {
         createLabel: vi.fn().mockResolvedValue({}),
         getLabel: vi.fn().mockResolvedValue({}),
         listForRepo: vi.fn(),
+        update: vi.fn().mockResolvedValue({}),
       },
     },
   };
@@ -186,13 +293,18 @@ function createGithubMock() {
 
 /** Compiles the notification step's script into a function taking the parameters of `actions/github-script`. */
 function loadScript(): GithubScript {
-  const script = listSteps(notifyJob)[0]?.with?.['script'];
+  const script = listSteps(reportJob)[0]?.with?.['script'];
   if (typeof script !== 'string') {
-    throw new TypeError('The notify-failure job has no github-script step');
+    throw new TypeError('The report-outcome job has no github-script step');
   }
   // The compiled source is the step's script wrapped as `actions/github-script` wraps it; its type is not inferable.
   // eslint-disable-next-line @typescript-eslint/no-unsafe-return -- `runInThisContext` returns `any`.
   return runInThisContext(`(async (github, context, core) => {\n${script}\n})`);
+}
+
+/** Returns the hidden marker by which the report job identifies the issue for `key`. */
+function markerFor(key: string): string {
+  return `<!-- publish-failure-key: ${key} -->`;
 }
 
 /** Returns the colour and description that release-kit's `common` label preset declares for `name`. */
@@ -215,6 +327,21 @@ function readWorkflowCallInputs(): Record<string, unknown> {
     throw new Error('publish.reusable.yaml does not declare any workflow_call inputs');
   }
   return inputs;
+}
+
+/** Sets the step's environment for a publish job with `result` and runs its script against the mocks. */
+async function runReport(
+  github: ReturnType<typeof createGithubMock>,
+  core: ReturnType<typeof createCoreMock>,
+  { result, tags }: { result: string; tags: string },
+) {
+  vi.stubEnv('PUBLISH_RESULT', result);
+  vi.stubEnv('RUN_ID', RUN_ID);
+  vi.stubEnv('RUN_URL', RUN_URL);
+  vi.stubEnv('SHA', SHA);
+  vi.stubEnv('TAGS', tags);
+
+  await loadScript()(github, { repo: { owner: 'acme', repo: 'widgets' } }, core);
 }
 
 // endregion | Helpers
