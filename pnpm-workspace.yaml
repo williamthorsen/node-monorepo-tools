@@ -12,7 +12,7 @@ catalog:
   '@williamthorsen/toolbelt.vitest': 0.14.0
   esbuild: 0.28.2
   prettier: 3.10.3
-  readyup: 0.47.3
+  readyup: 0.47.4
   vite: 8.4.5
   vitest: 5.1.2
   yaml: 2.9.1
