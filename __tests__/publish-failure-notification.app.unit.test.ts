@@ -12,6 +12,22 @@ const RUN_URL = 'https://github.com/acme/widgets/actions/runs/42/attempts/1';
 const RUN_ID = '42';
 const SHA = '0123456789abcdef0123456789abcdef01234567';
 
+const TRUST_REPORT = {
+  reportVersion: 1,
+  cause: 'oidc-trust',
+  summary: 'npm rejected the trusted publish of @acme/nmr',
+  tag: 'nmr-v2.4.0',
+  packageName: '@acme/nmr',
+  errorLine: 'Failed to publish package @acme/nmr@2.4.0 (status 404 Not Found)',
+  remedy: [
+    { text: "Inspect the package's trusted publisher:", command: 'npm trust list @acme/nmr' },
+    {
+      text: "Point it at this repository's publish workflow:",
+      command: 'npm trust github @acme/nmr --file release.yaml --repository acme/widgets --allow-publish',
+    },
+  ],
+};
+
 interface Issue {
   number: number;
   title: string;
@@ -40,6 +56,30 @@ describe('publish.reusable.yaml wires the outcome report', () => {
     expect(reportJob['permissions']).toStrictEqual({ issues: 'write' });
     expect(readJob(workflow, 'publish')['permissions']).toBeUndefined();
     expect(workflow['permissions']).toStrictEqual({ 'id-token': 'write', contents: 'read' });
+  });
+});
+
+describe("publish.reusable.yaml passes release-kit's failure report to the outcome report", () => {
+  const publishJob = readJob(workflow, 'publish');
+  const steps = listSteps(publishJob);
+
+  it('names the report file for release-kit in the publish step', () => {
+    expect(steps.find((step) => step.name === 'Publish')?.env?.['RELEASE_KIT_PUBLISH_REPORT']).toBe(
+      '${{ runner.temp }}/publish-failure-report.json',
+    );
+  });
+
+  it('exposes the report as a job output from a step that runs only on failure', () => {
+    const exposeStep = steps.find((step) => step.name === 'Expose the failure report');
+
+    expect(exposeStep).toMatchObject({ id: 'failure-report', if: '${{ failure() }}' });
+    expect(exposeStep?.env?.['REPORT_PATH']).toBe('${{ runner.temp }}/publish-failure-report.json');
+    expect(exposeStep?.run).toContain('echo "report<<$delimiter"');
+    expect(publishJob['outputs']).toStrictEqual({ report: '${{ steps.failure-report.outputs.report }}' });
+  });
+
+  it('passes the job output to the outcome report', () => {
+    expect(listSteps(reportJob)[0]?.env?.['PUBLISH_REPORT']).toBe('${{ needs.publish.outputs.report }}');
   });
 });
 
@@ -181,9 +221,74 @@ describe('publish.reusable.yaml reports a failed publish as an issue', () => {
     );
   });
 
+  it('titles the issue by the cause and leads the body with the diagnosis when a report exists', async () => {
+    await runNotify({ report: JSON.stringify(TRUST_REPORT), tags: 'nmr-v2.4.0' });
+
+    expect(github.rest.issues.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Publish failed: npm rejected the trusted publish of @acme/nmr',
+        body: expect.stringMatching(
+          new RegExp(
+            [
+              '^npm rejected the trusted publish of @acme/nmr\\.\n\n```\nFailed to publish package @acme/nmr@2\\.4\\.0 \\(status 404 Not Found\\)\n```',
+              "To fix it:\n\n1\\. Inspect the package's trusted publisher:\n\n   ```sh\n   npm trust list @acme/nmr\n   ```",
+              "2\\. Point it at this repository's publish workflow:\n\n   ```sh\n   npm trust github @acme/nmr --file release\\.yaml --repository acme/widgets --allow-publish\n   ```",
+              `gh run rerun ${RUN_ID} --failed`,
+              '<!-- publish-failure-key: nmr-v2\\.4\\.0 -->$',
+            ].join('[\\s\\S]*'),
+          ),
+        ),
+      }),
+    );
+  });
+
+  it('adds the diagnosis to the comment on an issue that is already open', async () => {
+    github.paginate.mockResolvedValue([
+      { number: 4, title: 'Publish failed: nmr-v2.4.0', body: markerFor('nmr-v2.4.0') },
+    ]);
+
+    await runNotify({ report: JSON.stringify(TRUST_REPORT), tags: 'nmr-v2.4.0' });
+
+    expect(github.rest.issues.createComment).toHaveBeenCalledWith(
+      expect.objectContaining({
+        issue_number: 4,
+        body: expect.stringMatching(
+          new RegExp(
+            `^Publish failed again: ${RUN_URL}\n\nnpm rejected the trusted publish of @acme/nmr\\.[\\s\\S]*To fix it:`,
+          ),
+        ),
+      }),
+    );
+  });
+
+  it('files the generic issue, without a warning, when the publish job did not write a report', async () => {
+    await runNotify({ report: '', tags: 'nmr-v2.4.0' });
+
+    expect(github.rest.issues.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Publish failed: nmr-v2.4.0',
+        body: expect.stringMatching(/^The Publish workflow failed/),
+      }),
+    );
+    expect(core.warning).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['not JSON', '{"reportVersion":'],
+    ['of another version', JSON.stringify({ ...TRUST_REPORT, reportVersion: 2 })],
+    ['missing its remedy', JSON.stringify({ ...TRUST_REPORT, remedy: undefined })],
+  ])('files the generic issue with a warning when the report is %s', async (_case, report) => {
+    await runNotify({ report, tags: 'nmr-v2.4.0' });
+
+    expect(github.rest.issues.create).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Publish failed: nmr-v2.4.0' }),
+    );
+    expect(core.warning).toHaveBeenCalledTimes(1);
+  });
+
   /** Sets the step's environment for a failed publish and runs its script against the mocks. */
-  async function runNotify({ tags }: { tags: string }) {
-    await runReport(github, core, { result: 'failure', tags });
+  async function runNotify({ report, tags }: { report?: string; tags: string }) {
+    await runReport(github, core, { ...(report !== undefined && { report }), result: 'failure', tags });
   }
 });
 
@@ -280,7 +385,7 @@ describe('publish.reusable.yaml closes the publish-failure issue once a publish 
 
 /** Creates a `core` mock exposing the members that the script calls. */
 function createCoreMock() {
-  return { info: vi.fn<(message: string) => void>() };
+  return { info: vi.fn<(message: string) => void>(), warning: vi.fn<(message: string) => void>() };
 }
 
 /** Creates a `github` client mock exposing the members that the script calls, with an existing label by default. */
@@ -342,8 +447,9 @@ function readWorkflowCallInputs(): Record<string, unknown> {
 async function runReport(
   github: ReturnType<typeof createGithubMock>,
   core: ReturnType<typeof createCoreMock>,
-  { result, tags }: { result: string; tags: string },
+  { report = '', result, tags }: { report?: string; result: string; tags: string },
 ) {
+  vi.stubEnv('PUBLISH_REPORT', report);
   vi.stubEnv('PUBLISH_RESULT', result);
   vi.stubEnv('RUN_ID', RUN_ID);
   vi.stubEnv('RUN_URL', RUN_URL);
