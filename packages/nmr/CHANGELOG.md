@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2.7.1 — 2026-12-22
+
+### 🐛 Bug fixes
+
+- Fixes the issue that `nmr upgrade` reported a pass and exited 0 when the host from which taze reads package versions did not answer: `nmr-taze` now sends one request to that host before checking any dependency and, when the host does not answer, exits 1 and names it. (#1421)
+- Fixes the issue that `nmr upgrade` passed when the Node version pin check could not look up Node.js releases or node-build's definitions, which now fails the command once every dependency check has run. (#1421)
+
+### ⚙️ Tooling
+
+- Adds a `$schema` reference to nmr's `.meta/changelog-overrides.json` that points to the schema published by release-kit, so that editors validate and complete the file's entries. (#1418)
+
+### 📦 Dependencies
+
+- Upgrades nmr's `glob` dependency from 15.0.7 to 15.0.9. (#1420)
+
 ## 2.7.0 — 2026-12-16
 
 ### 🎉 Features

@@ -1,5 +1,22 @@
 [
   {
+    "version": "1.0.8",
+    "date": "2026-12-22",
+    "sections": [
+      {
+        "title": "📦 Dependencies",
+        "audience": "dev",
+        "items": [
+          {
+            "description": "Upgrade dependencies to their latest compatible versions (#1420)",
+            "body": "Upgrades `@williamthorsen/eslint-config-typescript` to 23.3.0, `codeassembly` to 0.24.0, and nmr's `glob` to 15.0.9, and turns off the one new lint rule that reports anything here. It also adds Node.js 26.15.1 to the holds of the Node version pin, because that release still fails a tool test.",
+            "hash": "02cab3f07df95c209b35e09217cea0c64055fd67"
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "1.0.7",
     "date": "2026-12-17",
     "sections": [

@@ -1,5 +1,54 @@
 [
   {
+    "version": "18.8.0",
+    "date": "2026-12-22",
+    "sections": [
+      {
+        "title": "🎉 Features",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Changes the reusable `publish` workflow to comment on and close each open `publish-failure` issue for the same tags when a later publish succeeds, which the workflow previously left open. (#1425)",
+            "hash": "96f56f3b54c5129c7d7b35decf2adb2838b4c569",
+            "entry": 1
+          },
+          {
+            "description": "Adds the `gh run rerun {run id} --failed` recovery command to the body of the `publish-failure` issue opened by the reusable `publish` workflow. (#1425)",
+            "hash": "96f56f3b54c5129c7d7b35decf2adb2838b4c569",
+            "entry": 2
+          },
+          {
+            "description": "Adds the `RELEASE_KIT_PUBLISH_REPORT` environment variable, which names a path to which a failed `release-kit publish` writes a JSON report of the failure's cause, its error line, and the steps that fix it. (#1427)",
+            "hash": "b7c03227a5951a787618ecc69417b6e9cf0da1b8",
+            "entry": 1
+          }
+        ]
+      },
+      {
+        "title": "🧪 Tests",
+        "audience": "dev",
+        "items": [
+          {
+            "description": "Adds a test that runs each fixture through the published `changelog-overrides.json` schema, compiled by Ajv in strict mode, and through `validateChangelogOverrides`, and asserts that both return the same verdict, except for the reserved audiences `all` and `dev`, which the schema accepts and the loader rejects. (#1418)",
+            "hash": "064bcb945cda36bff9f24397f6e3fec35b6d1b70",
+            "entry": 1
+          }
+        ]
+      },
+      {
+        "title": "📦 Dependencies",
+        "audience": "dev",
+        "items": [
+          {
+            "description": "Upgrade dependencies to their latest compatible versions (#1420)",
+            "body": "Upgrades `@williamthorsen/eslint-config-typescript` to 23.3.0, `codeassembly` to 0.24.0, and nmr's `glob` to 15.0.9, and turns off the one new lint rule that reports anything here. It also adds Node.js 26.15.1 to the holds of the Node version pin, because that release still fails a tool test.",
+            "hash": "02cab3f07df95c209b35e09217cea0c64055fd67"
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "18.7.5",
     "date": "2026-12-15",
     "sections": [

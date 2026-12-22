@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
+## 18.8.0 — 2026-12-22
+
+### 🎉 Features
+
+- Changes the reusable `publish` workflow to comment on and close each open `publish-failure` issue for the same tags when a later publish succeeds, which the workflow previously left open. (#1425)
+- Adds the `gh run rerun {run id} --failed` recovery command to the body of the `publish-failure` issue opened by the reusable `publish` workflow. (#1425)
+- Adds the `RELEASE_KIT_PUBLISH_REPORT` environment variable, which names a path to which a failed `release-kit publish` writes a JSON report of the failure's cause, its error line, and the steps that fix it. (#1427)
+
+### 🧪 Tests
+
+- Adds a test that runs each fixture through the published `changelog-overrides.json` schema, compiled by Ajv in strict mode, and through `validateChangelogOverrides`, and asserts that both return the same verdict, except for the reserved audiences `all` and `dev`, which the schema accepts and the loader rejects. (#1418)
+
+### 📦 Dependencies
+
+- Upgrade dependencies to their latest compatible versions (#1420)
+
+  Upgrades `@williamthorsen/eslint-config-typescript` to 23.3.0, `codeassembly` to 0.24.0, and nmr's `glob` to 15.0.9, and turns off the one new lint rule that reports anything here. It also adds Node.js 26.15.1 to the holds of the Node version pin, because that release still fails a tool test.
+
 ## 18.7.5 — 2026-12-15
 
 ### 📦 Dependencies

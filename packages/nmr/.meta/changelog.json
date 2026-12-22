@@ -1,5 +1,49 @@
 [
   {
+    "version": "2.7.1",
+    "date": "2026-12-22",
+    "sections": [
+      {
+        "title": "🐛 Bug fixes",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Fixes the issue that `nmr upgrade` reported a pass and exited 0 when the host from which taze reads package versions did not answer: `nmr-taze` now sends one request to that host before checking any dependency and, when the host does not answer, exits 1 and names it. (#1421)",
+            "hash": "e22d382aae294ccbf4239b11954d7c83a93dd45a",
+            "entry": 1
+          },
+          {
+            "description": "Fixes the issue that `nmr upgrade` passed when the Node version pin check could not look up Node.js releases or node-build's definitions, which now fails the command once every dependency check has run. (#1421)",
+            "hash": "e22d382aae294ccbf4239b11954d7c83a93dd45a",
+            "entry": 2
+          }
+        ]
+      },
+      {
+        "title": "⚙️ Tooling",
+        "audience": "dev",
+        "items": [
+          {
+            "description": "Adds a `$schema` reference to nmr's `.meta/changelog-overrides.json` that points to the schema published by release-kit, so that editors validate and complete the file's entries. (#1418)",
+            "hash": "064bcb945cda36bff9f24397f6e3fec35b6d1b70",
+            "entry": 2
+          }
+        ]
+      },
+      {
+        "title": "📦 Dependencies",
+        "audience": "dev",
+        "items": [
+          {
+            "description": "Upgrades nmr's `glob` dependency from 15.0.7 to 15.0.9. (#1420)",
+            "hash": "02cab3f07df95c209b35e09217cea0c64055fd67",
+            "entry": 3
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.7.0",
     "date": "2026-12-16",
     "sections": [

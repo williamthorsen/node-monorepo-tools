@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.0.8 — 2026-12-22
+
+### 📦 Dependencies
+
+- Upgrade dependencies to their latest compatible versions (#1420)
+
+  Upgrades `@williamthorsen/eslint-config-typescript` to 23.3.0, `codeassembly` to 0.24.0, and nmr's `glob` to 15.0.9, and turns off the one new lint rule that reports anything here. It also adds Node.js 26.15.1 to the holds of the Node version pin, because that release still fails a tool test.
+
 ## 1.0.7 — 2026-12-17
 
 ### 📦 Dependencies
