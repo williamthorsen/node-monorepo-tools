@@ -13,11 +13,12 @@ name: 'Reusable: Publish'
 # binary is ready before `pnpm exec` invokes it. After publishing, release-kit waits until the registry lists each
 # published version, and fails when one does not appear within its timeout. A dry run previews every publishable package
 # when HEAD does not have any release tags, as on a pull request; both behaviors need a consumer's release-kit to be
-# recent enough to have them. When a publish that is not a dry run fails, the `notify-failure` job opens an issue
-# labelled `publish-failure` in the calling repository, or comments on the open one whose title names the same tags,
-# creating the label when it is missing. The calling workflow must grant `id-token: write`, `contents: read`, and
-# `issues: write` permissions, for a dry run as well; only the notification job holds `issues: write`. A pull request
-# from a fork does not receive `id-token: write`, so a dry run cannot run on one.
+# recent enough to have them. Outside a dry run, the `report-outcome` job opens or updates an issue labelled
+# `publish-failure` in the calling repository when the publish fails, and closes it once a publish of the same tags
+# succeeds; release-kit's `docs/publishing.md`, section "Failure issue", describes its lifecycle. The calling workflow
+# must grant `id-token: write`, `contents: read`, and `issues: write` permissions, for a dry run as well; only the
+# report job holds `issues: write`. A pull request from a fork does not receive `id-token: write`, so a dry run cannot
+# run on one.
 #
 # Consumer prerequisites: a `nodejs` entry in `.tool-versions`, which names the
 # Node.js version to install unless the `node-version` input overrides it, and a

@@ -59,6 +59,12 @@ jobs:
 
 The caller grants the same permissions as a publish caller, which [the workflows README](../../../.github/workflows/README.md) lists; a pull request from a fork does not receive `id-token: write`, so the dry run cannot run on one. A failed dry run does not open a `publish-failure` issue.
 
+### Failure issue
+
+When a publish through the reusable `publish` workflow fails outside a dry run, the workflow opens an issue labelled `publish-failure` in the caller's repository, creating the label when the repository lacks it. The issue links the failed run and gives the command that recovers from it: Fix the cause, then re-run the run's failed jobs with `gh run rerun {run id} --failed`, which publishes the same tags again. A later failure for the same tags comments on the open issue rather than opening another.
+
+The issue closes itself: When a publish of the same tags succeeds, whether through that rerun or through a new run, the workflow comments with the run's link and closes the issue. The workflow identifies the issue by a hidden marker in its body that names the tags, or the commit when the run publishes every release tag on HEAD, and by its title for an issue opened before the marker existed.
+
 ## `release-kit create-github-release`
 
 Creates GitHub Releases from `changelog.json` for tags on HEAD. Independent of `npm publish`: Invoking this command creates Releases for publishable packages whether or not they were published to a registry. Private workspaces are skipped, and a project tag gets a Release (see [Publishability filter](#publishability-filter)).
