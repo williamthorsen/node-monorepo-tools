@@ -65,7 +65,10 @@ export async function waitForRegistryVersions(
     }
 
     if (now() >= deadline) {
-      throw new UserError(describeTimeout(pendingVersions, details));
+      throw new RegistryWaitTimeoutError(
+        describeTimeout(pendingVersions, details),
+        pendingVersions.map(({ spec }) => spec),
+      );
     }
 
     process.stderr.write(
