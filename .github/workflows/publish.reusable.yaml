@@ -13,11 +13,12 @@ name: 'Reusable: Publish'
 # binary is ready before `pnpm exec` invokes it. After publishing, release-kit waits until the registry lists each
 # published version, and fails when one does not appear within its timeout. A dry run previews every publishable package
 # when HEAD does not have any release tags, as on a pull request; both behaviors need a consumer's release-kit to be
-# recent enough to have them. When a publish that is not a dry run fails, the `notify-failure` job opens an issue
-# labelled `publish-failure` in the calling repository, or comments on the open one whose title names the same tags,
-# creating the label when it is missing. The calling workflow must grant `id-token: write`, `contents: read`, and
-# `issues: write` permissions, for a dry run as well; only the notification job holds `issues: write`. A pull request
-# from a fork does not receive `id-token: write`, so a dry run cannot run on one.
+# recent enough to have them. Outside a dry run, the `report-outcome` job opens or updates an issue labelled
+# `publish-failure` in the calling repository when the publish fails, and closes it once a publish of the same tags
+# succeeds; release-kit's `docs/publishing.md`, section "Failure issue", describes its lifecycle. The calling workflow
+# must grant `id-token: write`, `contents: read`, and `issues: write` permissions, for a dry run as well; only the
+# report job holds `issues: write`. A pull request from a fork does not receive `id-token: write`, so a dry run cannot
+# run on one.
 #
 # Consumer prerequisites: a `nodejs` entry in `.tool-versions`, which names the
 # Node.js version to install unless the `node-version` input overrides it, and a
@@ -115,45 +116,42 @@ jobs:
           fi
           pnpm exec release-kit publish "${args[@]}"
 
-  notify-failure:
-    name: Report publish failure
+  report-outcome:
+    name: Report publish outcome
     needs: publish
-    if: ${{ failure() && !inputs.dry-run }}
+    if: ${{ always() && !inputs.dry-run }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       issues: write
 
     steps:
-      - name: Open or update the publish-failure issue
+      - name: Open, update, or close the publish-failure issue
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
+          PUBLISH_RESULT: ${{ needs.publish.result }}
+          RUN_ID: ${{ github.run_id }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}
           SHA: ${{ github.sha }}
           TAGS: ${{ inputs.tags }}
         with:
           script: |
             const label = 'publish-failure';
-            const { RUN_URL: runUrl, SHA: sha, TAGS: tagsInput } = process.env;
+            const { PUBLISH_RESULT: result, RUN_ID: runId, RUN_URL: runUrl, SHA: sha, TAGS: tagsInput } = process.env;
+            if (result !== 'failure' && result !== 'success') {
+              core.info(`The publish job's result is ${result}; leaving publish-failure issues as they are.`);
+              return;
+            }
+
             const tags = (tagsInput ?? '').split(',').map((tag) => tag.trim()).filter((tag) => tag !== '');
+            const key = tags.length > 0 ? tags.join(',') : `commit:${sha}`;
+            const marker = `<!-- publish-failure-key: ${key} -->`;
+            // Issues opened before the marker existed are identified by this title alone.
             const title =
               tags.length > 0 ? `Publish failed: ${tags.join(', ')}` : `Publish failed: release tags on ${sha.slice(0, 7)}`;
 
-            try {
-              await github.rest.issues.getLabel({ ...context.repo, name: label });
-            } catch (error) {
-              if (error.status !== 404) throw error;
-              try {
-                await github.rest.issues.createLabel({
-                  ...context.repo,
-                  name: label,
-                  color: 'b60205',
-                  description: "A release's publish run failed",
-                });
-              } catch (createError) {
-                // A concurrent run that created the label first leaves it in place.
-                if (createError.status !== 422) throw createError;
-              }
+            if (result === 'failure') {
+              await ensureLabel();
             }
 
             const openIssues = await github.paginate(github.rest.issues.listForRepo, {
@@ -162,9 +160,32 @@ jobs:
               labels: label,
               per_page: 100,
             });
-            const existing = openIssues.find((issue) => issue.pull_request === undefined && issue.title === title);
+            const matches = openIssues.filter(
+              (issue) =>
+                issue.pull_request === undefined && (issue.title === title || (issue.body ?? '').includes(marker)),
+            );
 
+            if (result === 'success') {
+              for (const issue of matches) {
+                await github.rest.issues.createComment({
+                  ...context.repo,
+                  issue_number: issue.number,
+                  body: `Published by ${runUrl}.`,
+                });
+                await github.rest.issues.update({
+                  ...context.repo,
+                  issue_number: issue.number,
+                  state: 'closed',
+                  state_reason: 'completed',
+                });
+                core.info(`Closed #${issue.number}: ${issue.title}`);
+              }
+              return;
+            }
+
+            const [existing] = matches;
             if (existing === undefined) {
+              const repository = `${context.repo.owner}/${context.repo.repo}`;
               const { data } = await github.rest.issues.create({
                 ...context.repo,
                 title,
@@ -174,7 +195,15 @@ jobs:
                   '',
                   `Run: ${runUrl}`,
                   '',
-                  'Close this issue once the packages are published.',
+                  'To recover, fix the cause of the failure, then re-run the failed jobs:',
+                  '',
+                  '```sh',
+                  `gh run rerun ${runId} --failed --repo ${repository}`,
+                  '```',
+                  '',
+                  'This issue closes once a publish of the same tags succeeds.',
+                  '',
+                  marker,
                 ].join('\n'),
               });
               core.info(`Opened #${data.number}: ${title}`);
@@ -184,5 +213,25 @@ jobs:
                 issue_number: existing.number,
                 body: `Publish failed again: ${runUrl}`,
               });
-              core.info(`Commented on #${existing.number}: ${title}`);
+              core.info(`Commented on #${existing.number}: ${existing.title}`);
+            }
+
+            /** Creates the label when the repository does not have it. */
+            async function ensureLabel() {
+              try {
+                await github.rest.issues.getLabel({ ...context.repo, name: label });
+              } catch (error) {
+                if (error.status !== 404) throw error;
+                try {
+                  await github.rest.issues.createLabel({
+                    ...context.repo,
+                    name: label,
+                    color: 'b60205',
+                    description: "A release's publish run failed",
+                  });
+                } catch (createError) {
+                  // A concurrent run that created the label first leaves it in place.
+                  if (createError.status !== 422) throw createError;
+                }
+              }
             }
