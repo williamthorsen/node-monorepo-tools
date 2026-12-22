@@ -26,7 +26,8 @@ vi.mock(import('../writePublishFailureReport.ts'), () => ({
   writePublishFailureReport: mockWritePublishFailureReport,
 }));
 
-// Packing from a clean checkout needs an installable repo, which these fixtures are not; the check is covered on its own.
+// Packing from a clean checkout needs an installable repo, which these fixtures are not; the check is covered on its
+// own.
 // Reading READMEs needs the file system, which these tests mock; the check is covered on its own.
 vi.mock(import('../assertReadmesFitNpm.ts'), () => ({
   assertReadmesFitNpm: vi.fn(),

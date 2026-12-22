@@ -30,7 +30,9 @@ export interface PublishFailureContext {
 
 export type PublishFailureCause = 'oidc-trust' | 'package-not-on-registry' | 'registry-wait-timeout' | 'unknown';
 
-/** The diagnosis that `release-kit publish` writes to `RELEASE_KIT_PUBLISH_REPORT`, which the publish workflow reads. */
+/**
+ * The diagnosis that `release-kit publish` writes to `RELEASE_KIT_PUBLISH_REPORT`, which the publish workflow reads.
+ */
 export interface PublishFailureReport {
   reportVersion: 1;
   cause: PublishFailureCause;
