@@ -13,5 +13,6 @@ export type FakePackageManagerCli = {
 export function makeFakePackageManagerCli(overrides: Partial<PackageManagerCli> = {}): FakePackageManagerCli {
   return {
     publish: vi.fn(overrides.publish ?? (() => {})),
+    publishCapturing: vi.fn(overrides.publishCapturing ?? (() => Promise.resolve())),
   };
 }

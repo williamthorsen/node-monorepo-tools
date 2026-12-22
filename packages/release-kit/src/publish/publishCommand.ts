@@ -109,7 +109,7 @@ export async function publishCommand({
       }
 
       try {
-        publishPackage(resolvedTag, packageManager, { isDryRun, shouldGenerateProvenance });
+        await publishPackage(resolvedTag, packageManager, { isDryRun, shouldGenerateProvenance });
         publishedTags.push(resolvedTag.tag);
         publishedWorkspacePaths.push(resolvedTag.workspacePath);
       } finally {
