@@ -2,7 +2,7 @@ import { createCli } from '@williamthorsen/nmr-core/cli';
 
 import { commitCommand } from '../prepare/commitCommand.ts';
 import { prepareCommand } from '../prepare/prepareCommand.ts';
-import { publishCommand } from '../publish/publishCommand.ts';
+import { PUBLISH_REPORT_ENV_VAR, publishCommand } from '../publish/publishCommand.ts';
 import { REGISTRY_WAIT_TIMEOUT_MS } from '../publish/waitForRegistryVersions.ts';
 import { pushCommand } from '../push/pushCommand.ts';
 import { createGithubReleaseCommand } from '../release-notes/createGithubReleaseCommand.ts';
@@ -142,6 +142,9 @@ export const publish = defineCommand({
       description: 'Generate a provenance statement (requires OIDC; not supported by classic yarn)',
     },
   },
+  epilog: `Environment:
+  ${PUBLISH_REPORT_ENV_VAR}
+      Path to which a failed publish writes a JSON diagnosis of its cause and remedy.`,
   run: ({ flags, context }) =>
     runReportingFailures(context.styles, async () => {
       enterRepoRoot();
