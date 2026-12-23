@@ -43,7 +43,7 @@
     "@williamthorsen/toolbelt.testing": "catalog:",
     "@williamthorsen/toolbelt.vitest": "catalog:",
     "@williamthorsen/tsconfig": "0.14.1",
-    "codeassembly": "0.24.0",
+    "codeassembly": "0.26.0",
     "eslint": "10.17.0",
     "lefthook": "2.3.3",
     "prettier": "catalog:",
