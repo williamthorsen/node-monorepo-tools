@@ -419,5 +419,26 @@ describe(validateConfig, () => {
         "workspaces[0].versionReferences[1]: duplicate reference (file='./.github/workflows/checks.yaml', prefix='@scope/core@')",
       ]);
     });
+
+    it('rejects a prefix that two declarations give one file, and prefixes of one file that overlap', () => {
+      const { errors } = validateConfig({
+        releases: {
+          core: { path: 'packages/core', versionReferences: [reference] },
+          cli: {
+            path: 'packages/cli',
+            versionReferences: [
+              { file: './.github/workflows/checks.yaml', prefix: '@scope/core@' },
+              { file: '.github/workflows/checks.yaml', prefix: 'core@' },
+            ],
+          },
+        },
+      });
+
+      expect(errors).toStrictEqual([
+        "releases.cli.versionReferences[0]: prefix '@scope/core@' for './.github/workflows/checks.yaml' is also declared by releases.core.versionReferences[0]",
+        "releases.cli.versionReferences[1]: prefix 'core@' for '.github/workflows/checks.yaml' overlaps prefix '@scope/core@' of releases.core.versionReferences[0]",
+        "releases.cli.versionReferences[1]: prefix 'core@' for '.github/workflows/checks.yaml' overlaps prefix '@scope/core@' of releases.cli.versionReferences[0]",
+      ]);
+    });
   });
 });

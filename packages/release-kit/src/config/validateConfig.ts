@@ -161,12 +161,13 @@ function detectRetiredVsLegacyCollisions(config: ReleaseKitConfig, errors: strin
 
 /**
  * Appends per-entry errors for a `versionReferences` entry whose `file` is not a repo-relative POSIX path (absolute, or
- * containing a backslash or a `..` segment), and for a `{ file, prefix }` pair that repeats one earlier in the same
- * declaration.
+ * containing a backslash or a `..` segment), and, comparing every declaration's references by normalized file, for a
+ * prefix that an earlier entry declares for the same file and for a prefix that ends with another prefix of the file,
+ * whose rewrite would re-match the other's.
  */
 function detectVersionReferenceProblems(config: ReleaseKitConfig, errors: string[]): void {
+  const earlierByFile = new Map<string, Array<{ label: string; entryLabel: string; prefix: string }>>();
   for (const { label, versionReferences } of listVersionReferenceDeclarations(config)) {
-    const seenKeys = new Set<string>();
     for (const [entryIndex, reference] of versionReferences.entries()) {
       const entryLabel = `${label}.versionReferences[${entryIndex}]`;
       const pathProblem = describeReferencePathProblem(reference.file);
@@ -174,12 +175,23 @@ function detectVersionReferenceProblems(config: ReleaseKitConfig, errors: string
         errors.push(`${entryLabel}: file '${reference.file}' ${pathProblem}`);
         continue;
       }
-      // Null-byte separator: Neither a path nor a prefix written in a config contains `\0`.
-      const key = `${normalizeWorkspacePath(reference.file)}\0${reference.prefix}`;
-      if (seenKeys.has(key)) {
-        errors.push(`${entryLabel}: duplicate reference (file='${reference.file}', prefix='${reference.prefix}')`);
+      const file = normalizeWorkspacePath(reference.file);
+      const earlierReferences = earlierByFile.get(file) ?? [];
+      for (const earlier of earlierReferences) {
+        if (earlier.prefix === reference.prefix) {
+          errors.push(
+            earlier.label === label
+              ? `${entryLabel}: duplicate reference (file='${reference.file}', prefix='${reference.prefix}')`
+              : `${entryLabel}: prefix '${reference.prefix}' for '${reference.file}' is also declared by ${earlier.entryLabel}`,
+          );
+        } else if (earlier.prefix.endsWith(reference.prefix) || reference.prefix.endsWith(earlier.prefix)) {
+          errors.push(
+            `${entryLabel}: prefix '${reference.prefix}' for '${reference.file}' overlaps prefix '${earlier.prefix}' of ${earlier.entryLabel}`,
+          );
+        }
       }
-      seenKeys.add(key);
+      earlierReferences.push({ label, entryLabel, prefix: reference.prefix });
+      earlierByFile.set(file, earlierReferences);
     }
   }
 }

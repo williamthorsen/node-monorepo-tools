@@ -146,12 +146,11 @@ A reference is `prefix` followed by a semver, with any prerelease and build segm
 
 - doesn't exist or can't be read;
 - doesn't contain a reference with its prefix;
-- is a file that the release already writes, such as the target's `package.json` or `CHANGELOG.md`;
-- has the same prefix declared by two targets, or two prefixes of which one ends with the other.
+- is a file that the release already writes, such as the target's `package.json` or the root `package.json` that a composite release bumps.
 
 A file whose references already pin the new version passes, and `prepare` leaves it unchanged. [`formatCommand`](#releasekitconfig-reference) doesn't run on the rewritten files, because a rewrite changes only the version text.
 
-The config is rejected when a `file` is absolute, contains a backslash or a `..` segment, or repeats a `{ file, prefix }` pair of the same declaration.
+The config is rejected when a `file` is absolute or contains a backslash or a `..` segment, and when one file, across every declaration, has a prefix declared twice or two prefixes of which one ends with the other.
 
 ## `RetiredPackage`
 
