@@ -76,3 +76,20 @@ export function formatPreviewFiles(
     }
   }
 }
+
+/** Appends a line per declared file whose version references the release rewrites. */
+export function formatRewrittenFiles(
+  lines: string[],
+  release: Pick<ReleasedPackageResult, 'rewrittenFiles'>,
+  isDryRun: boolean,
+  indent = '',
+): void {
+  const rewrittenFiles = release.rewrittenFiles ?? [];
+  for (const file of rewrittenFiles) {
+    if (isDryRun) {
+      lines.push(dim(`${indent}  [dry-run] Would rewrite the version references in ${file}`));
+    } else {
+      lines.push(dim(`${indent}  Rewrote the version references in ${file}`));
+    }
+  }
+}
