@@ -3,6 +3,7 @@ import type { CheckOutcome, RdyChecklist, SkipResult } from 'readyup';
 import { isRecord } from 'readyup/check-utils';
 
 import { loadRootConfig } from '../../src/config.ts';
+import { readRunnerSelection, type RunnerSelection, type SelfHostedSelection } from '../../src/runner-selection.ts';
 import { findTestFiles } from '../../src/tiers.ts';
 import {
   describeGhFailure,
@@ -22,7 +23,6 @@ import {
   type SelfHostedJob,
 } from './github.ts';
 import { formatPaths } from './repo-files.ts';
-import { readRunnerSelection, type RunnerSelection, type SelfHostedSelection } from '../../src/runner-selection.ts';
 
 /** A repo's runner-related state on GitHub, as `gh` reports it. */
 export interface GitHubFacts {

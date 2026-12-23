@@ -46,6 +46,15 @@ function classifyLabels(labels: string[]): RunnerSelection {
   return labels.every((label) => isHostedLabel(label)) ? { kind: 'hosted', labels } : { kind: 'self-hosted', labels };
 }
 
+/** Parses JSON text, returning undefined when it does not parse. */
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
 /** Returns the labels of a JSON label or label array, or undefined when it is not one or names an empty label. */
 function readJsonLabels(value: unknown): string[] | undefined {
   const labels: unknown[] = Array.isArray(value) ? value : [value];
@@ -67,15 +76,6 @@ function readJsonSelection(parsed: unknown): RunnerSelection | undefined {
   if (labels === undefined) return undefined;
   if (group !== undefined) return { kind: 'self-hosted', labels, group };
   return labels.length === 0 ? undefined : classifyLabels(labels);
-}
-
-/** Parses JSON text, returning undefined when it does not parse. */
-function parseJson(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return undefined;
-  }
 }
 
 // endregion | Helpers

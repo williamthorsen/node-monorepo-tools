@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import type { GhResult, OnlineRunner } from '../../.readyup/lib/github.ts';
-import type { RunnerSelection } from '../runner-selection.ts';
 import {
   describeReadinessSkip,
   describeRecommendationSkip,
@@ -13,6 +12,7 @@ import {
   recommendSelfHostedRunner,
   selfHostedRunnerCanRunCi,
 } from '../../.readyup/lib/self-hosted-runner.ts';
+import type { RunnerSelection } from '../runner-selection.ts';
 import { buildRepo } from '../test-utils/fixture-repo.ts';
 import { getDetail } from '../test-utils/getDetail.ts';
 

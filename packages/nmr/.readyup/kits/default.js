@@ -9273,6 +9273,51 @@ function formatSelfReferenceRemedy(options) {
   return selfReference === "sole" ? "Delete the entry." : `Delete the re-invocation: \`${key}\` runs the steps beside it.`;
 }
 
+// src/runner-selection.ts
+var HOSTED_LABEL_PATTERN = /^(?:macos|ubuntu|windows)-/i;
+function isHostedLabel(label) {
+  return HOSTED_LABEL_PATTERN.test(label);
+}
+function readRunnerSelection(value) {
+  const trimmed = value?.trim() ?? "";
+  if (trimmed === "") return { kind: "unset" };
+  if (!/^[[{"]/.test(trimmed)) return classifyLabels([trimmed]);
+  const parsed = parseJson(trimmed);
+  if (parsed === void 0) return { kind: "invalid", problem: `opens with ${trimmed.charAt(0)} but is not JSON` };
+  return readJsonSelection(parsed) ?? {
+    kind: "invalid",
+    problem: "is JSON but does not name runner labels or a runner group"
+  };
+}
+function classifyLabels(labels) {
+  return labels.every((label) => isHostedLabel(label)) ? { kind: "hosted", labels } : { kind: "self-hosted", labels };
+}
+function parseJson(text) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return void 0;
+  }
+}
+function readJsonLabels(value) {
+  const labels = Array.isArray(value) ? value : [value];
+  if (labels.length === 0) return void 0;
+  return labels.every((label) => typeof label === "string" && label !== "") ? labels : void 0;
+}
+function readJsonSelection(parsed) {
+  if (!isRecord2(parsed)) {
+    const labels2 = readJsonLabels(parsed);
+    return labels2 === void 0 ? void 0 : classifyLabels(labels2);
+  }
+  const { group } = parsed;
+  if (group !== void 0 && (typeof group !== "string" || group === "")) return void 0;
+  const isEmptyArray = Array.isArray(parsed["labels"]) && parsed["labels"].length === 0;
+  const labels = parsed["labels"] === void 0 || isEmptyArray ? [] : readJsonLabels(parsed["labels"]);
+  if (labels === void 0) return void 0;
+  if (group !== void 0) return { kind: "self-hosted", labels, group };
+  return labels.length === 0 ? void 0 : classifyLabels(labels);
+}
+
 // src/tiers.ts
 import { readdirSync as readdirSync2 } from "node:fs";
 import path8 from "node:path";
@@ -9411,7 +9456,7 @@ function findImageIncompatibleSteps(workflows) {
 function isNotFound(result) {
   return /HTTP 404/.test(result.stderr);
 }
-function parseJson(text) {
+function parseJson2(text) {
   try {
     return JSON.parse(text);
   } catch {
@@ -9438,7 +9483,7 @@ function readOnlineRunners(response) {
 async function readOrganizationValue(nameWithOwner, cwd, runGh) {
   const result = await runGh(["api", `repos/${nameWithOwner}/actions/organization-variables`], cwd);
   if (!result.ok) return void 0;
-  const response = parseJson(result.stdout);
+  const response = parseJson2(result.stdout);
   if (!isRecord4(response) || !Array.isArray(response["variables"])) return void 0;
   const variable = response["variables"].find(
     (entry) => isRecord4(entry) && entry["name"] === "CI_RUNS_ON"
@@ -9524,51 +9569,6 @@ function readInstalledPrograms(step) {
   return installsNode ? ["pnpm", "node"] : ["pnpm"];
 }
 
-// src/runner-selection.ts
-var HOSTED_LABEL_PATTERN = /^(?:macos|ubuntu|windows)-/i;
-function isHostedLabel(label) {
-  return HOSTED_LABEL_PATTERN.test(label);
-}
-function readRunnerSelection(value) {
-  const trimmed = value?.trim() ?? "";
-  if (trimmed === "") return { kind: "unset" };
-  if (!/^[[{"]/.test(trimmed)) return classifyLabels([trimmed]);
-  const parsed = parseJson2(trimmed);
-  if (parsed === void 0) return { kind: "invalid", problem: `opens with ${trimmed.charAt(0)} but is not JSON` };
-  return readJsonSelection(parsed) ?? {
-    kind: "invalid",
-    problem: "is JSON but does not name runner labels or a runner group"
-  };
-}
-function classifyLabels(labels) {
-  return labels.every((label) => isHostedLabel(label)) ? { kind: "hosted", labels } : { kind: "self-hosted", labels };
-}
-function readJsonLabels(value) {
-  const labels = Array.isArray(value) ? value : [value];
-  if (labels.length === 0) return void 0;
-  return labels.every((label) => typeof label === "string" && label !== "") ? labels : void 0;
-}
-function readJsonSelection(parsed) {
-  if (!isRecord2(parsed)) {
-    const labels2 = readJsonLabels(parsed);
-    return labels2 === void 0 ? void 0 : classifyLabels(labels2);
-  }
-  const { group } = parsed;
-  if (group !== void 0 && (typeof group !== "string" || group === "")) return void 0;
-  const isEmptyArray = Array.isArray(parsed["labels"]) && parsed["labels"].length === 0;
-  const labels = parsed["labels"] === void 0 || isEmptyArray ? [] : readJsonLabels(parsed["labels"]);
-  if (labels === void 0) return void 0;
-  if (group !== void 0) return { kind: "self-hosted", labels, group };
-  return labels.length === 0 ? void 0 : classifyLabels(labels);
-}
-function parseJson2(text) {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return void 0;
-  }
-}
-
 // .readyup/lib/self-hosted-runner.ts
 var RECENT_RUN_LIMIT = 10;
 var statusByCwd = /* @__PURE__ */ new Map();
@@ -9639,7 +9639,7 @@ function findSelfHostedRunnerFailures(facts, selection, cwd) {
 async function readGitHubFacts(cwd, runGh = runGhCommand) {
   const repo = await runGh(["repo", "view", "--json", "nameWithOwner,visibility"], cwd);
   if (!repo.ok) return { skip: describeGhFailure(repo, "cannot resolve this repo on GitHub") };
-  const repoView = parseJson(repo.stdout);
+  const repoView = parseJson2(repo.stdout);
   if (!isRecord5(repoView) || typeof repoView["nameWithOwner"] !== "string") {
     return { skip: "gh repo view returned an unexpected shape" };
   }
@@ -9654,12 +9654,12 @@ async function readGitHubFacts(cwd, runGh = runGhCommand) {
   if (!repoVariable.ok && !isNotFound(repoVariable)) {
     return { skip: describeGhFailure(repoVariable, `cannot read the CI_RUNS_ON variable of ${nameWithOwner}`) };
   }
-  const repoValue = repoVariable.ok ? readVariableValue(parseJson(repoVariable.stdout)) : void 0;
+  const repoValue = repoVariable.ok ? readVariableValue(parseJson2(repoVariable.stdout)) : void 0;
   const ciRunsOn = repoValue ?? await readOrganizationValue(nameWithOwner, cwd, runGh);
   const facts = {
     nameWithOwner,
     isPrivate: repoView["visibility"] !== "PUBLIC",
-    onlineRunners: readOnlineRunners(parseJson(runners.stdout)),
+    onlineRunners: readOnlineRunners(parseJson2(runners.stdout)),
     recentSelfHostedJobs: [],
     ciRunsOn
   };
@@ -9774,12 +9774,12 @@ async function readRecentSelfHostedJobs(nameWithOwner, selection, cwd, runGh) {
     cwd
   );
   if (!runs.ok) return [];
-  const runIds = readRunIds(parseJson(runs.stdout)).slice(0, RECENT_RUN_LIMIT);
+  const runIds = readRunIds(parseJson2(runs.stdout)).slice(0, RECENT_RUN_LIMIT);
   const jobs = [];
   for (const runId of runIds) {
     const response = await runGh(["api", `repos/${nameWithOwner}/actions/runs/${runId}/jobs?per_page=100`], cwd);
     if (!response.ok) continue;
-    jobs.push(...readSelfHostedJobs(parseJson(response.stdout)));
+    jobs.push(...readSelfHostedJobs(parseJson2(response.stdout)));
     if (jobs.some((job) => isJobInSelection(job, selection))) break;
   }
   return jobs;
