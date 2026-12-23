@@ -1,8 +1,9 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
+import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { debuglog, promisify } from 'node:util';
-import { gunzip as gunzipCallback, gzip as gzipCallback } from 'node:zlib';
+import { gunzip as gunzipCallback, gzip as gzipCallback, gzipSync } from 'node:zlib';
 
 import { writeAtomic } from '@williamthorsen/toolbelt.filesystem/candidate';
 
@@ -41,11 +42,16 @@ export interface PackumentFetchOptions {
   log?: (message: string) => void;
 }
 
-/** A `fetch` that revalidates cached packuments, and a way to wait for the entries that it is still writing. */
+/** A `fetch` that revalidates cached packuments, and ways to finish the entries that it is still writing. */
 export interface PackumentFetch {
   fetch: typeof fetch;
   /** Resolves once every pending entry write has settled, whether or not it succeeded. */
   flush: () => Promise<void>;
+  /**
+   * Writes every entry whose background write has not finished, synchronously, for a process that is exiting: taze
+   * ends with `process.exit()`, which abandons pending I/O.
+   */
+  flushSync: () => void;
 }
 
 /**
@@ -58,6 +64,7 @@ export function createPackumentFetch(options: PackumentFetchOptions): PackumentF
   const { cacheDir, fetch: send, force } = options;
   const log = options.log ?? debuglog(DEBUG_SECTION);
   const pending = new Set<Promise<void>>();
+  const unwritten = new Map<string, { body: Uint8Array; header: EntryHeader }>();
 
   /** Stores a `200` that has an ETag, returning a response that replays its buffered body. */
   async function store(url: string, entryPath: string, response: Response): Promise<Response> {
@@ -81,11 +88,15 @@ export function createPackumentFetch(options: PackumentFetchOptions): PackumentF
 
   /** Writes an entry, logging the outcome rather than throwing. */
   async function recordEntry(url: string, entryPath: string, etag: string, body: Uint8Array): Promise<void> {
+    const entry = { body, header: { etag, url, version: ENTRY_VERSION } };
+    unwritten.set(entryPath, entry);
     try {
-      await writeEntry(entryPath, { etag, url, version: ENTRY_VERSION }, body);
+      await writeEntry(entryPath, entry.header, body);
       log(`stored ${url}`);
     } catch (error: unknown) {
       log(`cache error ${url}: ${String(error)}`);
+    } finally {
+      if (unwritten.get(entryPath) === entry) unwritten.delete(entryPath);
     }
   }
 
@@ -129,6 +140,17 @@ export function createPackumentFetch(options: PackumentFetchOptions): PackumentF
     fetch: cachedFetch,
     flush: async () => {
       await Promise.allSettled(pending);
+    },
+    flushSync: () => {
+      for (const [entryPath, entry] of unwritten) {
+        try {
+          writeEntrySync(entryPath, entry.header, entry.body);
+          log(`stored ${entry.header.url}`);
+        } catch (error: unknown) {
+          log(`cache error ${entry.header.url}: ${String(error)}`);
+        }
+      }
+      unwritten.clear();
     },
   };
 }
@@ -228,10 +250,29 @@ async function removeEntry(entryPath: string): Promise<void> {
   }
 }
 
+/** Returns an entry's stored form: its header line, then its compressed body. */
+function serializeEntry(header: EntryHeader, compressed: Uint8Array): Buffer {
+  return Buffer.concat([Buffer.from(`${JSON.stringify(header)}\n`), compressed]);
+}
+
 /** Writes an entry atomically: its header line, then its gzip-compressed body. */
 async function writeEntry(entryPath: string, header: EntryHeader, body: Uint8Array): Promise<void> {
   const compressed = await gzip(body);
-  await writeAtomic(entryPath, Buffer.concat([Buffer.from(`${JSON.stringify(header)}\n`), compressed]));
+  await writeAtomic(entryPath, serializeEntry(header, compressed));
+}
+
+/** Writes an entry atomically and synchronously, by the same temporary-file rename that `writeAtomic` makes. */
+function writeEntrySync(entryPath: string, header: EntryHeader, body: Uint8Array): void {
+  const dir = path.dirname(entryPath);
+  const tempPath = path.join(dir, `.${path.basename(entryPath)}.${randomBytes(8).toString('hex')}.tmp`);
+  mkdirSync(dir, { recursive: true });
+  try {
+    writeFileSync(tempPath, serializeEntry(header, gzipSync(body)));
+    renameSync(tempPath, entryPath);
+  } catch (error: unknown) {
+    rmSync(tempPath, { force: true });
+    throw error;
+  }
 }
 
 // endregion | Helpers

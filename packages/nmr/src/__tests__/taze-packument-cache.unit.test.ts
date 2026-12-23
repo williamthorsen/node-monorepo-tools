@@ -167,6 +167,19 @@ describe(createPackumentFetch, () => {
     expect(registry.ifNoneMatch).toStrictEqual([null, null, '"v1"']);
   });
 
+  it('writes an unfinished entry synchronously for an exiting process', async () => {
+    const cacheDir = createCacheDir();
+    const registry = createRegistry();
+    const cache = createPackumentFetch({ cacheDir, fetch: registry.fetch, force: false });
+
+    await cache.fetch(PACKUMENT_URL, PACKUMENT_INIT);
+    cache.flushSync();
+    await createPackumentFetch({ cacheDir, fetch: registry.fetch, force: false }).fetch(PACKUMENT_URL, PACKUMENT_INIT);
+    await cache.flush();
+
+    expect(registry.ifNoneMatch).toStrictEqual([null, '"v1"']);
+  });
+
   it('never reads a partly written entry while another run replaces it', async () => {
     const cacheDir = createCacheDir();
     const messages: string[] = [];
