@@ -174,8 +174,16 @@ const ROOT_CHAINS: readonly ChainRow[] = [
     chain: 'eslint --fix .',
   },
   {
+    command: 'lint:actionlint',
+    chain: 'nmr-actionlint',
+  },
+  {
     command: 'lint:check',
     chain: 'eslint .',
+  },
+  {
+    command: 'lint:runners',
+    chain: 'nmr-lint-runners',
   },
   {
     command: 'lint:shell',
@@ -187,7 +195,8 @@ const ROOT_CHAINS: readonly ChainRow[] = [
   },
   {
     command: 'lint:workflows',
-    chain: 'nmr-actionlint',
+    chain: 'nmr lint:actionlint && nmr lint:runners',
+    workspaceRootChain: 'nmr -w lint:actionlint && nmr -w lint:runners',
   },
   {
     command: 'prepush',

@@ -118,8 +118,10 @@ describe(getDefaultRootScripts, () => {
       'fix:check': ['fmt:check', 'lint:check'],
       fmt: 'nmr-fmt --write',
       'fmt:check': 'nmr-fmt --check',
+      'lint:actionlint': 'nmr-actionlint',
+      'lint:runners': 'nmr-lint-runners',
       'lint:shell': 'nmr-shellcheck',
-      'lint:workflows': 'nmr-actionlint',
+      'lint:workflows': ['lint:actionlint', 'lint:runners'],
       'report-overrides': 'nmr-report-overrides',
       'root:check': [
         { run: 'root:typecheck', shouldDeclineArguments: true },

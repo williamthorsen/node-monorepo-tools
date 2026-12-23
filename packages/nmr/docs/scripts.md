@@ -222,11 +222,26 @@ The run never enters a package, so per-package `lint:pre` and `lint:post` hooks 
 
 ### Workflow lint
 
-`lint:workflows`, a root command, lints the GitHub Actions workflows under `.github/workflows/` with [actionlint](https://github.com/rhysd/actionlint), including its shellcheck pass over every `run:` block, and fails on any finding. A repo without `.github/workflows/` passes. The command runs `nmr-actionlint`, which forwards trailing arguments to actionlint, so `nmr lint:workflows .github/workflows/ci.yaml` lints that file alone; inside `check`, `check:strict`, and `root:check`, the step declines them.
+`lint:workflows`, a root command, lints the GitHub Actions workflows under `.github/workflows/` and fails on any finding. It is a composite of two root commands, `lint:actionlint` and [`lint:runners`](#hosted-runners), and passes its trailing arguments to both, so `nmr lint:workflows .github/workflows/ci.yaml` lints that file alone; inside `check`, `check:strict`, and `root:check`, the step declines them. A repo without `.github/workflows/` passes.
+
+`lint:actionlint` runs `nmr-actionlint`, which lints the workflows with [actionlint](https://github.com/rhysd/actionlint), including its shellcheck pass over every `run:` block, and forwards trailing arguments to actionlint: An actionlint flag goes to `nmr lint:actionlint`, because `lint:runners` rejects it.
 
 The result does not depend on what the machine has installed. nmr pins actionlint 1.7.12 and shellcheck 0.11.0, downloads each from its upstream GitHub release on first use, verifies it against the SHA-256 recorded in nmr, and caches it once per machine under `$XDG_CACHE_HOME/nmr/tools/`, or `~/.cache/nmr/tools/` when `XDG_CACHE_HOME` is unset or not absolute, so that every worktree on the machine shares one copy. A run first looks in that cache and then in `node_modules/.cache/nmr-tools/` at the monorepo root. When the tool is in neither, the run installs it into the machine cache, or into the monorepo-root cache when the machine cache cannot be written, as in a sandbox that confines writes to the worktree. The first run on a machine therefore needs access to `github.com`, and a failed download or a checksum mismatch fails the command. The pyflakes integration is off. The pins move only with a release of nmr.
 
 The supported platforms are macOS and Linux on x64 and arm64; on any other, the command fails and names the platform. actionlint reads its own configuration from `.github/actionlint.yaml`, through which a repo can ignore a finding.
+
+#### Hosted runners
+
+`lint:runners` runs `nmr-lint-runners`, which fails on each workflow job that runs on a GitHub-hosted runner, a label that starts with `ubuntu-`, `macos-`, or `windows-`, because such a job spends paid hosted-runner minutes in a private repo. It reads the labels that a job's `runs-on` names directly, through a `matrix` value, through the default of a `workflow_call` input, or as string literals in an expression, and it fails on a call to a reusable workflow whose `with:` passes a value that selects only hosted labels. A selection that includes a self-hosted label, a runner group, an expression that references `vars.CI_RUNS_ON`, and an expression that does not resolve to literals all pass. The [runner selection](https://github.com/williamthorsen/node-monorepo-tools/blob/main/.github/workflows/README.md#runner-selection) of nmr's reusable workflows shows the expression that selects `CI_RUNS_ON` and falls back to `ubuntu-latest` while the variable is unset, as it must stay in a public repo. Trailing arguments name the workflow files to check, in place of every file under `.github/workflows/`.
+
+A job that must run on a hosted runner takes a directive on the line directly above its `runs-on`, or above the `with:` input, that names the rule and gives the reason after `--`:
+
+```yaml
+    # nmr-disable-next-line hosted-runner -- npm generates provenance only on GitHub-hosted runners
+    runs-on: ubuntu-latest
+```
+
+A directive that does not give a reason, or that names another rule, is itself a finding and exempts nothing.
 
 ### Shell lint
 

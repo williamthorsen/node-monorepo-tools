@@ -7701,10 +7701,12 @@ function buildRootScripts(workspaceGlobs) {
     fmt: "nmr-fmt --write",
     "fmt:check": "nmr-fmt --check",
     lint: "eslint --fix .",
+    "lint:actionlint": "nmr-actionlint",
     "lint:check": "eslint .",
+    "lint:runners": "nmr-lint-runners",
     "lint:shell": "nmr-shellcheck",
     "lint:strict": "strict-lint",
-    "lint:workflows": "nmr-actionlint",
+    "lint:workflows": ["lint:actionlint", "lint:runners"],
     // The audit takes seconds and `ci` takes minutes, so the cheap gate fails first. The audit reads the
     // dependency tree, and an argument narrowing the code under test does not say anything about that tree.
     prepush: [{ run: "audit", shouldDeclineArguments: true }, "ci"],
@@ -8032,7 +8034,7 @@ function readRootScripts(cwd) {
 }
 
 // .readyup/lib/self-hosted-runner.ts
-import { isRecord as isRecord6 } from "readyup/check-utils";
+import { isRecord as isRecord5 } from "readyup/check-utils";
 
 // src/config.ts
 import { existsSync as existsSync3 } from "node:fs";
@@ -9271,6 +9273,51 @@ function formatSelfReferenceRemedy(options) {
   return selfReference === "sole" ? "Delete the entry." : `Delete the re-invocation: \`${key}\` runs the steps beside it.`;
 }
 
+// src/runner-selection.ts
+var HOSTED_LABEL_PATTERN = /^(?:macos|ubuntu|windows)-/i;
+function isHostedLabel(label) {
+  return HOSTED_LABEL_PATTERN.test(label);
+}
+function readRunnerSelection(value) {
+  const trimmed = value?.trim() ?? "";
+  if (trimmed === "") return { kind: "unset" };
+  if (!/^[[{"]/.test(trimmed)) return classifyLabels([trimmed]);
+  const parsed = parseJson(trimmed);
+  if (parsed === void 0) return { kind: "invalid", problem: `opens with ${trimmed.charAt(0)} but is not JSON` };
+  return readJsonSelection(parsed) ?? {
+    kind: "invalid",
+    problem: "is JSON but does not name runner labels or a runner group"
+  };
+}
+function classifyLabels(labels) {
+  return labels.every((label) => isHostedLabel(label)) ? { kind: "hosted", labels } : { kind: "self-hosted", labels };
+}
+function parseJson(text) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return void 0;
+  }
+}
+function readJsonLabels(value) {
+  const labels = Array.isArray(value) ? value : [value];
+  if (labels.length === 0) return void 0;
+  return labels.every((label) => typeof label === "string" && label !== "") ? labels : void 0;
+}
+function readJsonSelection(parsed) {
+  if (!isRecord2(parsed)) {
+    const labels2 = readJsonLabels(parsed);
+    return labels2 === void 0 ? void 0 : classifyLabels(labels2);
+  }
+  const { group } = parsed;
+  if (group !== void 0 && (typeof group !== "string" || group === "")) return void 0;
+  const isEmptyArray = Array.isArray(parsed["labels"]) && parsed["labels"].length === 0;
+  const labels = parsed["labels"] === void 0 || isEmptyArray ? [] : readJsonLabels(parsed["labels"]);
+  if (labels === void 0) return void 0;
+  if (group !== void 0) return { kind: "self-hosted", labels, group };
+  return labels.length === 0 ? void 0 : classifyLabels(labels);
+}
+
 // src/tiers.ts
 import { readdirSync as readdirSync2 } from "node:fs";
 import path8 from "node:path";
@@ -9409,7 +9456,7 @@ function findImageIncompatibleSteps(workflows) {
 function isNotFound(result) {
   return /HTTP 404/.test(result.stderr);
 }
-function parseJson(text) {
+function parseJson2(text) {
   try {
     return JSON.parse(text);
   } catch {
@@ -9436,7 +9483,7 @@ function readOnlineRunners(response) {
 async function readOrganizationValue(nameWithOwner, cwd, runGh) {
   const result = await runGh(["api", `repos/${nameWithOwner}/actions/organization-variables`], cwd);
   if (!result.ok) return void 0;
-  const response = parseJson(result.stdout);
+  const response = parseJson2(result.stdout);
   if (!isRecord4(response) || !Array.isArray(response["variables"])) return void 0;
   const variable = response["variables"].find(
     (entry) => isRecord4(entry) && entry["name"] === "CI_RUNS_ON"
@@ -9522,42 +9569,6 @@ function readInstalledPrograms(step) {
   return installsNode ? ["pnpm", "node"] : ["pnpm"];
 }
 
-// .readyup/lib/runner-selection.ts
-import { isRecord as isRecord5 } from "readyup/check-utils";
-var HOSTED_LABEL_PATTERN = /^(?:macos|ubuntu|windows)-/i;
-function readRunnerSelection(value) {
-  const trimmed = value?.trim() ?? "";
-  if (trimmed === "") return { kind: "unset" };
-  if (!/^[[{"]/.test(trimmed)) return classifyLabels([trimmed]);
-  const parsed = parseJson(trimmed);
-  if (parsed === void 0) return { kind: "invalid", problem: `opens with ${trimmed.charAt(0)} but is not JSON` };
-  return readJsonSelection(parsed) ?? {
-    kind: "invalid",
-    problem: "is JSON but does not name runner labels or a runner group"
-  };
-}
-function classifyLabels(labels) {
-  return labels.every((label) => HOSTED_LABEL_PATTERN.test(label)) ? { kind: "hosted", labels } : { kind: "self-hosted", labels };
-}
-function readJsonLabels(value) {
-  const labels = Array.isArray(value) ? value : [value];
-  if (labels.length === 0) return void 0;
-  return labels.every((label) => typeof label === "string" && label !== "") ? labels : void 0;
-}
-function readJsonSelection(parsed) {
-  if (!isRecord5(parsed)) {
-    const labels2 = readJsonLabels(parsed);
-    return labels2 === void 0 ? void 0 : classifyLabels(labels2);
-  }
-  const { group } = parsed;
-  if (group !== void 0 && (typeof group !== "string" || group === "")) return void 0;
-  const isEmptyArray = Array.isArray(parsed["labels"]) && parsed["labels"].length === 0;
-  const labels = parsed["labels"] === void 0 || isEmptyArray ? [] : readJsonLabels(parsed["labels"]);
-  if (labels === void 0) return void 0;
-  if (group !== void 0) return { kind: "self-hosted", labels, group };
-  return labels.length === 0 ? void 0 : classifyLabels(labels);
-}
-
 // .readyup/lib/self-hosted-runner.ts
 var RECENT_RUN_LIMIT = 10;
 var statusByCwd = /* @__PURE__ */ new Map();
@@ -9628,8 +9639,8 @@ function findSelfHostedRunnerFailures(facts, selection, cwd) {
 async function readGitHubFacts(cwd, runGh = runGhCommand) {
   const repo = await runGh(["repo", "view", "--json", "nameWithOwner,visibility"], cwd);
   if (!repo.ok) return { skip: describeGhFailure(repo, "cannot resolve this repo on GitHub") };
-  const repoView = parseJson(repo.stdout);
-  if (!isRecord6(repoView) || typeof repoView["nameWithOwner"] !== "string") {
+  const repoView = parseJson2(repo.stdout);
+  if (!isRecord5(repoView) || typeof repoView["nameWithOwner"] !== "string") {
     return { skip: "gh repo view returned an unexpected shape" };
   }
   const nameWithOwner = repoView["nameWithOwner"];
@@ -9643,12 +9654,12 @@ async function readGitHubFacts(cwd, runGh = runGhCommand) {
   if (!repoVariable.ok && !isNotFound(repoVariable)) {
     return { skip: describeGhFailure(repoVariable, `cannot read the CI_RUNS_ON variable of ${nameWithOwner}`) };
   }
-  const repoValue = repoVariable.ok ? readVariableValue(parseJson(repoVariable.stdout)) : void 0;
+  const repoValue = repoVariable.ok ? readVariableValue(parseJson2(repoVariable.stdout)) : void 0;
   const ciRunsOn = repoValue ?? await readOrganizationValue(nameWithOwner, cwd, runGh);
   const facts = {
     nameWithOwner,
     isPrivate: repoView["visibility"] !== "PUBLIC",
-    onlineRunners: readOnlineRunners(parseJson(runners.stdout)),
+    onlineRunners: readOnlineRunners(parseJson2(runners.stdout)),
     recentSelfHostedJobs: [],
     ciRunsOn
   };
@@ -9763,12 +9774,12 @@ async function readRecentSelfHostedJobs(nameWithOwner, selection, cwd, runGh) {
     cwd
   );
   if (!runs.ok) return [];
-  const runIds = readRunIds(parseJson(runs.stdout)).slice(0, RECENT_RUN_LIMIT);
+  const runIds = readRunIds(parseJson2(runs.stdout)).slice(0, RECENT_RUN_LIMIT);
   const jobs = [];
   for (const runId of runIds) {
     const response = await runGh(["api", `repos/${nameWithOwner}/actions/runs/${runId}/jobs?per_page=100`], cwd);
     if (!response.ok) continue;
-    jobs.push(...readSelfHostedJobs(parseJson(response.stdout)));
+    jobs.push(...readSelfHostedJobs(parseJson2(response.stdout)));
     if (jobs.some((job) => isJobInSelection(job, selection))) break;
   }
   return jobs;
@@ -9787,7 +9798,7 @@ import {
 // .readyup/lib/catalog.ts
 import { posix as posix3 } from "node:path";
 var import_yaml3 = __toESM(require_dist(), 1);
-import { isRecord as isRecord7 } from "readyup/check-utils";
+import { isRecord as isRecord6 } from "readyup/check-utils";
 var CATALOGUE_CHECKED_FIELDS = ["dependencies", "devDependencies", "optionalDependencies"];
 var PROTOCOL_PATTERN = /^[a-z][a-z0-9+.-]*:/i;
 function cataloguedDependenciesUseCatalog() {
@@ -9805,7 +9816,7 @@ function findLiteralCataloguedSpecifiers(workspace, names) {
   const manifestPath = posix3.join(workspace.dir, "package.json");
   return CATALOGUE_CHECKED_FIELDS.flatMap((field) => {
     const declared = workspace.packageJson[field];
-    if (!isRecord7(declared)) return [];
+    if (!isRecord6(declared)) return [];
     return Object.entries(declared).flatMap(
       ([name, specifier]) => names.has(name) && typeof specifier === "string" && !PROTOCOL_PATTERN.test(specifier) ? { manifestPath, name, specifier } : []
     );
@@ -9820,14 +9831,14 @@ function readCataloguedNames(cwd) {
   } catch (error) {
     return { ok: false, detail: `cannot parse pnpm-workspace.yaml: ${describeError(error)}` };
   }
-  if (!isRecord7(workspaceManifest)) return { ok: true, names: /* @__PURE__ */ new Set() };
+  if (!isRecord6(workspaceManifest)) return { ok: true, names: /* @__PURE__ */ new Set() };
   const namedCatalogs = workspaceManifest["catalogs"];
-  const catalogs = [workspaceManifest["catalog"], ...isRecord7(namedCatalogs) ? Object.values(namedCatalogs) : []];
-  return { ok: true, names: new Set(catalogs.filter(isRecord7).flatMap((catalog) => Object.keys(catalog))) };
+  const catalogs = [workspaceManifest["catalog"], ...isRecord6(namedCatalogs) ? Object.values(namedCatalogs) : []];
+  return { ok: true, names: new Set(catalogs.filter(isRecord6).flatMap((catalog) => Object.keys(catalog))) };
 }
 
 // .readyup/lib/manifest-fields.ts
-import { isRecord as isRecord8 } from "readyup/check-utils";
+import { isRecord as isRecord7 } from "readyup/check-utils";
 function noPnpmFieldInPackageJson(cwd = process.cwd()) {
   const declaringFiles = findFiles(["**/package.json"], cwd).flatMap((relativePath) => {
     const keys = readPnpmFieldKeys(readFileIn(cwd, relativePath));
@@ -9848,7 +9859,7 @@ function declaresWorkspacesField(content) {
   if (content === void 0) return false;
   try {
     const parsedManifest = JSON.parse(content);
-    return isRecord8(parsedManifest) && "workspaces" in parsedManifest;
+    return isRecord7(parsedManifest) && "workspaces" in parsedManifest;
   } catch {
     return false;
   }
@@ -9861,9 +9872,9 @@ function readPnpmFieldKeys(content) {
   } catch {
     return void 0;
   }
-  if (!isRecord8(parsedManifest)) return void 0;
+  if (!isRecord7(parsedManifest)) return void 0;
   const pnpm = parsedManifest["pnpm"];
-  return isRecord8(pnpm) ? Object.keys(pnpm).toSorted() : void 0;
+  return isRecord7(pnpm) ? Object.keys(pnpm).toSorted() : void 0;
 }
 
 // .readyup/lib/setup.ts
@@ -9990,7 +10001,7 @@ function toolVersionsHasNoPnpm() {
 }
 
 // .readyup/lib/shared-configs.ts
-import { isRecord as isRecord9 } from "readyup/check-utils";
+import { isRecord as isRecord8 } from "readyup/check-utils";
 var SHARED_PRETTIER_MODULE = "@williamthorsen/nmr/prettier";
 var INERT_PRETTIER_CONFIGS = [".prettierrc", ".prettierrc.{json,json5,yaml,yml,toml}"];
 var SHARED_TAZE_MODULE = "@williamthorsen/nmr/taze";
@@ -10084,7 +10095,7 @@ function hasPrettierConfigKey(cwd) {
   if (manifest === void 0) return false;
   try {
     const parsedManifest = JSON.parse(manifest);
-    return isRecord9(parsedManifest) && parsedManifest["prettier"] !== void 0;
+    return isRecord8(parsedManifest) && parsedManifest["prettier"] !== void 0;
   } catch {
     return false;
   }

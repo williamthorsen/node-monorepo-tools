@@ -74,7 +74,7 @@ defaults:
 jobs:
   publish:
     name: Publish
-    # npm generates provenance only on GitHub-hosted runners, so this job ignores `CI_RUNS_ON`.
+    # nmr-disable-next-line hosted-runner -- npm generates provenance only on GitHub-hosted runners
     runs-on: ubuntu-latest
     # Exceeds release-kit's 15-minute registry wait (`REGISTRY_WAIT_TIMEOUT_MS`) plus the steps before it.
     timeout-minutes: 25
@@ -141,7 +141,7 @@ jobs:
     name: Report publish outcome
     needs: publish
     if: ${{ always() && !inputs.dry-run }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON((startsWith(vars.CI_RUNS_ON || 'ubuntu-latest', '[') || startsWith(vars.CI_RUNS_ON || 'ubuntu-latest', '{') || startsWith(vars.CI_RUNS_ON || 'ubuntu-latest', '"')) && (vars.CI_RUNS_ON || 'ubuntu-latest') || toJSON(vars.CI_RUNS_ON || 'ubuntu-latest')) }}
     timeout-minutes: 5
     permissions:
       issues: write

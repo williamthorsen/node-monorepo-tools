@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { readRunnerSelection, type RunnerSelection } from '../../.readyup/lib/runner-selection.ts';
+import { readRunnerSelection, type RunnerSelection } from '../runner-selection.ts';
 
 describe(readRunnerSelection, () => {
   it.each<[string | undefined, RunnerSelection]>([

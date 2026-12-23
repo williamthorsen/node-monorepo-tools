@@ -1,10 +1,10 @@
 # Standalone utilities
 
-The binaries behind nmr's default `clean`, `compile`, `fmt`, `lint:shell`, `lint:workflows`, and package `test` commands, and a check for the `prepublishOnly` hooks of publishable packages.
+The binaries behind nmr's default `clean`, `compile`, `fmt`, `lint:actionlint`, `lint:runners`, `lint:shell`, and package `test` commands, and a check for the `prepublishOnly` hooks of publishable packages.
 
 ## `nmr-actionlint`
 
-Lint the monorepo's GitHub Actions workflows with pinned actionlint and shellcheck binaries, forwarding any arguments to actionlint. This is the default root `lint:workflows` script; [Workflow lint](scripts.md#workflow-lint) covers the pins, the download, and the supported platforms.
+Lint the monorepo's GitHub Actions workflows with pinned actionlint and shellcheck binaries, forwarding any arguments to actionlint. This is the default root `lint:actionlint` script, one of the two steps of `lint:workflows`; [Workflow lint](scripts.md#workflow-lint) covers the pins, the download, and the supported platforms.
 
 ```bash
 nmr-actionlint
@@ -74,6 +74,14 @@ Pass `--no-cache`, or set `NMR_NO_CACHE=1`, to run uncached; [environment switch
 
 ```bash
 nmr-fmt --check --no-cache
+```
+
+## `nmr-lint-runners`
+
+Fail on each job of the monorepo's GitHub Actions workflows that runs on a GitHub-hosted runner without a `# nmr-disable-next-line hosted-runner -- <reason>` directive. Any arguments name the workflow files to check; `--help` prints its usage, and an option is a usage error, which exits 2. This is the default root `lint:runners` script, one of the two steps of `lint:workflows`; [Hosted runners](scripts.md#hosted-runners) covers the rule and the directive.
+
+```bash
+nmr-lint-runners
 ```
 
 ## `nmr-shellcheck`
