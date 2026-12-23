@@ -54,6 +54,8 @@ export interface RunTazeOptions {
   loadConfig?: (cwd: string) => Promise<unknown>;
   /** Resolves the absolute path of taze's CLI entry. Injected by tests. */
   resolveCliPath?: () => string;
+  /** Resolves the `file:` URL of the module that taze's process imports before its CLI. Injected by tests. */
+  resolvePreloadUrl?: () => string;
   /**
    * Runs the CLI on the caller's stdio, so that taze's progress rendering, cursor restore, and `--interactive` mode
    * see the caller's TTY. Injected by tests.
@@ -86,6 +88,9 @@ export interface RunTazeOptions {
  * of every pass would fail. taze itself exits 0
  * when a lookup fails, so a failed lookup of a single package, or of a scoped registry, does not fail the command.
  *
+ * Every pass loads `taze-fetch-preload` before taze's CLI, which revalidates the packuments of a registry other than
+ * `registry.npmjs.org` from a persistent cache rather than downloading each one again.
+ *
  * Every pass also receives a request timeout, unless `args` sets one. Neither other site can declare it: Because
  * an invocation's trailing arguments are appended to the resolved command string, the same flag in the `upgrade`
  * script would be doubled by `nmr upgrade --request-timeout ...`, and taze's parser collects the pair into an
@@ -99,6 +104,7 @@ export async function runTaze(args: string[], options: RunTazeOptions = {}): Pro
   const resolveCliPath = options.resolveCliPath ?? resolveTazeCliPath;
   const spawn = options.spawn ?? spawnInherited;
   const loadConfig = options.loadConfig ?? loadPackageMaturityPeriod;
+  const preloadArgs = ['--import', (options.resolvePreloadUrl ?? resolvePreloadUrl)()];
 
   let cliPath: string;
   try {
@@ -128,7 +134,12 @@ export async function runTaze(args: string[], options: RunTazeOptions = {}): Pro
   let exitCode = 0;
   for (const pass of passes) {
     if (pass.heading !== undefined && showHeadings) stderr.write(`${pass.heading}\n`);
-    const outcome = spawn(process.execPath, [cliPath, ...composeRequestTimeoutArgs(pass.args), ...pass.args]);
+    const outcome = spawn(process.execPath, [
+      ...preloadArgs,
+      cliPath,
+      ...composeRequestTimeoutArgs(pass.args),
+      ...pass.args,
+    ]);
 
     // Report a spawn failure rather than collapse it into a bare 1, because it does not yield any exit
     // status to propagate.
@@ -147,6 +158,15 @@ export async function runTaze(args: string[], options: RunTazeOptions = {}): Pro
   }
 
   return exitCode;
+}
+
+/**
+ * Resolves the `file:` URL of `taze-fetch-preload`, beside this module's directory, with this module's own extension:
+ * `.js` in the build and `.ts` when run from source.
+ */
+export function resolvePreloadUrl(): string {
+  const extension = path.extname(fileURLToPath(import.meta.url));
+  return new URL(`../taze-fetch-preload${extension}`, import.meta.url).href;
 }
 
 /** Resolves the absolute path of taze's CLI entry from nmr's own dependency tree. */
