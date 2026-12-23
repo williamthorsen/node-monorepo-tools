@@ -163,6 +163,18 @@ describe(resolveReleaseTargets, () => {
       expect(targets[1]).not.toHaveProperty('legacyIdentities');
     });
 
+    it('attaches declared version references to their workspace', () => {
+      const versionReferences = [{ file: 'lefthook.yml', prefix: '@scope/core@' }];
+
+      const { targets } = resolveReleaseTargets(
+        { workspaces: [{ dir: 'core', versionReferences }] },
+        buildWorkspaceDiscovery('packages/core', 'packages/cli'),
+      );
+
+      expect(targets[0]?.versionReferences).toStrictEqual(versionReferences);
+      expect(targets[1]).not.toHaveProperty('versionReferences');
+    });
+
     it('appends a composite for an empty project block, rolling up the retained workspaces', () => {
       const { targets } = resolveReleaseTargets(
         { project: {}, workspaces: [{ dir: 'cli', shouldExclude: true }] },
@@ -279,15 +291,18 @@ describe(resolveReleaseTargets, () => {
 
     it('yields the same targets as the workspaces block for the equivalent declaration', () => {
       const legacyIdentities = [{ name: '@scope/core', tagPrefix: 'core-v' }];
+      const versionReferences = [{ file: 'lefthook.yml', prefix: '@scope/nmr-core@' }];
 
       const resultFromReleases = resolveReleaseTargets(
-        { releases: { 'nmr-core': { path: 'packages/nmr-core', legacyIdentities }, scratch: false } },
+        {
+          releases: { 'nmr-core': { path: 'packages/nmr-core', legacyIdentities, versionReferences }, scratch: false },
+        },
         discovery,
       );
       const resultFromWorkspaces = resolveReleaseTargets(
         {
           workspaces: [
-            { dir: 'nmr-core', legacyIdentities },
+            { dir: 'nmr-core', legacyIdentities, versionReferences },
             { dir: 'scratch', shouldExclude: true },
           ],
         },

@@ -48,6 +48,9 @@ export function deriveDirectoryConfig(
   if (declaredDirectory.legacyIdentities !== undefined) {
     config.legacyIdentities = declaredDirectory.legacyIdentities;
   }
+  if (declaredDirectory.versionReferences !== undefined) {
+    config.versionReferences = declaredDirectory.versionReferences;
+  }
   return config;
 }
 

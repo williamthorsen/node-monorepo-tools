@@ -1,6 +1,6 @@
 import type { BreakingPolicy } from '@williamthorsen/change-grammar';
 
-import type { LegacyIdentity } from './config/config-schema.ts';
+import type { LegacyIdentity, VersionReference } from './config/config-schema.ts';
 
 /** Semver release type for version bumping. */
 export type ReleaseType = 'major' | 'minor' | 'patch';
@@ -449,6 +449,8 @@ export interface DirectoryConfig {
   tagPrefix: string;
   /** Prior identities, whose tag prefixes are searched alongside `tagPrefix`; `undefined` equals the empty array. */
   legacyIdentities?: LegacyIdentity[];
+  /** Files whose version references a release of the directory rewrites; `undefined` means none. */
+  versionReferences?: VersionReference[];
 }
 
 /** Per-workspace configuration for monorepo releases. */
@@ -478,6 +480,8 @@ export interface WorkspaceConfig {
    * tags and generating changelogs. `undefined` is equivalent to the empty array.
    */
   legacyIdentities?: LegacyIdentity[];
+  /** Files whose version references a release of the workspace rewrites; `undefined` means none. */
+  versionReferences?: VersionReference[];
 }
 
 /** Release settings that every target of a run shares, as config merging resolves them. */
@@ -522,6 +526,8 @@ interface ReleaseTargetBase {
   legacyIdentities?: LegacyIdentity[];
   /** Repo-relative files whose `version` field the release bumps. */
   versionFiles: string[];
+  /** Files whose version references the release rewrites to its new version; `undefined` means none. */
+  versionReferences?: VersionReference[];
   /** Repo-relative directory that contains the target's `CHANGELOG.md` and changelog JSON. */
   changelogDir: string;
   /** Git pathspecs that bound the target's commit window; `undefined` reads the whole repo. */
