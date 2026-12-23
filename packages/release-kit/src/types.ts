@@ -229,6 +229,8 @@ interface ReleaseFields {
   removedChangelogFiles?: string[];
   /** Release-notes preview files; present only under `--with-release-notes`. */
   previewFiles?: string[];
+  /** Declared files whose version references the release rewrites; omitted when it rewrites none. */
+  rewrittenFiles?: string[];
   /**
    * Per `CHANGELOG.md`, the existing sections that were kept or dropped; omitted when `prepare` did not keep or drop
    * any.

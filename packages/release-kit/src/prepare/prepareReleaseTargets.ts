@@ -13,6 +13,7 @@ import { assertTaggedBaseline } from './assertTaggedBaseline.ts';
 import { buildReleaseSummary } from './buildReleaseSummary.ts';
 import { decideDirectReleases, reportUnroutedEntryScopes } from './decideDirectReleases.ts';
 import { hasPrettierConfig } from './hasPrettierConfig.ts';
+import { planVersionReferences, type VersionReferenceRelease } from './planVersionReferences.ts';
 import {
   collect,
   type CollectedReleases,
@@ -72,7 +73,8 @@ const PREVIEWS_REQUIRE_JSON_WARNING =
  *    transitive dependents.
  * 2. Reads each planned target's history and decides its direct release.
  * 3. Propagates bumps to dependents, asserts the baselines that matter, and sorts the release set topologically.
- * 4. Plans each release in dependency order.
+ * 4. Plans each release in dependency order, then the rewrites of the version references that the released targets
+ *    declare.
  * 5. Prepares each composite after every package target, unless `onlyTargetIds` narrowed the run without naming it.
  * 6. Renders the format command over the modified files.
  */
@@ -167,6 +169,9 @@ export function prepareReleaseTargets(
     warnings.push(...plannedRelease.warnings);
     resultsById.set(id, plannedRelease.result);
   }
+
+  // -- Version references, outside any stage because each problem names its target --
+  planReleasedReferences(plannedTargets, resultsById, collectedReleases);
   const results: TargetPrepareResult[] = plannedTargets.flatMap((target) => resultsById.get(target.id) ?? []);
 
   // -- Composites, after every package target --
@@ -260,6 +265,36 @@ function planFormatCommand(
 
   const files = collectedReleases.modifiedFiles;
   return { command: `${baseCommand} ${files.join(' ')}`, files };
+}
+
+/**
+ * Plans the rewrites of the version references that the released targets declare, adds them to the collected writes,
+ * and records each target's rewritten files on its result. The format command does not cover the rewritten files,
+ * because a rewrite changes only version text.
+ */
+function planReleasedReferences(
+  plannedTargets: readonly MemberTarget[],
+  resultsById: ReadonlyMap<string, TargetPrepareResult>,
+  collectedReleases: CollectedReleases,
+): void {
+  const releases: VersionReferenceRelease[] = plannedTargets.flatMap((target) => {
+    const result = resultsById.get(target.id);
+    if (target.versionReferences === undefined || result?.status !== 'released') {
+      return [];
+    }
+    return { targetId: target.id, newVersion: result.newVersion, versionReferences: target.versionReferences };
+  });
+  const referencePlan = planVersionReferences(
+    releases,
+    collectedReleases.writes.map((write) => write.path),
+  );
+  collectedReleases.writes.push(...referencePlan.writes);
+  for (const [id, rewrittenFiles] of referencePlan.rewrittenFilesByTargetId) {
+    const result = resultsById.get(id);
+    if (result?.status === 'released') {
+      result.rewrittenFiles = rewrittenFiles;
+    }
+  }
 }
 
 /**
