@@ -2,24 +2,35 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { PassThrough } from 'node:stream';
+import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
 import type { CheckNodePinOptions, NodePinFailure } from '../node-pin.ts';
 import type { InheritedOutcome } from '../spawn-inherited.ts';
-import { type RegistryCheck, resolveTazeCliPath, runTaze } from '../taze.ts';
+import { type RegistryCheck, resolvePreloadUrl, resolveTazeCliPath, runTaze } from '../taze.ts';
 
 const FAKE_CLI_PATH = '/fake/taze/cli.mjs';
+const FAKE_PRELOAD_URL = 'file:///fake/nmr/taze-fetch-preload.js';
+
+/** What every pass's argv starts with: the preload, then taze's CLI. */
+const LEAD_ARGS = ['--import', FAKE_PRELOAD_URL, FAKE_CLI_PATH];
 
 describe(runTaze, () => {
+  it('imports the packument cache into taze before its CLI', async () => {
+    const argv = await runCapturingArgv([]);
+
+    expect(argv.slice(0, 3)).toStrictEqual(LEAD_ARGS);
+  });
+
   it("forwards every argument to the taze CLI, in order and unmodified, after nmr's request timeout", async () => {
     const argv = await runCapturingArgv(['--recursive', 'major', '--write']);
 
-    expect(argv).toStrictEqual([FAKE_CLI_PATH, '--request-timeout', '30000', '--recursive', 'major', '--write']);
+    expect(argv).toStrictEqual([...LEAD_ARGS, '--request-timeout', '30000', '--recursive', 'major', '--write']);
   });
 
   it('gives taze a request timeout when the invocation does not set one', async () => {
-    await expect(runCapturingArgv([])).resolves.toStrictEqual([FAKE_CLI_PATH, '--request-timeout', '30000']);
+    await expect(runCapturingArgv([])).resolves.toStrictEqual([...LEAD_ARGS, '--request-timeout', '30000']);
   });
 
   // Repeating the flag is not a harmless override: taze's parser collects the pair into an array and reads it
@@ -32,7 +43,7 @@ describe(runTaze, () => {
   ])("keeps the invocation's own request timeout, given as %s", async (...supplied: string[]) => {
     const argv = await runCapturingArgv([...supplied, '--recursive']);
 
-    expect(argv).toStrictEqual([FAKE_CLI_PATH, ...supplied, '--recursive']);
+    expect(argv).toStrictEqual([...LEAD_ARGS, ...supplied, '--recursive']);
   });
 
   // taze collects everything past a bare `--` for a downstream tool and never reads a timeout there.
@@ -40,7 +51,7 @@ describe(runTaze, () => {
     const argv = await runCapturingArgv(['--recursive', '--', '--request-timeout', '90000']);
 
     expect(argv).toStrictEqual([
-      FAKE_CLI_PATH,
+      ...LEAD_ARGS,
       '--request-timeout',
       '30000',
       '--recursive',
@@ -54,7 +65,7 @@ describe(runTaze, () => {
   it('places its request timeout ahead of the invocation, not after it', async () => {
     const argv = await runCapturingArgv(['--']);
 
-    expect(argv).toStrictEqual([FAKE_CLI_PATH, '--request-timeout', '30000', '--']);
+    expect(argv).toStrictEqual([...LEAD_ARGS, '--request-timeout', '30000', '--']);
   });
 
   it('runs the CLI on the current Node executable', async () => {
@@ -241,7 +252,7 @@ describe(runTaze, () => {
       expect(exitCode).toBe(0);
       expect(spawned).toStrictEqual([
         [
-          FAKE_CLI_PATH,
+          ...LEAD_ARGS,
           '--request-timeout',
           '30000',
           '--recursive',
@@ -250,7 +261,7 @@ describe(runTaze, () => {
           '--exclude',
           '/^(?!@williamthorsen/.*?$)/',
         ],
-        [FAKE_CLI_PATH, '--request-timeout', '30000', '--recursive', '--exclude', '@williamthorsen/*'],
+        [...LEAD_ARGS, '--request-timeout', '30000', '--recursive', '--exclude', '@williamthorsen/*'],
       ]);
     });
 
@@ -362,6 +373,12 @@ describe(runTaze, () => {
   });
 });
 
+describe(resolvePreloadUrl, () => {
+  it('resolves the preload to a module that exists beside the running one', () => {
+    expect(fs.existsSync(fileURLToPath(resolvePreloadUrl()))).toBe(true);
+  });
+});
+
 describe(resolveTazeCliPath, () => {
   // The whole design depends on taze being resolvable from nmr's own tree rather than the consumer's,
   // so this exercises the real resolution instead of an injected stand-in.
@@ -404,6 +421,7 @@ async function runCapturingArgv(args: string[]): Promise<string[]> {
     loadConfig: noConfig,
     checkNodePin: skipNodePin,
     resolveCliPath: () => FAKE_CLI_PATH,
+    resolvePreloadUrl: () => FAKE_PRELOAD_URL,
     spawn: (_nodePath, argv) => {
       capturedArgs = [...argv];
       return { signal: null, status: 0 };
@@ -427,6 +445,7 @@ async function runSplit(
     loadConfig: () => Promise.resolve(packageMaturityPeriod),
     checkNodePin: skipNodePin,
     resolveCliPath: () => FAKE_CLI_PATH,
+    resolvePreloadUrl: () => FAKE_PRELOAD_URL,
     spawn: (_nodePath, argv) => {
       spawned.push([...argv]);
       return { signal: null, status: statuses[spawned.length - 1] ?? 0 };
