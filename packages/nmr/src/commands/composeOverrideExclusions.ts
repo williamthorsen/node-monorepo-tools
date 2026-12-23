@@ -3,7 +3,8 @@ const PEER_SUFFIX = ':peer';
 
 /**
  * Returns the taze `--exclude` value that skips every pnpm `:peer` override key, whose value is a peer range rather
- * than a version to bump, or `undefined` when there are no such keys.
+ * than a version to bump, or `undefined` when there are no such keys. taze skips those keys by default; the
+ * exclusion keeps them skipped under `--peer`, which otherwise opts them in along with `peerDependencies`.
  *
  * Each key becomes an anchored `/regex/` filter that matches only that key: taze reads a plain filter's last `@`
  * as the start of a version range and its `*` as a wildcard, and it splits every value on `,` before compiling

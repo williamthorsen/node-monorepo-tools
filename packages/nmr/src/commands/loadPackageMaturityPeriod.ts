@@ -12,8 +12,8 @@ export async function loadFastNpmMetaApiEndpoint(cwd: string): Promise<unknown> 
  * Returns the `packageMaturityPeriod` that the taze config governing `cwd` declares, unvalidated, or `undefined`
  * when no config file is found.
  *
- * The sources, the upward search, and the `default` unwrapping mirror `resolveConfig` and `normalizeConfig` in
- * taze 21.3.0, so that this reads the same file that taze reads. Throws when the file fails to load.
+ * The sources, the upward search, and the `default` unwrapping mirror `loadUserConfig` and `normalizeConfig` in
+ * taze 21.4.0, so that this reads the same file that taze reads. Throws when the file fails to load.
  */
 export async function loadPackageMaturityPeriod(cwd: string): Promise<unknown> {
   return (await loadTazeOptions(cwd))?.['packageMaturityPeriod'];

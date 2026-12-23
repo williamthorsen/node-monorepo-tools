@@ -90,9 +90,8 @@ export interface RunTazeOptions {
  * of every pass would fail. taze itself exits 0
  * when a lookup fails, so a failed lookup of a single package, or of a scoped registry, does not fail the command.
  *
- * Every pass also excludes each pnpm override key, declared in the `pnpm-workspace.yaml` that taze reads, that taze
- * cannot upgrade: a `:peer` key, whose value is a peer range to keep, and a key that taze 21.3.0 misreads as a
- * package name (see `composeOverrideExclusions`).
+ * Every pass also excludes each `:peer` pnpm override key, declared in the `pnpm-workspace.yaml` that taze reads,
+ * because its value is a peer range to keep, even under `--peer` (see `composeOverrideExclusions`).
  *
  * Every pass also receives a request timeout, unless `args` sets one. Neither other site can declare it: Because
  * an invocation's trailing arguments are appended to the resolved command string, the same flag in the `upgrade`

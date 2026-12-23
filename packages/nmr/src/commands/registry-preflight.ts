@@ -55,7 +55,7 @@ export async function probeRegistry(url: string, fetchUrl: typeof fetch = fetch)
 }
 
 /**
- * Returns the URL that taze 21.3.0 queries for package versions. On the default npm registry, that is the
+ * Returns the URL that taze 21.4.0 queries for package versions. On the default npm registry, that is the
  * fast-npm-meta endpoint that the invocation's flag names, else the one that the taze config names, else the public
  * one; on any other registry, it is the registry itself.
  */
