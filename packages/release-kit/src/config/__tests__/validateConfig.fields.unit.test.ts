@@ -316,7 +316,7 @@ describe(validateConfig, () => {
     it('names the entry shapes when an entry matches none of them', () => {
       const { errors } = validateConfig({ releases: { core: true } });
       expect(errors).toStrictEqual([
-        'releases.core: must be false, { path, tagPrefix?, legacyIdentities? }, or { includes, tagPrefix? }',
+        'releases.core: must be false, { path, tagPrefix?, legacyIdentities?, versionReferences? }, or { includes, tagPrefix? }',
       ]);
     });
 
@@ -348,6 +348,96 @@ describe(validateConfig, () => {
       });
       expect(errors).toStrictEqual([
         "retiredPackages[0]: tagPrefix 'x-v' collides with a declared legacyIdentities[].tagPrefix on release 'core'",
+      ]);
+    });
+  });
+
+  describe('versionReferences', () => {
+    const reference = { file: '.github/workflows/checks.yaml', prefix: '@scope/core@' };
+
+    it('accepts references on a workspace override and on a releases path entry', () => {
+      const fromWorkspaces = validateConfig({ workspaces: [{ dir: 'core', versionReferences: [reference] }] });
+      const fromReleases = validateConfig({
+        releases: { core: { path: 'packages/core', versionReferences: [reference] } },
+      });
+
+      expect(fromWorkspaces.errors).toStrictEqual([]);
+      expect(fromWorkspaces.config.workspaces?.[0]?.versionReferences).toStrictEqual([reference]);
+      expect(fromReleases.errors).toStrictEqual([]);
+    });
+
+    it('rejects an empty list', () => {
+      const { errors } = validateConfig({ workspaces: [{ dir: 'core', versionReferences: [] }] });
+
+      expectErrorAtPath(errors, 'workspaces[0].versionReferences');
+    });
+
+    it('rejects an empty file or prefix', () => {
+      const { errors } = validateConfig({
+        workspaces: [{ dir: 'core', versionReferences: [{ file: '', prefix: '' }] }],
+      });
+
+      expect(errors).toStrictEqual([
+        'workspaces[0].versionReferences[0].file: must be a non-empty string',
+        'workspaces[0].versionReferences[0].prefix: must be a non-empty string',
+      ]);
+    });
+
+    it('rejects references on a composite entry', () => {
+      const { errors } = validateConfig({ releases: { all: { includes: ['core'], versionReferences: [reference] } } });
+
+      expectErrorMentioning(errors, 'versionReferences');
+    });
+
+    it('rejects a file that is not a repo-relative POSIX path', () => {
+      const { errors } = validateConfig({
+        releases: {
+          core: {
+            path: 'packages/core',
+            versionReferences: [
+              { file: '/etc/checks.yaml', prefix: 'a@' },
+              { file: '../other/checks.yaml', prefix: 'a@' },
+              { file: String.raw`.github\checks.yaml`, prefix: 'a@' },
+            ],
+          },
+        },
+      });
+
+      expect(errors).toStrictEqual([
+        "releases.core.versionReferences[0]: file '/etc/checks.yaml' must be relative to the repo root",
+        "releases.core.versionReferences[1]: file '../other/checks.yaml' must not contain a '..' segment",
+        String.raw`releases.core.versionReferences[2]: file '.github\checks.yaml' must use forward slashes`,
+      ]);
+    });
+
+    it('rejects a reference that repeats one in the same declaration, comparing normalized files', () => {
+      const { errors } = validateConfig({
+        workspaces: [{ dir: 'core', versionReferences: [reference, { ...reference, file: `./${reference.file}` }] }],
+      });
+
+      expect(errors).toStrictEqual([
+        "workspaces[0].versionReferences[1]: duplicate reference (file='./.github/workflows/checks.yaml', prefix='@scope/core@')",
+      ]);
+    });
+
+    it('rejects a prefix that two declarations give one file, and prefixes of one file that overlap', () => {
+      const { errors } = validateConfig({
+        releases: {
+          core: { path: 'packages/core', versionReferences: [reference] },
+          cli: {
+            path: 'packages/cli',
+            versionReferences: [
+              { file: './.github/workflows/checks.yaml', prefix: '@scope/core@' },
+              { file: '.github/workflows/checks.yaml', prefix: 'core@' },
+            ],
+          },
+        },
+      });
+
+      expect(errors).toStrictEqual([
+        "releases.cli.versionReferences[0]: prefix '@scope/core@' for './.github/workflows/checks.yaml' is also declared by releases.core.versionReferences[0]",
+        "releases.cli.versionReferences[1]: prefix 'core@' for '.github/workflows/checks.yaml' overlaps prefix '@scope/core@' of releases.core.versionReferences[0]",
+        "releases.cli.versionReferences[1]: prefix 'core@' for '.github/workflows/checks.yaml' overlaps prefix '@scope/core@' of releases.cli.versionReferences[0]",
       ]);
     });
   });

@@ -42,6 +42,24 @@ describe(resolveReleaseDeclaration, () => {
     expect(directory?.legacyIdentities).not.toBe(legacyIdentities);
   });
 
+  it('copies the version references of a directory entry and of a workspace entry', () => {
+    const versionReferences = [{ file: '.github/workflows/checks.yaml', prefix: '@scope/app@' }];
+
+    const declaration = resolveReleaseDeclaration(
+      WORKSPACES,
+      wrapInConfig({
+        app: { path: 'apps/app', versionReferences },
+        core: { path: 'packages/core', versionReferences },
+      }),
+    );
+
+    expect(declaration.directories[0]?.versionReferences).toStrictEqual(versionReferences);
+    expect(declaration.directories[0]?.versionReferences).not.toBe(versionReferences);
+    expect(
+      declaration.retainedWorkspaces.find((workspace) => workspace.dir === 'core')?.versionReferences,
+    ).toStrictEqual(versionReferences);
+  });
+
   it('lets a composite include a directory, whose window joins the union', () => {
     const { composite } = resolveReleaseDeclaration(
       WORKSPACES,

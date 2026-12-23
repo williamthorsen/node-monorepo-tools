@@ -67,6 +67,42 @@ describe(reportPrepare, () => {
       expect(output).toContain(`   🔖 ${bold('strings-v2.0.1')}`);
     });
 
+    it('lists the rewritten files after the bumped files, as planned under a dry run and as done otherwise', () => {
+      const result: PrepareResult = {
+        targets: [
+          {
+            targetId: 'kb',
+            kind: 'package',
+            name: 'kb',
+            status: 'released',
+            previousTag: 'kb-v1.0.0',
+            commitCount: 1,
+            parsedCommitCount: 1,
+            releaseType: 'patch',
+            currentVersion: '1.0.0',
+            newVersion: '1.0.1',
+            tag: 'kb-v1.0.1',
+            bumpedFiles: ['packages/kb/package.json'],
+            changelogFiles: ['packages/kb/CHANGELOG.md'],
+            rewrittenFiles: ['lefthook.yml', '.github/workflows/checks.yaml'],
+          },
+        ],
+        tags: ['kb-v1.0.1'],
+      };
+
+      const dryRunOutput = reportPrepare(result, { applied: false, style: 'rich' });
+      const appliedOutput = reportPrepare(result, { applied: true, style: 'rich' });
+
+      expect(dryRunOutput).toContain(
+        [
+          dim('    [dry-run] Would bump packages/kb/package.json'),
+          dim('    [dry-run] Would rewrite the version references in lefthook.yml'),
+          dim('    [dry-run] Would rewrite the version references in .github/workflows/checks.yaml'),
+        ].join('\n'),
+      );
+      expect(appliedOutput).toContain(dim('    Rewrote the version references in lefthook.yml'));
+    });
+
     it('renders "(no previous release found)" when previousTag is undefined', () => {
       const result: PrepareResult = {
         targets: [

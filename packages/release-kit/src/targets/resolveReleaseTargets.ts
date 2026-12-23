@@ -111,6 +111,9 @@ function buildDirectoryTarget(directory: DirectoryConfig): DirectoryTarget {
   if (directory.legacyIdentities !== undefined) {
     target.legacyIdentities = directory.legacyIdentities;
   }
+  if (directory.versionReferences !== undefined) {
+    target.versionReferences = directory.versionReferences;
+  }
   return target;
 }
 
@@ -158,6 +161,9 @@ function buildWorkspaceTarget(workspace: WorkspaceConfig): PackageTarget {
   };
   if (workspace.legacyIdentities !== undefined) {
     target.legacyIdentities = workspace.legacyIdentities;
+  }
+  if (workspace.versionReferences !== undefined) {
+    target.versionReferences = workspace.versionReferences;
   }
   return target;
 }

@@ -3,7 +3,13 @@ import path from 'node:path';
 import { UserError } from '@williamthorsen/nmr-core';
 
 import type { WorkspaceConfig } from '../types.ts';
-import type { PathRelease, ProjectConfig, ReleaseKitConfig } from './config-schema.ts';
+import type {
+  LegacyIdentity,
+  PathRelease,
+  ProjectConfig,
+  ReleaseKitConfig,
+  VersionReference,
+} from './config-schema.ts';
 
 /** The composite that a config declares, before the defaults and the root `package.json` check of `loadConfig`. */
 export interface DeclaredComposite {
@@ -26,6 +32,7 @@ export interface DeclaredDirectory {
   paths?: string[];
   tagPrefix?: string;
   legacyIdentities?: WorkspaceConfig['legacyIdentities'];
+  versionReferences?: WorkspaceConfig['versionReferences'];
 }
 
 /** The release targets that a config declares over the discovered workspaces. */
@@ -70,15 +77,25 @@ export function resolveReleaseDeclaration(
 
 // region | Helpers
 
-/** Copies a workspace, attaching the legacy identities of its entry when the entry declares any. */
-function applyLegacyIdentities(
+/** Copies a workspace, attaching the legacy identities and version references that its entry declares. */
+function applyEntryFields(
   workspace: WorkspaceConfig,
-  legacyIdentities: WorkspaceConfig['legacyIdentities'],
+  entry:
+    { legacyIdentities?: LegacyIdentity[] | undefined; versionReferences?: VersionReference[] | undefined } | undefined,
 ): WorkspaceConfig {
-  if (legacyIdentities === undefined) {
+  const { legacyIdentities, versionReferences } = entry ?? {};
+  if (legacyIdentities === undefined && versionReferences === undefined) {
     return workspace;
   }
-  return { ...workspace, legacyIdentities: legacyIdentities.map((identity) => ({ ...identity })) };
+  return {
+    ...workspace,
+    ...(legacyIdentities !== undefined && {
+      legacyIdentities: legacyIdentities.map((identity) => ({ ...identity })),
+    }),
+    ...(versionReferences !== undefined && {
+      versionReferences: versionReferences.map((reference) => ({ ...reference })),
+    }),
+  };
 }
 
 /** Records that the entry `name` declares `claimedPath`; throws when an earlier entry already declared it. */
@@ -115,6 +132,9 @@ function declareDirectory(name: string, entry: PathRelease, normalizedPath: stri
     ...(entry.tagPrefix !== undefined && { tagPrefix: entry.tagPrefix }),
     ...(entry.legacyIdentities !== undefined && {
       legacyIdentities: entry.legacyIdentities.map((identity) => ({ ...identity })),
+    }),
+    ...(entry.versionReferences !== undefined && {
+      versionReferences: entry.versionReferences.map((reference) => ({ ...reference })),
     }),
   };
 }
@@ -167,7 +187,7 @@ function resolveLegacyBlocks(
     if (override?.shouldExclude === true) {
       excludedWorkspaces.push(workspace);
     } else {
-      retainedWorkspaces.push(applyLegacyIdentities(workspace, override?.legacyIdentities));
+      retainedWorkspaces.push(applyEntryFields(workspace, override));
     }
   }
 
@@ -242,7 +262,7 @@ function resolveReleasesBlock(
       );
     }
     claimPath(entryByPath, name, workspace.workspacePath, 'workspace');
-    const identifiedWorkspace = applyLegacyIdentities(workspace, entry.legacyIdentities);
+    const identifiedWorkspace = applyEntryFields(workspace, entry);
     renamedWorkspaces.set(
       workspace.workspacePath,
       name === workspace.dir ? identifiedWorkspace : { ...identifiedWorkspace, targetName: name },

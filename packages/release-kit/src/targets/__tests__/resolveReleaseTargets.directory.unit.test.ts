@@ -90,6 +90,17 @@ describe(resolveReleaseTargets, () => {
       });
     });
 
+    it('attaches the version references of a directory entry to its target', () => {
+      const versionReferences = [{ file: 'README.md', prefix: 'devopticon@' }];
+
+      const { targets } = resolveReleaseTargets(
+        { releases: { app: { path: 'apps/devopticon', versionReferences } } },
+        discovery,
+      );
+
+      expect(targets[1]).toMatchObject({ kind: 'directory', versionReferences });
+    });
+
     it("leaves every workspace's tag prefix unchanged", () => {
       const resultWithDirectory = resolveReleaseTargets({ releases: { repo: { path: '.' } } }, discovery);
       const resultWithoutDirectory = resolveReleaseTargets(undefined, discovery);

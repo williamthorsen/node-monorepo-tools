@@ -1,6 +1,6 @@
 # Configuration
 
-The fields of `.config/release-kit.config.ts`, how the `releases` block names release targets, how a workspace declares its prior identities or a retired package, the rule against colliding tag prefixes, the patterns that decide a bump, and the environment variable that sets the output style.
+The fields of `.config/release-kit.config.ts`, how the `releases` block names release targets, how a workspace declares its prior identities or a retired package, the files whose version references `prepare` rewrites, the rule against colliding tag prefixes, the patterns that decide a bump, and the environment variable that sets the output style.
 
 A minimal config file is in the [README](../README.md#configuration).
 
@@ -53,7 +53,7 @@ const config: ReleaseKitConfig = {
 An entry takes one of three shapes:
 
 - **`false`** excludes the discovered workspace that the entry's name names by its directory. An excluded workspace is treated as a `shouldExclude` one is: `prepare` never releases it, and `push`, `publish`, and `create-github-release` skip its tags with a warning.
-- **`{ path, tagPrefix?, legacyIdentities? }`** names the discovered workspace at `path`, a repo-relative directory. A `path` that isn't a discovered workspace declares a [directory target](#directory-targets) instead. `legacyIdentities` has the meaning that it has in [`WorkspaceOverride`](#workspaceoverride). `tagPrefix` applies only to a directory target: A workspace's prefix derives from its package name, and an entry that sets one for a workspace is an error.
+- **`{ path, tagPrefix?, legacyIdentities?, versionReferences? }`** names the discovered workspace at `path`, a repo-relative directory. A `path` that isn't a discovered workspace declares a [directory target](#directory-targets) instead. `legacyIdentities` has the meaning that it has in [`WorkspaceOverride`](#workspaceoverride), and `versionReferences` declares the target's [version references](#version-references). `tagPrefix` applies only to a directory target: A workspace's prefix derives from its package name, and an entry that sets one for a workspace is an error.
 - **`{ includes, tagPrefix? }`** declares the composite, a release that rolls up the named package and directory targets. It is versioned by the root `package.json`, writes `./CHANGELOG.md`, and reads the commits of its members' windows. Its tag prefix defaults to `'v'`. A config declares at most one composite, because the root `package.json` holds one version. `includes` names targets by their names in this block, and it names at least one. Like a `project` release, the composite's changelog takes every entry in its window, whatever the entry's scopes.
 
 A target's name is its only identity. `--only` and `--set-version` select it by name, and a change-record entry routes to it when a scope names it. A target's name never reaches its tag prefix: A workspace's prefix stays `{unscoped package name}-v` whatever the entry calls it, and a directory's derives from its path. Renaming a workspace in `releases` therefore changes the scope that routes to it; add a [`scopeAliases`](#releasekitconfig-reference) entry from the old name to the new one, so that entries written before the rename still route to the target.
@@ -102,6 +102,7 @@ interface WorkspaceOverride {
   dir: string; // Package directory name (e.g., 'arrays')
   shouldExclude?: boolean; // If true, exclude from release processing
   legacyIdentities?: LegacyIdentity[]; // Prior `(name, tagPrefix)` identities for this workspace
+  versionReferences?: VersionReference[]; // Files that pin this workspace's version; see Version references
 }
 
 interface LegacyIdentity {
@@ -113,6 +114,43 @@ interface LegacyIdentity {
 `prepare` never versions or tags an excluded workspace. A tag of one found on HEAD anyway, made by hand or before the exclusion, is skipped with a warning by `push`, `publish`, and `create-github-release`.
 
 `legacyIdentities` captures prior identities of a workspace as complete `(name, tagPrefix)` snapshots. The union of the current `tagPrefix` and each identity's `tagPrefix` is consulted when release-kit searches for the most recent baseline tag and when generating changelogs. Use it when a workspace's historical tags were published under a different npm name, a different tag prefix, or both, typically across a package rename. Both fields are required per identity: Each entry must be a complete historical snapshot that stays valid regardless of subsequent renames. Run `release-kit show-tag-prefixes` to detect undeclared candidates and produce a paste-ready config snippet. Listing the current identity (full `(name, tagPrefix)` match) is rejected as a no-op duplicate; an identity whose `tagPrefix` matches the current but whose `name` differs is valid and documents a prior rename that reused the same tag shape. If the workspace no longer exists in this repo at all (the package was extracted or removed), use [`retiredPackages`](#retiredpackage) instead.
+
+## Version references
+
+`versionReferences` declares files outside a target's version files that pin the target's version, such as a workflow or a hook config that runs `npx @scope/kb@0.16.0`. When `prepare` releases the target, it rewrites each reference to the new version, and `release-kit commit` includes the rewritten files in the release commit. A `workspaces` override and a `releases` path entry accept the field. A single-package repo and a composite do not have a declaration that accepts it.
+
+```typescript
+interface VersionReference {
+  file: string; // Repo-relative POSIX path of the file
+  prefix: string; // Literal text that precedes each version, such as '@scope/kb@'
+}
+```
+
+```typescript
+export default defineConfig({
+  workspaces: [
+    {
+      dir: 'kb',
+      versionReferences: [
+        { file: '.github/workflows/kb-checks.yaml', prefix: '@scope/kb@' },
+        { file: 'packages/kb/lefthook/kb-hooks.yml', prefix: '@scope/kb@' },
+      ],
+    },
+  ],
+});
+```
+
+A reference is `prefix` followed by a semver, with any prerelease and build segments, that isn't followed by more version text: `@scope/kb@1.2.3.4` isn't a reference. `prepare` rewrites every reference in the file, whatever version it pins, so a pin that fell behind is corrected by the next release. Choose a prefix that only the references contain: `kb@` also matches `@scope/kb@`. A dry run lists each file that the release would rewrite.
+
+`prepare` reads a target's declared files only when the target releases, including a release that propagation alone sets. It refuses the release before it writes any file, naming each file and its target, when a declared file:
+
+- doesn't exist or can't be read;
+- doesn't contain a reference with its prefix;
+- is a file that the release already writes, such as the target's `package.json` or the root `package.json` that a composite release bumps.
+
+A file whose references already pin the new version passes, and `prepare` leaves it unchanged. [`formatCommand`](#releasekitconfig-reference) doesn't run on the rewritten files, because a rewrite changes only the version text.
+
+The config is rejected when a `file` is absolute or contains a backslash or a `..` segment, and when one file, across every declaration, has a prefix declared twice or two prefixes of which one ends with the other.
 
 ## `RetiredPackage`
 

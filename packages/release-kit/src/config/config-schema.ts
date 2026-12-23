@@ -45,12 +45,27 @@ export const retiredPackageSchema = z
 /** A package that once lived in this repo but has since been extracted or removed. */
 export type RetiredPackage = z.infer<typeof retiredPackageSchema>;
 
+/**
+ * Schema for one version reference: a file, relative to the repo root, in which `prepare` rewrites every occurrence of
+ * `prefix` followed by a semver to the target's new version.
+ */
+export const versionReferenceSchema = z
+  .object({
+    file: z.string().min(1),
+    prefix: z.string().min(1),
+  })
+  .strict();
+
+/** A file and the literal prefix that precedes each version reference in it. */
+export type VersionReference = z.infer<typeof versionReferenceSchema>;
+
 /** Schema for a single workspace override entry in the config file. */
 export const workspaceOverrideSchema = z
   .object({
     dir: z.string().min(1),
     shouldExclude: z.boolean().optional(),
     legacyIdentities: z.array(legacyIdentitySchema).optional(),
+    versionReferences: z.array(versionReferenceSchema).min(1).optional(),
   })
   .strict();
 
@@ -77,6 +92,7 @@ export const pathReleaseSchema = z
     path: z.string().min(1),
     tagPrefix: z.string().min(1).optional(),
     legacyIdentities: z.array(legacyIdentitySchema).optional(),
+    versionReferences: z.array(versionReferenceSchema).min(1).optional(),
   })
   .strict();
 

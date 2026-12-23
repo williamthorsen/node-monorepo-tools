@@ -54,6 +54,15 @@ describe(deriveDirectoryConfig, () => {
     ).toMatchObject({ tagPrefix: 'docs-site-v', legacyIdentities });
   });
 
+  it('keeps the version references', () => {
+    const root = makeTree({ 'docs/version.json': VERSION_JSON });
+    const versionReferences = [{ file: 'README.md', prefix: 'docs@' }];
+
+    expect(deriveDirectoryConfig({ ...declare('docs', 'docs'), versionReferences }, root)).toMatchObject({
+      versionReferences,
+    });
+  });
+
   it.each([
     [
       'a path that does not exist',

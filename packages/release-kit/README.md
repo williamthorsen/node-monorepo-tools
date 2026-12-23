@@ -117,7 +117,7 @@ export default defineConfig({
 
 Node loads the file directly, so a relative import inside it needs an explicit file extension: `./work-types.ts`, not `./work-types`.
 
-[Configuration](docs/configuration.md) lists every field and covers legacy identities, retired packages, and tag prefixes. [Project releases](docs/project-releases.md) covers releasing a monorepo as one combined deliverable.
+[Configuration](docs/configuration.md) lists every field and covers legacy identities, version references, retired packages, and tag prefixes. [Project releases](docs/project-releases.md) covers releasing a monorepo as one combined deliverable.
 
 ## External dependencies
 
@@ -155,7 +155,7 @@ rdy run --sources
 
 ## Documentation
 
-- [Configuration](docs/configuration.md): `ReleaseKitConfig` fields, workspace overrides and legacy identities, retired packages, tag prefixes, and version patterns
+- [Configuration](docs/configuration.md): `ReleaseKitConfig` fields, workspace overrides and legacy identities, version references, retired packages, tag prefixes, and version patterns
 - [Project releases](docs/project-releases.md): The `project` block, and how a project release interacts with `prepare`'s flags
 - [Releasing](docs/releasing.md): `init`, `update-templates`, `prepare`'s flags and release-notes previews, and the release workflow
 - [Publishing](docs/publishing.md): `publish`, the publishability filter, and `create-github-release`

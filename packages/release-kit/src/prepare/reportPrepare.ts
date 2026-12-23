@@ -10,7 +10,12 @@ import { bold, dim, renderSectionHeader } from '../cli/format.ts';
 import { RELEASE_GLYPHS } from '../cli/glyphs.ts';
 import { PROJECT_TARGET_ID } from '../targets/resolveReleaseTargets.ts';
 import type { PrepareResult, PropagationSource, ReleasedTargetResult, TargetPrepareResult } from '../types.ts';
-import { formatBumpFiles, formatChangelogFiles, formatPreviewFiles } from './format-prepare-files.ts';
+import {
+  formatBumpFiles,
+  formatChangelogFiles,
+  formatPreviewFiles,
+  formatRewrittenFiles,
+} from './format-prepare-files.ts';
 import {
   formatChangeRecordWarnings,
   formatPolicyViolations,
@@ -243,6 +248,7 @@ function formatTargetSection(
   formatVersionLine(lines, target, origin, indent, style);
 
   formatBumpFiles(lines, target, isDryRun, indent);
+  formatRewrittenFiles(lines, target, isDryRun, indent);
   lines.push(dim(`${indent}Generating changelogs...`));
   formatChangelogFiles(lines, target, isDryRun, style, indent);
   formatPreviewFiles(lines, target, isDryRun, indent);
