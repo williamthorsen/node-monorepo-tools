@@ -83,6 +83,7 @@ The [`releases`](configuration.md#releases) block declares the same targets by n
 | ------------------------------------------------- | ----------------------------------------------------- |
 | `workspaces: [{ dir: 'x', shouldExclude: true }]` | `x: false`                                            |
 | `workspaces: [{ dir: 'x', legacyIdentities }]`    | `x: { path: 'packages/x', legacyIdentities }`         |
+| `workspaces: [{ dir: 'x', versionReferences }]`   | `x: { path: 'packages/x', versionReferences }`        |
 | `project: {}`                                     | `<name>: { includes: [...every retained workspace] }` |
 | `project: { tagPrefix: 'app-v' }`                 | `<name>: { includes: [...], tagPrefix: 'app-v' }`     |
 | `project: { paths }`                              | No counterpart; keep the `project` block              |

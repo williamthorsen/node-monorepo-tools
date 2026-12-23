@@ -40,6 +40,8 @@ Runs release preparation with automatic workspace discovery.
 - An item of a type that [`versionPatterns.none`](configuration.md#versionpatterns) lists, such as `tests` or `ci` by default, doesn't bump anything unless it is breaking.
 - A target whose items don't call for a bump is skipped, and so is one whose commits don't yield an item. The prepare report lists the commits that could not be parsed and the change-record diagnostics, skipped targets included.
 
+Besides each released target's version files and changelogs, `prepare` rewrites the [version references](configuration.md#version-references) that the target declares, such as a workflow that pins the package's version, and `release-kit commit` includes them in the release commit.
+
 `--bump` and `--force` are orthogonal in every mode, single-package included: `--bump` is purely a level chooser; `--force` is purely a release trigger. Examples:
 
 ```sh
