@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { readFile, rm } from 'node:fs/promises';
+import { readdir, readFile, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { debuglog, promisify } from 'node:util';
 import { gunzip as gunzipCallback, gzip as gzipCallback, gzipSync } from 'node:zlib';
@@ -23,6 +23,12 @@ const DEBUG_SECTION = 'nmr-packument-cache';
 
 /** Hosts whose responses pass through: npm's own registry, the fast-npm-meta API, and JSR, which is not npm. */
 const UNCACHED_HOSTS = new Set(['jsr.io', 'npm.antfu.dev', 'registry.npmjs.org']);
+
+/**
+ * Age past which a temporary file in the cache directory belongs to an abandoned write, which `process.exit()` stopped
+ * between writing and renaming it, rather than to a write in progress.
+ */
+const STALE_TEMP_FILE_AGE_MS = 60 * 60 * 1000;
 
 /** The format of an entry's header line; an entry in any other format reads as a miss. */
 const ENTRY_VERSION = 1;
@@ -100,6 +106,7 @@ export function createPackumentFetch(options: PackumentFetchOptions): PackumentF
     }
   }
 
+  /** Routes a packument lookup through the cache, and every other request straight to `send`. */
   async function cachedFetch(input: string | URL | Request, init?: RequestInit): Promise<Response> {
     if (cacheDir === undefined) return send(input, init);
 
@@ -167,17 +174,45 @@ export function installPackumentCache(
 ): PackumentFetch | undefined {
   try {
     const cacheHome = resolveXdgBaseDir(env, 'XDG_CACHE_HOME', '.cache');
+    const cacheDir = cacheHome === undefined ? undefined : path.join(cacheHome, 'nmr', 'packuments');
     const cache = createPackumentFetch({
-      cacheDir: cacheHome === undefined ? undefined : path.join(cacheHome, 'nmr', 'packuments'),
+      cacheDir,
       fetch: target.fetch,
       force: readFlag(argv, ['--force', '-f']) !== undefined,
     });
     target.fetch = cache.fetch;
+    if (cacheDir !== undefined) void removeStaleTempFiles(cacheDir);
     return cache;
   } catch {
     // Leave taze's fetch untouched: A run without the cache is slower, never wrong.
     return undefined;
   }
+}
+
+/**
+ * Removes the temporary files in `cacheDir` that are older than `maxAgeMs`, leaving a concurrent run's write in
+ * progress intact. Never throws: A file that cannot be listed, read, or removed stays for a later run.
+ */
+export async function removeStaleTempFiles(
+  cacheDir: string,
+  maxAgeMs: number = STALE_TEMP_FILE_AGE_MS,
+  now: number = Date.now(),
+): Promise<void> {
+  let names: string[];
+  try {
+    names = await readdir(cacheDir);
+  } catch {
+    return;
+  }
+
+  await Promise.allSettled(
+    names
+      .filter((name) => name.startsWith('.') && name.endsWith('.tmp'))
+      .map(async (name) => {
+        const filePath = path.join(cacheDir, name);
+        if (now - (await stat(filePath)).mtimeMs > maxAgeMs) await rm(filePath, { force: true });
+      }),
+  );
 }
 
 // region | Helpers

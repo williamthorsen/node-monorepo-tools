@@ -5,7 +5,7 @@ import { createTempTree, type TempTree } from '@williamthorsen/toolbelt.testing/
 import { disposeOnTestFinished } from '@williamthorsen/toolbelt.vitest';
 import { describe, expect, it } from 'vitest';
 
-import { createPackumentFetch, installPackumentCache } from '../taze-packument-cache.ts';
+import { createPackumentFetch, installPackumentCache, removeStaleTempFiles } from '../taze-packument-cache.ts';
 
 const PACKUMENT_URL = 'https://artifactory.example.test/api/npm/npm/vite';
 const PACKUMENT_INIT: RequestInit = { headers: { accept: 'application/json' } };
@@ -260,6 +260,25 @@ describe(installPackumentCache, () => {
 
     expect(installPackumentCache(target, env, [])).toBeUndefined();
     expect(target.fetch).toBe(original);
+  });
+});
+
+describe(removeStaleTempFiles, () => {
+  it('removes a temporary file older than the age limit and keeps a newer one and every entry', async () => {
+    const tree = disposeOnTestFinished(createTempTree({}));
+    const stale = tree.write('.stale.entry.0123456789abcdef.tmp', 'partial');
+    tree.write('.fresh.entry.fedcba9876543210.tmp', 'partial');
+    tree.write('kept.entry', 'entry');
+    const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    fs.utimesSync(stale, twoHoursAgo, twoHoursAgo);
+
+    await removeStaleTempFiles(tree.dir, 60 * 60 * 1000);
+
+    expect(fs.readdirSync(tree.dir).toSorted()).toStrictEqual(['.fresh.entry.fedcba9876543210.tmp', 'kept.entry']);
+  });
+
+  it('does nothing when the cache directory is missing', async () => {
+    await expect(removeStaleTempFiles(path.join(createCacheDir(), 'missing'))).resolves.toBeUndefined();
   });
 });
 
