@@ -230,8 +230,8 @@ function listLegacyIdentityDeclarations(
 }
 
 /**
- * Lists every declaration of `versionReferences`, from `workspaces` overrides and `releases` path entries, with the path
- * that labels its errors.
+ * Lists every declaration of `versionReferences`, from `workspaces` overrides and `releases` path entries, with the
+ * path that labels its errors.
  */
 function listVersionReferenceDeclarations(
   config: ReleaseKitConfig,
