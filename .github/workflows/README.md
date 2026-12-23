@@ -19,7 +19,7 @@ A `publish` caller grants `id-token: write`, `contents: read`, and `issues: writ
 
 ## Runner selection
 
-`audit`, `create-github-release`, `release`, and `sync-labels` run every job on the runner named by the calling repo's `CI_RUNS_ON` configuration variable, set on the repository or its organization. A called workflow reads the caller's variables, so a repo opts in without editing its caller workflow. The value is a bare label, a JSON label, a JSON array of labels, or a JSON runner-group object: A value that opens with `[`, `{`, or `"` is read as JSON, and any other value as one label.
+`audit`, `create-github-release`, `release`, and `sync-labels` run every job, and `publish` every job but its `publish` job, on the runner named by the calling repo's `CI_RUNS_ON` configuration variable, set on the repository or its organization. A called workflow reads the caller's variables, so a repo opts in without editing its caller workflow. The value is a bare label, a JSON label, a JSON array of labels, or a JSON runner-group object: A value that opens with `[`, `{`, or `"` is read as JSON, and any other value as one label.
 
 ```bash
 gh variable set CI_RUNS_ON --body 'self-hosted' --repo owner/repo
@@ -27,7 +27,7 @@ gh variable set CI_RUNS_ON --body '"self-hosted"' --repo owner/repo
 gh variable set CI_RUNS_ON --body '["self-hosted", "linux"]' --repo owner/repo
 ```
 
-When the variable is unset or empty, the jobs run on `ubuntu-latest`. `publish` ignores the variable and always runs on `ubuntu-latest`, because npm generates provenance only on GitHub-hosted runners.
+When the variable is unset or empty, the jobs run on `ubuntu-latest`. The `publish` job ignores the variable and always runs on `ubuntu-latest`, because npm generates provenance only on GitHub-hosted runners. nmr's `lint:workflows` fails on any other job that names a GitHub-hosted label without selecting `CI_RUNS_ON`; [Workflow lint](../../packages/nmr/docs/scripts.md#workflow-lint) states the rule and the directive that exempts a job.
 
 A self-hosted runner must provide the tools that the workflows take from the GitHub-hosted image: `git`, `gh`, `jq` (`audit`), and `yq` (`sync-labels`).
 
