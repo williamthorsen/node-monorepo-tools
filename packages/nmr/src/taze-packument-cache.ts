@@ -19,7 +19,7 @@ import { resolveXdgBaseDir } from './helpers/resolveXdgBaseDir.ts';
  */
 
 /** The `NODE_DEBUG` section under which the cache reports the outcome of each lookup. */
-export const DEBUG_SECTION = 'nmr-packument-cache';
+const DEBUG_SECTION = 'nmr-packument-cache';
 
 /** Hosts whose responses pass through: npm's own registry, the fast-npm-meta API, and JSR, which is not npm. */
 const UNCACHED_HOSTS = new Set(['jsr.io', 'npm.antfu.dev', 'registry.npmjs.org']);
