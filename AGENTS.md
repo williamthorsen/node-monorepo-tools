@@ -51,6 +51,10 @@ Packages live under `packages/`:
 
 - A file that a package scaffolds into a consumer repo and that takes no parameter ships verbatim under the package's `templates/`, which its `package.json` `"files"` lists; one that varies by a parameter, such as the repo type, is rendered by a function. A package's readyup kit compares a consumer's rendered file with the output of the function that renders it, and a verbatim file by hash; `__tests__/dogfooded-workflows.app.unit.test.ts` compares this repo's own copies with the shipped bytes in both forms
 
+### Node support floors
+
+- Each package's `engines.node` is a claim of its own, unbounded above, so floors may differ between packages: A floor is the oldest Node on which the package's code and its runtime dependencies run. `__tests__/engines-floor.app.unit.test.ts` fails when a floor admits a version that a runtime dependency's floor excludes, or when a README's stated floor differs from its manifest; raise the package's floor to fix either
+
 ### Published JSON Schemas
 
 - A schema under `packages/*/schemas/` is hand-written draft-07 and ships through `"files"`; a unit test in its package guards it against drift from the code that reads the file that it describes. `__tests__/published-schemas.app.unit.test.ts` and `__tests__/published-schemas.app.tool.test.ts` hold every schema to the rest of the standard
