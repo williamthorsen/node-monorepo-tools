@@ -1,6 +1,6 @@
 # Dependency upgrades
 
-What `nmr upgrade` covers from each scope, how to declare the upgrade policy and its ceilings, how it checks the Node version pin, `upgrade:node`, which runs that check on its own, and the subcommands and binary that the upgrade chains run.
+What `nmr upgrade` covers from each scope, how to declare the upgrade policy and its ceilings, how it checks the Node version pin, how it caches registry packuments, `upgrade:node`, which runs that check on its own, and the subcommands and binary that the upgrade chains run.
 
 `nmr upgrade` reports the dependency upgrades available to the repo. What it covers depends on where it runs:
 
@@ -150,7 +150,7 @@ The list replaces the default, so it names the root `.tool-versions` when that f
 
 Every `upgrade` script calls the upgrade tool with a 30-second request timeout, in place of the tool's own 5 seconds.
 
-Five seconds is too tight for a registry that proxies npm. The tool fetches a full packument whenever the resolved registry is not `registry.npmjs.org`, and a large one runs to tens of megabytes; the budget covers the whole retry chain rather than a single attempt, so one slow response ends the run with `Timeout requesting "<package>"`. The symptom is an upgrade pass that succeeds or fails according to how warm the tool's cache happens to be.
+Five seconds is too tight for a registry that proxies npm. The tool fetches a full packument whenever the resolved registry is not `registry.npmjs.org`, and a large one runs to tens of megabytes; the budget covers the whole retry chain rather than a single attempt, so one slow response ends the run with `Timeout requesting "<package>"`. The [packument cache](#packument-cache) spares a repeat run every packument that has not changed, so the full download, and with it the risk of a timeout, remains for a first run and for a packument that has changed.
 
 Pass a different value for one run:
 
@@ -171,6 +171,24 @@ export default defineConfig({
 ```
 
 The override is one command string rather than a list of steps, because a composite element names an nmr command and both halves here are binaries.
+
+## Packument cache
+
+Against any registry other than `registry.npmjs.org`, `nmr-taze` keeps each packument that the registry sends with an `ETag`, and on the next lookup asks the registry whether it has changed. An unchanged packument comes back as `304 Not Modified`, without its body, and the stored copy is used. The upgrade tool's own cache keeps version data without the `ETag`, so without this one it downloads every full packument again once its own entries expire after 30 minutes.
+
+The cache does not affect a lookup on `registry.npmjs.org`, on the fast-npm-meta endpoint, or on JSR, nor any request other than a packument lookup. A cache that cannot be read or written is skipped, and the lookup goes to the registry as before.
+
+The entries are in `$XDG_CACHE_HOME/nmr/packuments`, or `~/.cache/nmr/packuments` when `XDG_CACHE_HOME` is unset or not an absolute path; when neither resolves, nothing is cached. Deleting the directory clears the cache. `--force` bypasses it for one run, as it does the upgrade tool's own cache, and stores the fresh packuments:
+
+```bash
+nmr upgrade --force
+```
+
+`NODE_DEBUG=nmr-packument-cache` reports each lookup's outcome on stderr: `revalidated` for a `304`, `stored` for a new or changed packument, `uncached` for a response without an `ETag`, and `cache error` for a cache that could not be read or written.
+
+```bash
+NODE_DEBUG=nmr-packument-cache nmr upgrade
+```
 
 ## Additional subcommands
 
@@ -223,7 +241,7 @@ pnpm exec nmr-upgrade-node --json
 
 ## `nmr-taze`
 
-Run the [taze](https://github.com/antfu-collective/taze) dependency-upgrade tool, forwarding every argument to it and adding a 30-second request timeout, unless the invocation already includes one. When the taze config declares [per-package maturity periods](#per-package-maturity-periods), it runs taze once per period, adding to each run the filters and the period that confine it. Before the first run, it checks the [Node version pin](#node-version-pin) and whether the [registry host answers](#dependency-upgrades). Every `upgrade` chain ends with it, `root:upgrade` included; see [dependency upgrades](#dependency-upgrades) for the workflow, and [request timeout](#request-timeout) for why the timeout is set here.
+Run the [taze](https://github.com/antfu-collective/taze) dependency-upgrade tool, forwarding every argument to it and adding a 30-second request timeout, unless the invocation already includes one. Each run loads the [packument cache](#packument-cache) into taze's process. When the taze config declares [per-package maturity periods](#per-package-maturity-periods), it runs taze once per period, adding to each run the filters and the period that confine it. Before the first run, it checks the [Node version pin](#node-version-pin) and whether the [registry host answers](#dependency-upgrades). Every `upgrade` chain ends with it, `root:upgrade` included; see [dependency upgrades](#dependency-upgrades) for the workflow, and [request timeout](#request-timeout) for why the timeout is set here.
 
 Under pnpm's isolated `node_modules`, a transitive package's binary is absent from the consuming repo's `node_modules/.bin`, so a repo that depends on nmr cannot run `taze` directly. `nmr-taze` can, because nmr is a direct dependency, and it resolves the tool from the tree that nmr controls.
 
