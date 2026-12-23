@@ -44,7 +44,8 @@ export const CANONICAL_TAXONOMY: CanonicalTaxonomy = {
     {
       aliases: ['bugfix'],
       breakingPolicy: 'optional',
-      description: 'A change that corrects behavior that consumers meet and that differs from what was intended.',
+      description:
+        "A change that corrects a defect in the repository's own content that makes the behavior that consumers meet differ from what was intended, and not a failure caused by the environment, such as a dependency, runtime, or tool that a machine has not installed.",
       emoji: '🐛',
       key: 'fix',
       label: 'Bug fixes',
