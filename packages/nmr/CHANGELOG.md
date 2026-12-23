@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2.8.0 — 2026-12-23
+
+### 🎉 Features
+
+- Extends `nmr upgrade` to check pnpm override keys that have a `>` parent path or a `:prod` or `:optional` suffix, which it previously skipped because taze 21.3.0 failed to resolve them, by upgrading nmr's `taze` dependency to 21.4.0. (#1432)
+- Lets `--peer` opt override keys with a `:peer` suffix into `nmr upgrade`, which otherwise skips them because their values are peer ranges rather than versions to raise. (#1432)
+
 ## 2.7.1 — 2026-12-22
 
 ### 🐛 Bug fixes

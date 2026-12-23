@@ -1,5 +1,22 @@
 [
   {
+    "version": "18.9.0",
+    "date": "2026-12-23",
+    "sections": [
+      {
+        "title": "🎉 Features",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Adds the `versionReferences` field to workspace overrides and `releases` path entries, which names a file and the literal prefix that precedes a pinned version in it, so that `release-kit prepare` rewrites those versions to the new version on release and lists each rewritten file in its output. (#1430)",
+            "hash": "bb3701b69058231b41b0f3949a960db8c53c0400",
+            "entry": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "18.8.0",
     "date": "2026-12-22",
     "sections": [

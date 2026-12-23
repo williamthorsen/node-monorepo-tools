@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 18.9.0 — 2026-12-23
+
+### 🎉 Features
+
+- Adds the `versionReferences` field to workspace overrides and `releases` path entries, which names a file and the literal prefix that precedes a pinned version in it, so that `release-kit prepare` rewrites those versions to the new version on release and lists each rewritten file in its output. (#1430)
+
 ## 18.8.0 — 2026-12-22
 
 ### 🎉 Features
