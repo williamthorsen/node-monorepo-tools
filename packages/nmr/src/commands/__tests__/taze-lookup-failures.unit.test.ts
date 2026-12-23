@@ -141,7 +141,6 @@ async function run(args: string[], overrides: RunTazeOptions): Promise<{ exitCod
     checkNodePin: () => Promise.resolve([]),
     checkRegistry: reachable,
     loadConfig: () => Promise.resolve(undefined),
-    readOverrides: () => undefined,
     resolveCliPath: () => '/fake/taze/cli.mjs',
     spawn: () => ({ signal: null, status: 0 }),
     stderr,
