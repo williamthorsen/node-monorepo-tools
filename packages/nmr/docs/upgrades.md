@@ -15,7 +15,7 @@ A [pnpm catalog](https://pnpm.io/catalogs) is declared in `pnpm-workspace.yaml`,
 
 Both root-scoped invocations precede their report with any active override, which pnpm declares in `pnpm-workspace.yaml`. An override pins a transitive dependency, so an upgrade masked by one never appears in the report.
 
-The upgrade skips some override keys. A key with a `:peer` suffix is always skipped, because its value is the peer range that the override widens, not a version to raise. A key with a `>` parent path or a `:prod` or `:optional` suffix is skipped because the upgrade tool looks it up as a package name and fails ([taze#343](https://github.com/made-in-common/taze/issues/343)); it stays skipped until nmr's version of the tool resolves such keys. A plain override key is still checked for upgrades.
+The upgrade skips an override key with a `:peer` suffix, because its value is the peer range that the override widens, not a version to raise. Every other override key is checked for upgrades, including one with a `>` parent path or a `:prod` or `:optional` suffix.
 
 A `pnpm.overrides` block left in the root `package.json` fails the command instead. Because pnpm does not read any setting from that field as of pnpm 11, the block pins nothing, while the upgrade tool keeps its own list of dependency fields and goes on rewriting the versions in it under `--write`: a block that looks maintained and governs nothing. Failing ahead of the tool keeps that write from happening, on `root:upgrade` as much as on `upgrade`. nmr supports pnpm 11 and later.
 

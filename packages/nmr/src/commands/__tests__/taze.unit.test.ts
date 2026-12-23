@@ -372,10 +372,10 @@ describe(runTaze, () => {
   });
 
   describe('with pnpm overrides', () => {
-    const overrides = { 'a>b': '1.0.0', 'c:peer': '>=17', lodash: '4.0.0' };
-    const exclusion = '/^a>b$/,/^c:peer$/';
+    const overrides = { 'a>b:peer': '>=1', 'a>b': '1.0.0', 'c:peer': '>=17', lodash: '4.0.0' };
+    const exclusion = '/^a>b:peer$/,/^c:peer$/';
 
-    it('excludes the override keys that taze cannot upgrade, keeping a plain key in the run', async () => {
+    it('excludes the peer override keys, keeping every other key in the run', async () => {
       const { spawned } = await runWithOverrides(['--recursive'], overrides);
 
       expect(spawned).toStrictEqual([
@@ -419,8 +419,8 @@ describe(runTaze, () => {
       for (const argv of spawned) expect(argv).toContain(exclusion);
     });
 
-    it('adds no --exclude when every override key is plain', async () => {
-      const { spawned } = await runWithOverrides([], { lodash: '4.0.0' });
+    it('adds no --exclude when no override key is a peer key', async () => {
+      const { spawned } = await runWithOverrides([], { lodash: '4.0.0', 'a>b': '1.0.0', 'c:prod': '1.0.0' });
 
       expect(spawned[0]).toStrictEqual([FAKE_CLI_PATH, '--request-timeout', '30000']);
     });
