@@ -138,6 +138,25 @@ describe('prepareReleaseTargets for a monorepo', () => {
       );
       expect(mockWriteFileSync).not.toHaveBeenCalled();
     });
+
+    it('refuses a declared file that the composite release writes', () => {
+      const config = stubPropagationWorkspaces({
+        files: {
+          './package.json': JSON.stringify({ name: 'root', version: '0.9.0', scripts: { kb: 'npx @test/core@1.0.0' } }),
+        },
+        overrides: { project: { paths: ['packages/**'], tagPrefix: 'v' } },
+      });
+      declareReferences(config, 'core', { file: 'package.json', prefix: '@test/core@' });
+      stubHistoryByPrefix({
+        'core-v': { previousTag: 'core-v1.0.0', commits: [['fix: repair', 'abc123']], bump: 'patch' },
+        'app-v': { previousTag: 'app-v2.0.0' },
+        v: { previousTag: 'v0.9.0', commits: [['fix: repair', 'abc123']], bump: 'patch' },
+      });
+
+      expect(() => prepareMonorepo(config, {})).toThrow(
+        'core: package.json: is already written by the release; declare a file that prepare does not otherwise write',
+      );
+    });
   });
 });
 

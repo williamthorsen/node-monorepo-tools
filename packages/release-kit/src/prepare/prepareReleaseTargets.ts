@@ -73,10 +73,10 @@ const PREVIEWS_REQUIRE_JSON_WARNING =
  *    transitive dependents.
  * 2. Reads each planned target's history and decides its direct release.
  * 3. Propagates bumps to dependents, asserts the baselines that matter, and sorts the release set topologically.
- * 4. Plans each release in dependency order, then the rewrites of the version references that the released targets
- *    declare.
+ * 4. Plans each release in dependency order.
  * 5. Prepares each composite after every package target, unless `onlyTargetIds` narrowed the run without naming it.
- * 6. Renders the format command over the modified files.
+ * 6. Plans the rewrites of the version references that the released targets declare.
+ * 7. Renders the format command over the modified files.
  */
 export function prepareReleaseTargets(
   config: TargetPrepareConfig,
@@ -170,8 +170,6 @@ export function prepareReleaseTargets(
     resultsById.set(id, plannedRelease.result);
   }
 
-  // -- Version references, outside any stage because each problem names its target --
-  planReleasedReferences(plannedTargets, resultsById, collectedReleases);
   const results: TargetPrepareResult[] = plannedTargets.flatMap((target) => resultsById.get(target.id) ?? []);
 
   // -- Composites, after every package target --
@@ -186,6 +184,9 @@ export function prepareReleaseTargets(
     );
     results.push(result);
   }
+
+  // -- Version references, once every other write is planned; outside any stage, since each problem names its target --
+  planReleasedReferences(plannedTargets, resultsById, collectedReleases);
 
   // -- Format command --
   const formatCommand = planFormatCommand(settings.formatCommand, collectedReleases);

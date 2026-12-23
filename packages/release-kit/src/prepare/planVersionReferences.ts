@@ -59,7 +59,7 @@ export function planVersionReferences(
     let text = read.text;
     for (const reference of references) {
       const pattern = buildReferencePattern(reference.prefix);
-      if (!buildReferencePattern(reference.prefix).test(text)) {
+      if (!pattern.test(text)) {
         problems.push(describe(reference, file, `does not contain '${reference.prefix}' followed by a version`));
         continue;
       }
