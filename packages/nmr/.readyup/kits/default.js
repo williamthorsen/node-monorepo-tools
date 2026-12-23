@@ -8032,7 +8032,7 @@ function readRootScripts(cwd) {
 }
 
 // .readyup/lib/self-hosted-runner.ts
-import { isRecord as isRecord6 } from "readyup/check-utils";
+import { isRecord as isRecord5 } from "readyup/check-utils";
 
 // src/config.ts
 import { existsSync as existsSync3 } from "node:fs";
@@ -9522,14 +9522,16 @@ function readInstalledPrograms(step) {
   return installsNode ? ["pnpm", "node"] : ["pnpm"];
 }
 
-// .readyup/lib/runner-selection.ts
-import { isRecord as isRecord5 } from "readyup/check-utils";
+// src/runner-selection.ts
 var HOSTED_LABEL_PATTERN = /^(?:macos|ubuntu|windows)-/i;
+function isHostedLabel(label) {
+  return HOSTED_LABEL_PATTERN.test(label);
+}
 function readRunnerSelection(value) {
   const trimmed = value?.trim() ?? "";
   if (trimmed === "") return { kind: "unset" };
   if (!/^[[{"]/.test(trimmed)) return classifyLabels([trimmed]);
-  const parsed = parseJson(trimmed);
+  const parsed = parseJson2(trimmed);
   if (parsed === void 0) return { kind: "invalid", problem: `opens with ${trimmed.charAt(0)} but is not JSON` };
   return readJsonSelection(parsed) ?? {
     kind: "invalid",
@@ -9537,7 +9539,7 @@ function readRunnerSelection(value) {
   };
 }
 function classifyLabels(labels) {
-  return labels.every((label) => HOSTED_LABEL_PATTERN.test(label)) ? { kind: "hosted", labels } : { kind: "self-hosted", labels };
+  return labels.every((label) => isHostedLabel(label)) ? { kind: "hosted", labels } : { kind: "self-hosted", labels };
 }
 function readJsonLabels(value) {
   const labels = Array.isArray(value) ? value : [value];
@@ -9545,7 +9547,7 @@ function readJsonLabels(value) {
   return labels.every((label) => typeof label === "string" && label !== "") ? labels : void 0;
 }
 function readJsonSelection(parsed) {
-  if (!isRecord5(parsed)) {
+  if (!isRecord2(parsed)) {
     const labels2 = readJsonLabels(parsed);
     return labels2 === void 0 ? void 0 : classifyLabels(labels2);
   }
@@ -9556,6 +9558,13 @@ function readJsonSelection(parsed) {
   if (labels === void 0) return void 0;
   if (group !== void 0) return { kind: "self-hosted", labels, group };
   return labels.length === 0 ? void 0 : classifyLabels(labels);
+}
+function parseJson2(text) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return void 0;
+  }
 }
 
 // .readyup/lib/self-hosted-runner.ts
@@ -9629,7 +9638,7 @@ async function readGitHubFacts(cwd, runGh = runGhCommand) {
   const repo = await runGh(["repo", "view", "--json", "nameWithOwner,visibility"], cwd);
   if (!repo.ok) return { skip: describeGhFailure(repo, "cannot resolve this repo on GitHub") };
   const repoView = parseJson(repo.stdout);
-  if (!isRecord6(repoView) || typeof repoView["nameWithOwner"] !== "string") {
+  if (!isRecord5(repoView) || typeof repoView["nameWithOwner"] !== "string") {
     return { skip: "gh repo view returned an unexpected shape" };
   }
   const nameWithOwner = repoView["nameWithOwner"];
@@ -9787,7 +9796,7 @@ import {
 // .readyup/lib/catalog.ts
 import { posix as posix3 } from "node:path";
 var import_yaml3 = __toESM(require_dist(), 1);
-import { isRecord as isRecord7 } from "readyup/check-utils";
+import { isRecord as isRecord6 } from "readyup/check-utils";
 var CATALOGUE_CHECKED_FIELDS = ["dependencies", "devDependencies", "optionalDependencies"];
 var PROTOCOL_PATTERN = /^[a-z][a-z0-9+.-]*:/i;
 function cataloguedDependenciesUseCatalog() {
@@ -9805,7 +9814,7 @@ function findLiteralCataloguedSpecifiers(workspace, names) {
   const manifestPath = posix3.join(workspace.dir, "package.json");
   return CATALOGUE_CHECKED_FIELDS.flatMap((field) => {
     const declared = workspace.packageJson[field];
-    if (!isRecord7(declared)) return [];
+    if (!isRecord6(declared)) return [];
     return Object.entries(declared).flatMap(
       ([name, specifier]) => names.has(name) && typeof specifier === "string" && !PROTOCOL_PATTERN.test(specifier) ? { manifestPath, name, specifier } : []
     );
@@ -9820,14 +9829,14 @@ function readCataloguedNames(cwd) {
   } catch (error) {
     return { ok: false, detail: `cannot parse pnpm-workspace.yaml: ${describeError(error)}` };
   }
-  if (!isRecord7(workspaceManifest)) return { ok: true, names: /* @__PURE__ */ new Set() };
+  if (!isRecord6(workspaceManifest)) return { ok: true, names: /* @__PURE__ */ new Set() };
   const namedCatalogs = workspaceManifest["catalogs"];
-  const catalogs = [workspaceManifest["catalog"], ...isRecord7(namedCatalogs) ? Object.values(namedCatalogs) : []];
-  return { ok: true, names: new Set(catalogs.filter(isRecord7).flatMap((catalog) => Object.keys(catalog))) };
+  const catalogs = [workspaceManifest["catalog"], ...isRecord6(namedCatalogs) ? Object.values(namedCatalogs) : []];
+  return { ok: true, names: new Set(catalogs.filter(isRecord6).flatMap((catalog) => Object.keys(catalog))) };
 }
 
 // .readyup/lib/manifest-fields.ts
-import { isRecord as isRecord8 } from "readyup/check-utils";
+import { isRecord as isRecord7 } from "readyup/check-utils";
 function noPnpmFieldInPackageJson(cwd = process.cwd()) {
   const declaringFiles = findFiles(["**/package.json"], cwd).flatMap((relativePath) => {
     const keys = readPnpmFieldKeys(readFileIn(cwd, relativePath));
@@ -9848,7 +9857,7 @@ function declaresWorkspacesField(content) {
   if (content === void 0) return false;
   try {
     const parsedManifest = JSON.parse(content);
-    return isRecord8(parsedManifest) && "workspaces" in parsedManifest;
+    return isRecord7(parsedManifest) && "workspaces" in parsedManifest;
   } catch {
     return false;
   }
@@ -9861,9 +9870,9 @@ function readPnpmFieldKeys(content) {
   } catch {
     return void 0;
   }
-  if (!isRecord8(parsedManifest)) return void 0;
+  if (!isRecord7(parsedManifest)) return void 0;
   const pnpm = parsedManifest["pnpm"];
-  return isRecord8(pnpm) ? Object.keys(pnpm).toSorted() : void 0;
+  return isRecord7(pnpm) ? Object.keys(pnpm).toSorted() : void 0;
 }
 
 // .readyup/lib/setup.ts
@@ -9990,7 +9999,7 @@ function toolVersionsHasNoPnpm() {
 }
 
 // .readyup/lib/shared-configs.ts
-import { isRecord as isRecord9 } from "readyup/check-utils";
+import { isRecord as isRecord8 } from "readyup/check-utils";
 var SHARED_PRETTIER_MODULE = "@williamthorsen/nmr/prettier";
 var INERT_PRETTIER_CONFIGS = [".prettierrc", ".prettierrc.{json,json5,yaml,yml,toml}"];
 var SHARED_TAZE_MODULE = "@williamthorsen/nmr/taze";
@@ -10084,7 +10093,7 @@ function hasPrettierConfigKey(cwd) {
   if (manifest === void 0) return false;
   try {
     const parsedManifest = JSON.parse(manifest);
-    return isRecord9(parsedManifest) && parsedManifest["prettier"] !== void 0;
+    return isRecord8(parsedManifest) && parsedManifest["prettier"] !== void 0;
   } catch {
     return false;
   }

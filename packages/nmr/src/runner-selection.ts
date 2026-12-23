@@ -1,6 +1,4 @@
-import { isRecord } from 'readyup/check-utils';
-
-import { parseJson } from './github.ts';
+import { isRecord } from '@williamthorsen/nmr-core';
 
 /** How a repo's `CI_RUNS_ON` value selects a runner. */
 export type RunnerSelection =
@@ -15,6 +13,11 @@ export interface SelfHostedSelection {
 
 /** Matches the label of a GitHub-hosted runner image. */
 const HOSTED_LABEL_PATTERN = /^(?:macos|ubuntu|windows)-/i;
+
+/** Reports whether a runner label names a GitHub-hosted runner image. */
+export function isHostedLabel(label: string): boolean {
+  return HOSTED_LABEL_PATTERN.test(label);
+}
 
 /**
  * Classifies a `CI_RUNS_ON` value by the runner that it selects, by the workflows' rule: A value that opens with `[`,
@@ -40,9 +43,7 @@ export function readRunnerSelection(value: string | undefined): RunnerSelection 
 
 /** Classifies non-empty labels as hosted when each names a GitHub-hosted image, and as self-hosted otherwise. */
 function classifyLabels(labels: string[]): RunnerSelection {
-  return labels.every((label) => HOSTED_LABEL_PATTERN.test(label))
-    ? { kind: 'hosted', labels }
-    : { kind: 'self-hosted', labels };
+  return labels.every((label) => isHostedLabel(label)) ? { kind: 'hosted', labels } : { kind: 'self-hosted', labels };
 }
 
 /** Returns the labels of a JSON label or label array, or undefined when it is not one or names an empty label. */
@@ -66,6 +67,15 @@ function readJsonSelection(parsed: unknown): RunnerSelection | undefined {
   if (labels === undefined) return undefined;
   if (group !== undefined) return { kind: 'self-hosted', labels, group };
   return labels.length === 0 ? undefined : classifyLabels(labels);
+}
+
+/** Parses JSON text, returning undefined when it does not parse. */
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
 }
 
 // endregion | Helpers

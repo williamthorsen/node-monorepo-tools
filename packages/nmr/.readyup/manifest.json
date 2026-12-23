@@ -210,12 +210,7 @@
           "path": "lib/root-scripts.ts"
         },
         {
-          "hash": "c5b26377",
-          "kind": "module",
-          "path": "lib/runner-selection.ts"
-        },
-        {
-          "hash": "4e51d448",
+          "hash": "35a01bf2",
           "kind": "module",
           "path": "lib/self-hosted-runner.ts"
         },
@@ -343,6 +338,11 @@
           "path": "../src/resolver.ts"
         },
         {
+          "hash": "9f760654",
+          "kind": "module",
+          "path": "../src/runner-selection.ts"
+        },
+        {
           "hash": "bb18a285",
           "kind": "module",
           "path": "../src/shell-syntax.ts"
@@ -383,7 +383,7 @@
       "readyupVersion": "0.47.4",
       "source": "kits/default.ts",
       "sourceHash": "9fd61bf4",
-      "targetHash": "2ca35a04"
+      "targetHash": "c99e783d"
     }
   ]
 }

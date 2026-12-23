@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { GhResult, OnlineRunner } from '../../.readyup/lib/github.ts';
-import type { RunnerSelection } from '../../.readyup/lib/runner-selection.ts';
+import type { RunnerSelection } from '../runner-selection.ts';
 import {
   describeReadinessSkip,
   describeRecommendationSkip,
