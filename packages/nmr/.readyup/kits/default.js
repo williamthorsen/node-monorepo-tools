@@ -7701,10 +7701,12 @@ function buildRootScripts(workspaceGlobs) {
     fmt: "nmr-fmt --write",
     "fmt:check": "nmr-fmt --check",
     lint: "eslint --fix .",
+    "lint:actionlint": "nmr-actionlint",
     "lint:check": "eslint .",
+    "lint:runners": "nmr-lint-runners",
     "lint:shell": "nmr-shellcheck",
     "lint:strict": "strict-lint",
-    "lint:workflows": "nmr-actionlint",
+    "lint:workflows": ["lint:actionlint", "lint:runners"],
     // The audit takes seconds and `ci` takes minutes, so the cheap gate fails first. The audit reads the
     // dependency tree, and an argument narrowing the code under test does not say anything about that tree.
     prepush: [{ run: "audit", shouldDeclineArguments: true }, "ci"],

@@ -268,7 +268,7 @@
           "path": "../src/config.ts"
         },
         {
-          "hash": "05391d72",
+          "hash": "ae47c56a",
           "kind": "module",
           "path": "../src/default-scripts.ts"
         },
@@ -338,7 +338,7 @@
           "path": "../src/resolver.ts"
         },
         {
-          "hash": "9f760654",
+          "hash": "4b5dd083",
           "kind": "module",
           "path": "../src/runner-selection.ts"
         },
@@ -383,7 +383,7 @@
       "readyupVersion": "0.47.4",
       "source": "kits/default.ts",
       "sourceHash": "9fd61bf4",
-      "targetHash": "c99e783d"
+      "targetHash": "b7dd0a39"
     }
   ]
 }
