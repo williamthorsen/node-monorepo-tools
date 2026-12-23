@@ -6,6 +6,7 @@ export const NMR_BIN = 'nmr';
 export const NMR_CLEAN_BIN = 'nmr-clean';
 export const NMR_COMPILE_BIN = 'nmr-compile';
 export const NMR_FMT_BIN = 'nmr-fmt';
+export const NMR_LINT_RUNNERS_BIN = 'nmr-lint-runners';
 export const NMR_REPORT_CATALOG_BIN = 'nmr-report-catalog';
 export const NMR_REPORT_OVERRIDES_BIN = 'nmr-report-overrides';
 export const NMR_SHELLCHECK_BIN = 'nmr-shellcheck';

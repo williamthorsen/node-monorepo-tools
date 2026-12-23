@@ -371,6 +371,9 @@ importers:
       unconfig:
         specifier: 7.5.0
         version: 7.5.0
+      yaml:
+        specifier: 'catalog:'
+        version: 2.9.1
     devDependencies:
       '@williamthorsen/toolbelt.testing':
         specifier: 'catalog:'
@@ -396,9 +399,6 @@ importers:
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@24.19.5)(@vitest/coverage-v8@5.1.2)(vite@8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
-      yaml:
-        specifier: 'catalog:'
-        version: 2.9.1
 
   packages/nmr-core:
     dependencies:
