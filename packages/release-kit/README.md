@@ -10,7 +10,7 @@ Provides a self-contained CLI that auto-discovers workspaces from `pnpm-workspac
 
 ## Installation
 
-Requires Node.js 24 or later.
+Requires Node.js 24.16 or later.
 
 ```bash
 pnpm add -D @williamthorsen/release-kit

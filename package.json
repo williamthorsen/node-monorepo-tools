@@ -28,6 +28,7 @@
   },
   "devDependencies": {
     "@types/node": "24.19.5",
+    "@types/semver": "7.8.0",
     "@typescript-eslint/utils": "8.77.0",
     "@typescript/native-preview": "7.0.0-dev.20260707.2",
     "@vitest/coverage-v8": "5.1.2",
@@ -47,6 +48,7 @@
     "lefthook": "2.3.3",
     "prettier": "catalog:",
     "readyup": "catalog:",
+    "semver": "7.8.6",
     "typescript": "6.0.3",
     "typescript-eslint": "8.77.0",
     "v11y-check": "workspace:*",
