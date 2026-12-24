@@ -36,7 +36,7 @@
     "@williamthorsen/eslint-config-typescript": "24.0.0",
     "@williamthorsen/nmr": "workspace:*",
     "@williamthorsen/release-kit": "workspace:*",
-    "@williamthorsen/strict-lint": "16.1.0",
+    "@williamthorsen/strict-lint": "17.0.0",
     "@williamthorsen/toolbelt.cli": "catalog:",
     "@williamthorsen/toolbelt.errors": "catalog:",
     "@williamthorsen/toolbelt.filesystem": "catalog:",

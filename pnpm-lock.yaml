@@ -258,8 +258,8 @@ importers:
         specifier: workspace:*
         version: link:packages/release-kit
       '@williamthorsen/strict-lint':
-        specifier: 16.1.0
-        version: 16.1.0(eslint@10.17.0(jiti@2.7.0))
+        specifier: 17.0.0
+        version: 17.0.0(eslint@10.17.0(jiti@2.7.0))
       '@williamthorsen/toolbelt.cli':
         specifier: 'catalog:'
         version: 0.14.1
@@ -1310,8 +1310,8 @@ packages:
     resolution: {integrity: sha512-3c/MeSzHBVs9seatZ7Xf57e/618g1PD7pDCboH0dOGI6Ac0Koa1vl0CUwjpojqZLrfUepu2c7iM69fK71ZP31Q==}
     engines: {node: '>=24.16.0'}
 
-  '@williamthorsen/strict-lint@16.1.0':
-    resolution: {integrity: sha512-8jhVOCkTI+L050bkecswUgtyWhIj7K1yAuV63244oBmnAt8uRRZ9hLoiYtEldJMcsqhknyI1CfSGUXMCdUtbMw==}
+  '@williamthorsen/strict-lint@17.0.0':
+    resolution: {integrity: sha512-ZMML7QuVBI5DmuH9iZf1DEzWr8sDBZXOZ53mdZR2ju/5NVVyEXLyPmvaiVjd+/O4CwNdZOvQFjWOVmOuxgxisg==}
     engines: {node: '>=24'}
     hasBin: true
     peerDependencies:
@@ -3139,11 +3139,11 @@ snapshots:
       diff: 9.0.0
       yaml: 2.9.1
 
-  '@williamthorsen/strict-lint@16.1.0(eslint@10.17.0(jiti@2.7.0))':
+  '@williamthorsen/strict-lint@17.0.0(eslint@10.17.0(jiti@2.7.0))':
     dependencies:
-      '@williamthorsen/toolbelt.errors': 0.11.4
-      '@williamthorsen/toolbelt.filesystem': 0.12.0
-      '@williamthorsen/toolbelt.packaging': 0.10.0
+      '@williamthorsen/toolbelt.errors': 0.12.0
+      '@williamthorsen/toolbelt.filesystem': 0.12.1
+      '@williamthorsen/toolbelt.packaging': 0.10.1
       '@williamthorsen/toolbelt.strings': 11.0.0
       eslint: 10.17.0(jiti@2.7.0)
 
