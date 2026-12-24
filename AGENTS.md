@@ -54,6 +54,7 @@ Packages live under `packages/`:
 ### Node support floors
 
 - Each package's `engines.node` is a claim of its own, unbounded above, so floors may differ between packages: A floor is the oldest Node on which the package's code and its runtime dependencies run. `__tests__/engines-floor.app.unit.test.ts` fails when a floor admits a version that a runtime dependency's floor excludes, or when a README's stated floor differs from its manifest; raise the package's floor to fix either
+- The lint holds a package's code to its floor: `@williamthorsen/eslint-config-typescript` enables `n/no-unsupported-features/node-builtins`, which reports a Node builtin API newer than the `engines.node` of the nearest `package.json`; its README states what the rule checks
 
 ### Published JSON Schemas
 

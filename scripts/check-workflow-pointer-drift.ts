@@ -8,8 +8,9 @@
  * The script runs under bare `node` without an install, so it imports nothing but Node builtins.
  */
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, existsSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 /** An accepted lag: Commits touching the tag's workflow up to and including `through` are not reported. */
 export interface PointerHold {
@@ -157,7 +158,7 @@ export function readHolds(filePath: string): { errors: string[]; holds: PointerH
   }
 }
 
-if (import.meta.main) {
+if (isEntryPoint()) {
   main();
 }
 
@@ -250,6 +251,15 @@ function formatStatusLine(status: PointerStatus): string {
 /** Runs git in `repoDir` and returns its trimmed stdout. */
 function git(repoDir: string, args: string[]): string {
   return execFileSync('git', args, { cwd: repoDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+}
+
+/**
+ * Reports whether this module is the script that `node` was started with, rather than a module imported by another.
+ * Node resolves the entry point through symlinks, so `argv[1]` is resolved the same way before the comparison.
+ */
+function isEntryPoint(): boolean {
+  const entryPath = process.argv[1];
+  return entryPath !== undefined && pathToFileURL(realpathSync(entryPath)).href === import.meta.url;
 }
 
 /** Narrows a parsed holds-file entry to a hold whose fields are all non-empty strings. */
