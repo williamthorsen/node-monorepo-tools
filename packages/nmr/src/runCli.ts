@@ -44,6 +44,7 @@ import { buildRootRegistry, buildWorkspaceRegistry, resolveScript } from './reso
 import { buildRoot, buildVersionRoot } from './route.ts';
 import { assembleChain, formatOverrideNotice } from './run-chain.ts';
 import { type RunSteps, runSteps as runStepsDefault, type RunStepsOptions } from './runner.ts';
+import { isCommandInChain } from './steps.ts';
 
 /** @internal */
 export interface RunCliOptions {
@@ -259,6 +260,11 @@ async function planRun(invocation: Invocation, target: ExecutionTarget): Promise
     value: {
       ...chain.value,
       invocation,
+      isBuildInChain: isCommandInChain(
+        'build',
+        chain.value.steps,
+        (name) => resolveScript(name, registry, anchorDir, parsedArgs.isWorkspaceRoot)?.steps,
+      ),
       overrideNotice: formatOverrideNotice(resolvedScript, registry, command, anchorDir, quiet, styles.stdout),
       runId,
       runOptions: entryRunOptions,

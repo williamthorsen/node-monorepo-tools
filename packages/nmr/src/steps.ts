@@ -146,6 +146,38 @@ export function findUnexpressibleToken(element: string): string | undefined {
 }
 
 /**
+ * Reports whether a chain runs `command`, as one of its structural nmr steps or inside the steps of an nmr command
+ * that one of them names, reading each named command's steps from `resolveSteps`. A step that hands its command to
+ * other scopes counts only when it names `command` itself, and an opaque step is not read.
+ */
+export function isCommandInChain(
+  command: string,
+  steps: readonly Step[],
+  resolveSteps: (name: string) => readonly Step[] | undefined,
+): boolean {
+  const visited = new Set<string>();
+  const pending = [...steps];
+
+  for (let step = pending.pop(); step !== undefined; step = pending.pop()) {
+    const target = readNmrStep(step);
+    if (target === undefined) {
+      continue;
+    }
+    if (target.command === command) {
+      return true;
+    }
+    if (target.isDelegate || visited.has(target.command)) {
+      continue;
+    }
+
+    visited.add(target.command);
+    pending.push(...(resolveSteps(target.command) ?? []));
+  }
+
+  return false;
+}
+
+/**
  * Returns the command that a structural step's nmr process runs, whether the step hands that command to other
  * scopes rather than running it in its own scope, and whether it anchors the command at the monorepo root.
  * Reports nothing for a step that does not name an nmr command.

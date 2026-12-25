@@ -55,6 +55,8 @@ export interface RunPlan {
   /** Where a miss runs: here, or on the host to which the invocation is delegated. */
   target: ExecutionTarget;
   invocation: Invocation;
+  /** Whether the chain runs `build`, which a delegation must also run here to keep this machine's output current. */
+  isBuildInChain: boolean;
   key: string | undefined;
   overrideNotice: string | undefined;
   ownSteps: readonly Step[];

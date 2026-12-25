@@ -5,6 +5,7 @@ import {
   dropRecursiveSteps,
   findNmrCrossing,
   findUnexpressibleToken,
+  isCommandInChain,
   readNmrStep,
   readSelfReference,
   readSoleNmrCommand,
@@ -183,6 +184,48 @@ describe(findUnexpressibleToken, () => {
 
   it('returns the leftmost offending token when the element contains several', () => {
     expect(findUnexpressibleToken('build && echo $HOME')).toBe('&&');
+  });
+});
+
+describe(isCommandInChain, () => {
+  const registry: Record<string, readonly Step[]> = {
+    build: [composeNmrStep('-R build', false)],
+    check: [composeNmrStep('typecheck', false), composeNmrStep('test', false)],
+    ci: [composeNmrStep('build', false), composeNmrStep('check:strict', false)],
+    loop: [composeNmrStep('loop', false)],
+    prepush: [composeNmrStep('audit', false), composeNmrStep('ci', false)],
+  };
+  /** Reads a command's steps from the fixture registry. */
+  function resolveSteps(name: string): readonly Step[] | undefined {
+    return registry[name];
+  }
+
+  it('finds a step that names the command', () => {
+    expect(isCommandInChain('build', registry['ci'] ?? [], resolveSteps)).toBe(true);
+  });
+
+  it('finds the command inside a constituent that the registry expands', () => {
+    expect(isCommandInChain('build', registry['prepush'] ?? [], resolveSteps)).toBe(true);
+  });
+
+  it('finds a step that fans the command itself out', () => {
+    expect(isCommandInChain('build', [composeNmrStep('-R build', false)], resolveSteps)).toBe(true);
+  });
+
+  it('reports a chain whose constituents never reach the command', () => {
+    expect(isCommandInChain('build', registry['check'] ?? [], resolveSteps)).toBe(false);
+  });
+
+  it('does not expand a constituent that fans out to other scopes', () => {
+    expect(isCommandInChain('build', [composeNmrStep('-R ci', false)], resolveSteps)).toBe(false);
+  });
+
+  it('does not read an opaque step', () => {
+    expect(isCommandInChain('build', [{ kind: 'opaque', command: 'nmr build' }], resolveSteps)).toBe(false);
+  });
+
+  it('ends on a constituent that names itself', () => {
+    expect(isCommandInChain('build', registry['loop'] ?? [], resolveSteps)).toBe(false);
   });
 });
 

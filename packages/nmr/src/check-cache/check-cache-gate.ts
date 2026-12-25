@@ -4,6 +4,7 @@ import { type OutputStyle, startTimer } from '@williamthorsen/nmr-core';
 
 import { addLockEnv, takeMachineLock } from '../child-env.ts';
 import { runPlanOnHost } from '../delegation/delegate-host.ts';
+import { runLocalBuild } from '../delegation/runLocalBuild.ts';
 import { type RunPlan, VERSION } from '../invocation.ts';
 import { formatFlagSpelling } from '../nmr-flags.ts';
 import { resolveChannel } from '../output-channel.ts';
@@ -126,6 +127,12 @@ export async function runGated(plan: RunPlan): Promise<GatedResult> {
   const { commandString, key } = plan;
   const { anchorDir, command, context, env, stderr, stdout } = plan.invocation;
   const { config, monorepoRoot } = context;
+
+  // Ahead of the gate's reading of the build output, so that a recall is held to output built from this tree.
+  const localBuildFailure = await runLocalBuild(plan);
+  if (localBuildFailure !== undefined) {
+    return localBuildFailure;
+  }
 
   let gate = await readGate(plan);
 
