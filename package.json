@@ -33,7 +33,7 @@
     "@typescript/native-preview": "7.0.0-dev.20260707.2",
     "@vitest/coverage-v8": "5.1.2",
     "@vitest/eslint-plugin": "1.6.28",
-    "@williamthorsen/eslint-config-typescript": "24.0.0",
+    "@williamthorsen/eslint-config-typescript": "24.1.0",
     "@williamthorsen/nmr": "workspace:*",
     "@williamthorsen/release-kit": "workspace:*",
     "@williamthorsen/strict-lint": "17.0.0",
