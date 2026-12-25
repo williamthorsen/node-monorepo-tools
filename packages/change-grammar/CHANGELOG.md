@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.5.1 — 2026-12-25
+
+### 🐛 Bug fixes
+
+- Fixes the issue that the `fix` description in the `CANONICAL_TAXONOMY` of `@williamthorsen/change-grammar` did not say where the defect must be, which let a failure caused by a dependency, runtime, or tool that a machine had not installed qualify a change as a `fix`. (#1439)
+
 ## 0.5.0 — 2026-12-15
 
 ### 🎉 Features

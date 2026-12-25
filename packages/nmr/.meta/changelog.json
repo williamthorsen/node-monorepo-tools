@@ -1,5 +1,44 @@
 [
   {
+    "version": "2.9.0",
+    "date": "2026-12-25",
+    "sections": [
+      {
+        "title": "🎉 Features",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Adds a persistent cache to `nmr upgrade` and `nmr-taze` that stores each packument (the registry's metadata document for a package) fetched from a registry other than `registry.npmjs.org` and revalidates it by `ETag`, which lets the registry return `304 Not Modified` for an unchanged packument rather than the full document, whose download can fail with `Timeout requesting \"<package>\"`. (#1435)",
+            "hash": "9e8ba30a201f10a681bcf199abd35f7052135d0b",
+            "entry": 1
+          },
+          {
+            "description": "Adds the `nmr-lint-runners` bin, which fails on a workflow job whose `runs-on` selects only GitHub-hosted labels (those starting with `ubuntu-`, `macos-`, or `windows-`), whether directly, through a matrix value, or through a `workflow_call` input default, and on a reusable-workflow call that passes such a label, unless a `# nmr-disable-next-line hosted-runner -- <reason>` directive on the line above exempts it. (#1437)",
+            "hash": "782da4dddfa791788e7117df5cc0dd85024de104",
+            "entry": 1
+          },
+          {
+            "description": "Makes `nmr lint:workflows` a composite of the new `lint:actionlint` and `lint:runners` commands, so that `check`, `check:strict`, `root:check`, and `ci` also fail on a job that runs on a GitHub-hosted runner. (#1437)",
+            "migration": "Select `vars.CI_RUNS_ON` in each flagged job's `runs-on`, or add `# nmr-disable-next-line hosted-runner -- <reason>` on the line above a job that must stay on a hosted runner, and pass actionlint flags to `nmr lint:actionlint` rather than `nmr lint:workflows`, because `lint:runners` rejects them.",
+            "hash": "782da4dddfa791788e7117df5cc0dd85024de104",
+            "entry": 2
+          }
+        ]
+      },
+      {
+        "title": "🐛 Bug fixes",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Fixes the issue that a delegated command whose chain includes `build`, such as `nmr ci`, left this machine's build output stale, both when the host ran the command and when a pass earned by the host was recalled from the cache. (#1444)",
+            "hash": "220837ef44cb4d86e271b5b318bce04eff73c395",
+            "entry": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.8.0",
     "date": "2026-12-23",
     "sections": [

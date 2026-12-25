@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.0.9 — 2026-12-25
+
+### 🐛 Bug fixes
+
+- Fixes the issue that `v11y-check` declared `engines.node` as `>=24` although its `@williamthorsen/nmr-core` dependency requires `>=24.16.0`, which let an install on an older Node 24 release pass the engines check. (#1441)
+
+### 📚 Documentation
+
+- Corrects the `@williamthorsen/nmr-core`, `@williamthorsen/release-kit`, and `v11y-check` READMEs to state the Node.js 24.16 floor that their manifests declare. (#1441)
+
 ## 1.0.8 — 2026-12-22
 
 ### 📦 Dependencies

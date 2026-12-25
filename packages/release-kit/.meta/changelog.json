@@ -1,5 +1,27 @@
 [
   {
+    "version": "18.9.1",
+    "date": "2026-12-25",
+    "sections": [
+      {
+        "title": "📦 Dependencies",
+        "audience": "dev",
+        "items": [{ "description": "Bumped `@williamthorsen/change-grammar` to 0.5.1" }]
+      },
+      {
+        "title": "📚 Documentation",
+        "audience": "dev",
+        "items": [
+          {
+            "description": "Corrects the `@williamthorsen/nmr-core`, `@williamthorsen/release-kit`, and `v11y-check` READMEs to state the Node.js 24.16 floor that their manifests declare. (#1441)",
+            "hash": "4f7fa932afd0df7a2a0a19bf212a67481839ab92",
+            "entry": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "18.9.0",
     "date": "2026-12-23",
     "sections": [

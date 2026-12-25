@@ -1,5 +1,22 @@
 [
   {
+    "version": "0.5.1",
+    "date": "2026-12-25",
+    "sections": [
+      {
+        "title": "🐛 Bug fixes",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Fixes the issue that the `fix` description in the `CANONICAL_TAXONOMY` of `@williamthorsen/change-grammar` did not say where the defect must be, which let a failure caused by a dependency, runtime, or tool that a machine had not installed qualify a change as a `fix`. (#1439)",
+            "hash": "b31ffdbc2230ea88e6827eeb29142051c59815a6",
+            "entry": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.5.0",
     "date": "2026-12-15",
     "sections": [

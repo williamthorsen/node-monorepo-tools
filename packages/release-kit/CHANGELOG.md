@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## 18.9.1 — 2026-12-25
+
+### 📦 Dependencies
+
+- Bumped `@williamthorsen/change-grammar` to 0.5.1
+
+### 📚 Documentation
+
+- Corrects the `@williamthorsen/nmr-core`, `@williamthorsen/release-kit`, and `v11y-check` READMEs to state the Node.js 24.16 floor that their manifests declare. (#1441)
+
 ## 18.9.0 — 2026-12-23
 
 ### 🎉 Features
