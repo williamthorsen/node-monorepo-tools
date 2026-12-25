@@ -127,6 +127,12 @@ export async function runGated(plan: RunPlan): Promise<GatedResult> {
   const { anchorDir, command, context, env, stderr, stdout } = plan.invocation;
   const { config, monorepoRoot } = context;
 
+  // Ahead of the gate's reading of the build output, so that a recall is held to output built from this tree.
+  const localBuildFailure = await runLocalBuild(plan);
+  if (localBuildFailure !== undefined) {
+    return localBuildFailure;
+  }
+
   let gate = await readGate(plan);
 
   if (gate !== undefined && !plan.shouldBypassCache) {
@@ -203,6 +209,9 @@ export async function runGated(plan: RunPlan): Promise<GatedResult> {
 }
 
 // region | Helpers
+
+/** The build that a delegated plan runs here; the flag keeps the build from following its parent to the host. */
+const LOCAL_BUILD_STEP: Step = { kind: 'structural', argv: ['nmr', '--no-delegate', 'build'] };
 
 /** How a gated invocation ended, and the host that ran it when it was not this machine. */
 interface GatedResult {
@@ -375,6 +384,29 @@ async function recallPass(plan: RunPlan, gate: Gate): Promise<GatedResult | unde
     ...(entry.host !== undefined && { host: entry.host }),
     outcome: { outcome: 'recalled', ...recall },
   };
+}
+
+/**
+ * Runs the repo's `build` here, undelegated, for a delegated plan whose chain builds: The host builds only its own
+ * checkout, so without this run this machine's output would stay as an earlier tree left it. Returns the failure to
+ * report when the build fails, and `undefined` when it passes or does not apply.
+ */
+async function runLocalBuild(plan: RunPlan): Promise<GatedResult | undefined> {
+  if (plan.target.kind !== 'remote' || !plan.isBuildInChain) {
+    return undefined;
+  }
+
+  const readElapsedMs = startTimer();
+  const { exitCode } = await plan.invocation.runSteps(
+    [LOCAL_BUILD_STEP],
+    plan.invocation.context.monorepoRoot,
+    plan.runOptions,
+  );
+  if (exitCode === 0) {
+    return undefined;
+  }
+
+  return { exitCode, outcome: { outcome: 'failed', durationMs: readElapsedMs(), exitCode } };
 }
 
 /**
