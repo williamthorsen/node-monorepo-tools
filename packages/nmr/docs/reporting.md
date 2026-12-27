@@ -41,7 +41,7 @@ Every object contains `command`, `scope`, and `outcome`, and then the fields tha
 | `outcome`  | Also contains                                                                                                           |
 | ---------- | ----------------------------------------------------------------------------------------------------------------------- |
 | `passed`   | `durationMs`, and `stated` when the command stated its own outcome, such as `{"kind":"build-unchanged","savedMs":2100}` |
-| `failed`   | `durationMs`, `exitCode`                                                                                                |
+| `failed`   | `durationMs`, `exitCode`, and `timeLimitMs` when nmr stopped the command at its [time limit](scripts.md#time-limits)    |
 | `recalled` | `ageMs`, `savedMs`, and `replay` when the skip has excerpts to [replay](check-cache.md#replaying-a-skipped-runs-output) |
 | `no-op`    | `reason`, one of `empty-override`, `empty-workspace`, or `noop-override`                                                |
 

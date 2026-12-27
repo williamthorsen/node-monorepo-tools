@@ -10,6 +10,7 @@ import { RUN_IF_PRESENT_ENV_VAR } from '../invocation.ts';
 import { LOCK_DIR_ENV_VAR, LOCK_TOKEN_ENV_VAR, NO_LOCK_ENV_VAR } from '../machine-lock.ts';
 import { OUTPUT_STYLE_ENV_VAR } from '../output-style.ts';
 import { REPORT_FORMAT_ENV_VAR } from '../report-format.ts';
+import { IN_PROCESS_GROUP_ENV_VAR } from '../runner.ts';
 import { AGENT_ENV_VARS, COMMAND_VERBOSITY_ENV_VAR } from '../verbosity.ts';
 
 /** nmr's own variables, which a suite running under nmr inherits and must not pass on to the runs that it makes. */
@@ -18,6 +19,7 @@ const NMR_OWN_ENV_VARS: readonly string[] = [
   DEBUG_ENV_VAR,
   DELEGATE_ENV_VAR,
   ENTRY_CHAIN_ENV_VAR,
+  IN_PROCESS_GROUP_ENV_VAR,
   LOCK_DIR_ENV_VAR,
   LOCK_TOKEN_ENV_VAR,
   NO_CACHE_ENV_VAR,

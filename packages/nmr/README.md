@@ -158,6 +158,8 @@ Every command that nmr runs reports one line naming the scope at which it ran, t
 ⚪ nmr-core: lint: skipped, the override is empty
 ```
 
+A command that nmr stopped at its [time limit](docs/scripts.md#time-limits) reads `timed out after 10m` in place of its duration and exit code.
+
 **A pipe and a CI log get words rather than emoji.** The same four lines read `PASS`, `FAIL`, `SKIP`, and `NOOP` there, which `grep FAIL` finds. `--output-style` and `NMR_OUTPUT_STYLE` each force either style.
 
 **Verdicts print in every verbosity.** `nmr -q <command>` withholds the output of the commands that nmr runs, never nmr's own words: A passing quiet run reports its verdicts and nothing else. A command that ran nothing reports the skip rather than exiting 0 in silence, which separates it from a command that passed: an override resolving to `""` or `":"`, and a fan-out step that a package-free workspace left nothing to do. An `NMR_RUN_IF_PRESENT` miss reports nothing, because it does not have a command to report on.

@@ -136,6 +136,8 @@ Ctrl-C ends the delegation on the host as well as here, in every step, including
 
 The host's nmr prints its output and verdicts, and nmr here adds one verdict for the whole delegation, its transfer, install, and build included, which names the host. `--json` adds a `host` field to that object; see [reporting for a machine](reporting.md#reporting-for-a-machine).
 
+The host enforces a [time limit](scripts.md#time-limits) that the repo's config sets: Its own verdict reads `timed out after {limit}`, and the verdict here reads `failed on <host> … (exit 124)`.
+
 A failure of the delegation itself, rather than of the command, exits 255, the status with which `ssh` reports its own failures, and names the step that failed, after what that step printed:
 
 ```console
