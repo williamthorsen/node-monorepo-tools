@@ -1,4 +1,5 @@
 import { hasAgentMarker } from '../verbosity.ts';
+import { WATCH_BASE_COMMANDS } from '../watch-commands.ts';
 import { DELEGATE_ENV_VAR, DELEGATE_FLAG, DELEGATE_TO_FLAG, type HostList } from './remote-run.ts';
 import { type DelegateWhen, formatDisplayPath, type LoadedUserConfig, resolveUserConfigPath } from './user-config.ts';
 
@@ -109,9 +110,9 @@ const NON_DELEGABLE_BASE_COMMANDS = [
   'fix',
   'fmt',
   'lint',
-  'test:watch',
   'upgrade',
   'upgrade:node',
+  ...WATCH_BASE_COMMANDS,
 ];
 
 const NON_DELEGABLE_COMMANDS: ReadonlySet<string> = new Set([

@@ -8,9 +8,9 @@ import { getWorkspacePackageDirs, isMonorepoRoot } from './workspace.ts';
 
 /**
  * Rejects a name in a config list of command names (`checkCache.excludeCommands`, `checkCache.extraCommands`,
- * `fanOut.extraSortedCommands`) that does not resolve to any command. Each list is read by name alone, so a
- * misspelt entry is inert: The command that it meant to name goes on running as though the list did not mention
- * it.
+ * `fanOut.extraSortedCommands`, and the keys of `timeLimits`) that does not resolve to any command. Each list is read
+ * by name alone, so a misspelt entry is inert: The command that it meant to name goes on running as though the list
+ * did not mention it.
  *
  * Because the test is resolvability rather than membership of the set that a list adjusts, an entry written
  * against a name that a later release moves into or out of the defaults remains valid.
@@ -72,6 +72,7 @@ function listCommandEntries(config: NmrConfig): Array<{ command: string; fieldPa
       command,
       fieldPath: 'fanOut.extraSortedCommands',
     })),
+    ...Object.keys(config.timeLimits ?? {}).map((command) => ({ command, fieldPath: `timeLimits.${command}` })),
   ];
 }
 

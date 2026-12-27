@@ -21,8 +21,8 @@ const HEARTBEAT_INTERVAL_MS = 10_000;
 
 /**
  * The commands that take the machine lock: the ones whose memory peak makes two concurrent runs slower than two in
- * sequence. `test:watch` is absent because it runs until it is stopped, and holding the lock would block every other
- * run for as long.
+ * sequence. The commands in `WATCH_BASE_COMMANDS` are absent because each runs until it is stopped, and holding the
+ * lock would block every other run for as long.
  */
 export const HEAVY_COMMANDS: ReadonlySet<string> = new Set([
   'check',

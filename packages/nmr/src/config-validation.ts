@@ -2,6 +2,7 @@ import { isRecord, UserError } from '@williamthorsen/nmr-core';
 
 import { assertRecognizedKeys } from './assertRecognizedKeys.ts';
 import { assertResolvableCommandLists } from './assertResolvableCommandLists.ts';
+import { isHookName } from './helpers/isHookName.ts';
 import { findUnexpressibleToken } from './steps.ts';
 import type {
   BuildConfig,
@@ -15,6 +16,7 @@ import type {
 } from './types.ts';
 import { validateNodeVersionPinField } from './validateNodeVersionPinField.ts';
 import { formatVerbosityRejection, isCommandVerbosity } from './verbosity.ts';
+import { isWatchCommand } from './watch-commands.ts';
 
 /**
  * The keys that each tier honors, and where the other tier's belong. Every recognized key belongs to exactly one
@@ -31,6 +33,7 @@ export const CONFIG_TIERS: Record<'root' | 'workspace', ConfigTier> = {
       'output',
       'rootScripts',
       'selfHostedRunner',
+      'timeLimits',
       'workspaceScripts',
     ],
     elsewhere: "the package's own config",
@@ -57,6 +60,9 @@ const RECOGNIZED_FAN_OUT_KEYS = ['extraSortedCommands'];
 const RECOGNIZED_OUTPUT_KEYS = ['commandVerbosity', 'extraAgentEnvVars'];
 const RECOGNIZED_SELF_HOSTED_RUNNER_KEYS = ['exempt'];
 const RECOGNIZED_STEP_KEYS = ['run', 'shouldDeclineArguments', 'shouldRunInBackground'];
+
+/** The shortest limit that `timeLimits` accepts, which keeps every limit legible at the verdict's resolution. */
+const MIN_TIME_LIMIT_SECONDS = 1;
 
 /** Maps each retired step key to the key that replaced it. */
 const RETIRED_STEP_KEYS: ReadonlyMap<string, string> = new Map([['declinesArgs', 'shouldDeclineArguments']]);
@@ -95,6 +101,9 @@ export function validateConfig(value: unknown, configPath: string, baseDir: stri
 
   const selfHostedRunner = validateSelfHostedRunnerField(value, configPath);
   if (selfHostedRunner) config.selfHostedRunner = selfHostedRunner;
+
+  const timeLimits = validateTimeLimitsField(value, configPath);
+  if (timeLimits) config.timeLimits = timeLimits;
 
   // Run last, because it resolves the names against the registries to which the script fields above contribute.
   assertResolvableCommandLists(config, configPath, baseDir);
@@ -351,6 +360,50 @@ function validateSelfHostedRunnerField(
   }
 
   return { exempt };
+}
+
+/**
+ * Validates and extracts the `timeLimits` field from the raw config object.
+ *
+ * A limit on a hook or a watch command could never take effect, so each is rejected rather than left inert: A hook
+ * runs inside the chain of the command that it wraps, and a watch command runs until it is stopped.
+ */
+function validateTimeLimitsField(
+  value: Record<string, unknown>,
+  configPath: string,
+): Record<string, number> | undefined {
+  const timeLimits: unknown = value['timeLimits'];
+  if (timeLimits === undefined) {
+    return undefined;
+  }
+  if (!isRecord(timeLimits)) {
+    throw new UserError(`Invalid nmr config at ${configPath}: \`timeLimits\` must be an object`);
+  }
+
+  const limits: Record<string, number> = {};
+  for (const [command, seconds] of Object.entries(timeLimits)) {
+    if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds < MIN_TIME_LIMIT_SECONDS) {
+      throw new UserError(
+        `Invalid nmr config at ${configPath}: \`timeLimits.${command}\` must be a number of seconds, at least ` +
+          `${MIN_TIME_LIMIT_SECONDS}`,
+      );
+    }
+    if (isHookName(command)) {
+      throw new UserError(
+        `Invalid nmr config at ${configPath}: \`timeLimits.${command}\` names a hook, which runs inside the chain ` +
+          'of the command that it wraps: Set the limit on that command.',
+      );
+    }
+    if (isWatchCommand(command)) {
+      throw new UserError(
+        `Invalid nmr config at ${configPath}: \`timeLimits.${command}\` names a watch command, which runs until ` +
+          'it is stopped and cannot take a limit.',
+      );
+    }
+    limits[command] = seconds;
+  }
+
+  return limits;
 }
 
 // endregion | Helpers
