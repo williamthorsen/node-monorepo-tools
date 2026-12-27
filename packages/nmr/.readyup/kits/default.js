@@ -8821,7 +8821,8 @@ function listCommandEntries(config) {
     ...(config.fanOut?.extraSortedCommands ?? []).map((command) => ({
       command,
       fieldPath: "fanOut.extraSortedCommands"
-    }))
+    })),
+    ...Object.keys(config.timeLimits ?? {}).map((command) => ({ command, fieldPath: `timeLimits.${command}` }))
   ];
 }
 function readDeclaredScriptNames(monorepoRoot) {
@@ -8935,6 +8936,45 @@ function validateHolds(holds, configPath) {
   return validated;
 }
 
+// src/watch-commands.ts
+var WATCH_BASE_COMMANDS = ["test:watch"];
+function isWatchCommand(command) {
+  const baseName = command.startsWith("root:") ? command.slice("root:".length) : command;
+  return WATCH_BASE_COMMANDS.includes(baseName);
+}
+
+// src/validateTimeLimitsField.ts
+var MIN_TIME_LIMIT_SECONDS = 1;
+function validateTimeLimitsField(value, configPath) {
+  const timeLimits = value["timeLimits"];
+  if (timeLimits === void 0) {
+    return void 0;
+  }
+  if (!isRecord2(timeLimits)) {
+    throw new UserError(`Invalid nmr config at ${configPath}: \`timeLimits\` must be an object`);
+  }
+  const limits = {};
+  for (const [command, seconds] of Object.entries(timeLimits)) {
+    if (typeof seconds !== "number" || !Number.isFinite(seconds) || seconds < MIN_TIME_LIMIT_SECONDS) {
+      throw new UserError(
+        `Invalid nmr config at ${configPath}: \`timeLimits.${command}\` must be a number of seconds, at least ${MIN_TIME_LIMIT_SECONDS}`
+      );
+    }
+    if (isHookName(command)) {
+      throw new UserError(
+        `Invalid nmr config at ${configPath}: \`timeLimits.${command}\` names a hook, which runs inside the chain of the command that it wraps: Set the limit on that command.`
+      );
+    }
+    if (isWatchCommand(command)) {
+      throw new UserError(
+        `Invalid nmr config at ${configPath}: \`timeLimits.${command}\` names a watch command, which runs until it is stopped and cannot take a limit.`
+      );
+    }
+    limits[command] = seconds;
+  }
+  return limits;
+}
+
 // src/verbosity.ts
 var COMMAND_VERBOSITIES = ["full", "quiet"];
 function formatVerbosityRejection(source, value) {
@@ -8957,6 +8997,7 @@ var CONFIG_TIERS = {
       "output",
       "rootScripts",
       "selfHostedRunner",
+      "timeLimits",
       "workspaceScripts"
     ],
     elsewhere: "the package's own config"
@@ -8998,6 +9039,8 @@ function validateConfig(value, configPath, baseDir) {
   if (rootScripts) config.rootScripts = rootScripts;
   const selfHostedRunner = validateSelfHostedRunnerField(value, configPath);
   if (selfHostedRunner) config.selfHostedRunner = selfHostedRunner;
+  const timeLimits = validateTimeLimitsField(value, configPath);
+  if (timeLimits) config.timeLimits = timeLimits;
   assertResolvableCommandLists(config, configPath, baseDir);
   return config;
 }

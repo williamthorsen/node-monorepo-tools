@@ -45,6 +45,8 @@ export interface SpawnSpec {
   file: string;
   /** Whether the child reads nmr's own stdin or the null device. */
   input: 'ignore' | 'inherit';
+  /** Whether the child leads a process group of its own, which a stop then signals whole. */
+  shouldStartGroup?: boolean;
   shouldUseShell: boolean;
 }
 
@@ -61,7 +63,7 @@ export function describeSignalExitCode(signal: NodeJS.Signals): number {
 
 /** Spawns one child on the caller's channels, returning the child and a promise of how it ended. */
 export function startSpawned(
-  { args, file, input, shouldUseShell }: SpawnSpec,
+  { args, file, input, shouldStartGroup = false, shouldUseShell }: SpawnSpec,
   cwd: string | undefined,
   options: RunCommandOptions,
 ): StartedCommand {
@@ -71,6 +73,7 @@ export function startSpawned(
   const env = options.env ?? process.env;
 
   const child = spawn(file, args, {
+    detached: shouldStartGroup,
     shell: shouldUseShell,
     stdio: [input, options.channels.stdout, options.channels.stderr],
     cwd,

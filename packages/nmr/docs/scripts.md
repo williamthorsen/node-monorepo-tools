@@ -144,10 +144,35 @@ A minimal `.config/nmr.config.ts` is in the [README](../README.md#configuration)
 | `nodeVersionPin`   | `{ holds?: Record<string, string> }`                                          | Node releases that the [Node version pin](upgrades.md#node-version-pin) check never proposes, each with the reason for holding it (root config only)                                                                                                                                                                                         |
 | `output`           | `{ commandVerbosity?: CommandVerbosity; extraAgentEnvVars?: string[] }`       | How loudly runs report command output; see [configuring](reporting.md#configuring)                                                                                                                                                                                                                                                           |
 | `selfHostedRunner` | `{ exempt: string }`                                                          | Why a qualifying repo keeps CI off the self-hosted runners; stops [nmr's readyup kit](../README.md#conformance-checks) from recommending `CI_RUNS_ON` (root config only). The reason is structural: a circular dependency, a platform or capacity the runners lack, or network reach. A missing tool is installed by a workflow step instead |
+| `timeLimits`       | `Record<string, number>`                                                      | The longest that each named command may run, in seconds; see [time limits](#time-limits) (root config only)                                                                                                                                                                                                                                  |
 
 All fields are optional. [Script values](#script-values) describes `ScriptValue` and its step form, and both types are exported from `@williamthorsen/nmr/config`.
 
 Each field belongs to exactly one tier, and nmr loads from a config only the fields that its tier honors: `build` in a package config, every other field in the monorepo-root config. Declaring a field at the wrong tier fails with a message naming it and where it goes, as does a key that nmr does not recognize at all: A typo cannot degrade into a setting that silently applies nowhere.
+
+### Time limits
+
+`timeLimits` maps a command name to the longest that the command may run, in seconds, at least 1. A command without an entry runs unbounded.
+
+```ts
+// .config/nmr.config.ts
+import { defineConfig } from '@williamthorsen/nmr/config';
+
+export default defineConfig({
+  timeLimits: { 'test:tool': 600 },
+});
+```
+
+When the limit passes, nmr stops the command's process tree, SIGTERM first and SIGKILL 5 seconds later, does not start another step, and exits 124, the status that GNU `timeout` uses. The verdict reads `timed out after 10m` in place of the duration and exit code:
+
+```console
+❌ my-repo: test:tool: timed out after 10m
+```
+
+- **What a limit bounds.** Each key names one command exactly as `nmr <command>` takes it, so `test` and `root:test` take separate entries. The limit covers the command's whole chain, its `:pre` and `:post` hooks included. Each nmr process enforces the limit of the command that it runs, so limits on a composite and on a command inside it both apply, and the first to pass stops the run: A limit on `test` bounds each `nmr test` that `ci` starts, as well as `nmr test` run alone. The parent of a `-F` or `-R` fan-out does not enforce a limit; each package's nmr does.
+- **What a limit rejects.** A key that names a hook, a watch command such as `test:watch`, or a command that does not resolve fails the config load. A watch command of the repo's own is bounded only when its name is listed.
+- **How a command with a limit runs.** Its steps read stdin from the null device, so a stray read gets end-of-file at a terminal as it does in CI. Each step runs in a process group of its own, which the stop signals whole; a step therefore does not have a controlling terminal, and a read of `/dev/tty` fails rather than waiting. nmr forwards SIGINT, SIGTERM, and SIGHUP to the groups, stops them on Ctrl-Z, and resumes them on `fg`. An nmr process inside such a group runs its own steps in the same group, and stops its direct children when its own limit passes.
+- **A delegated command.** The host enforces the limit, because it reads the same config; see [delegated reporting](delegate.md#reporting).
 
 ### Environment switches
 

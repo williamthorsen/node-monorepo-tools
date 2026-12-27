@@ -3,11 +3,12 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { PassThrough } from 'node:stream';
+import { setTimeout as delay } from 'node:timers/promises';
 
 import { describe, expect, it } from 'vitest';
 
 import type { OutputChannels } from '../output-channel.ts';
-import { runCommand, runSteps } from '../runner.ts';
+import { IN_PROCESS_GROUP_ENV_VAR, runCommand, runSteps, TIMED_OUT_EXIT_CODE } from '../runner.ts';
 import { OUTCOME_FILE_ENV_VAR } from '../stated-outcome.ts';
 import type { Step } from '../steps.ts';
 import { collect } from '../test-utils/fake-spawn.ts';
@@ -22,6 +23,9 @@ const PIPED_CHANNELS: OutputChannels = { stderr: 'pipe', stdout: 'pipe' };
 
 /** Writes a build-cache hit into the file that the step was handed. */
 const STATE_OUTCOME_SCRIPT = `require('node:fs').writeFileSync(process.env.${OUTCOME_FILE_ENV_VAR}, JSON.stringify({ kind: 'build-unchanged', savedMs: 2_100, parentPid: process.ppid }))`;
+
+/** The signals to which a list with a time limit listens, all of which it must remove once it ends. */
+const SUSPEND_SIGNALS: readonly NodeJS.Signals[] = ['SIGCONT', 'SIGHUP', 'SIGINT', 'SIGTERM', 'SIGTSTP'];
 
 /** Prints the file that the step was handed, or `unset`. */
 const PRINT_OUTCOME_FILE_SCRIPT = `console.log(process.env.${OUTCOME_FILE_ENV_VAR} ?? 'unset')`;
@@ -139,6 +143,91 @@ describe(runSteps, () => {
     expect(process.listenerCount('SIGTERM')).toBe(listenerCountBefore);
   }, 30_000);
 
+  describe('a time limit', () => {
+    it('stops a step and the process that it started, and does not start the next step', async () => {
+      const stdout = new PassThrough();
+      const received = collect(stdout);
+      const startedAtMs = Date.now();
+
+      // The inner shell ignores SIGTERM and prints its pid, so only the stop's SIGKILL to the group ends it.
+      const result = await runSteps(
+        [
+          { kind: 'opaque', command: `sh -c 'trap "" TERM; echo $$; while :; do sleep 0.1; done' & wait` },
+          opaqueNodeStep(`console.log('never')`),
+        ],
+        undefined,
+        { bin: 'nmr', stderr: new PassThrough(), stdout, timeLimitMs: 1000 },
+      );
+      const output = received().toString('utf8');
+      const innerPid = Number.parseInt(output, 10);
+
+      expect(result).toMatchObject({ exitCode: TIMED_OUT_EXIT_CODE, isTimedOut: true });
+      expect(output).not.toContain('never');
+      await expect(isStillAliveAfterKill(innerPid)).resolves.toBe(false);
+      expect(Date.now() - startedAtMs).toBeLessThan(15_000);
+    }, 30_000);
+
+    it('reports a list that finishes within its limit as it would without one', async () => {
+      const result = await runSteps([nodeStep('process.exit(2)')], undefined, {
+        bin: 'nmr',
+        stderr: new PassThrough(),
+        stdout: new PassThrough(),
+        timeLimitMs: 10_000,
+      });
+
+      expect(result).toStrictEqual({ exitCode: 2 });
+    });
+
+    it('gives every step end-of-file on stdin and marks the group in its environment', async () => {
+      const stdout = new PassThrough();
+      const received = collect(stdout);
+
+      await runSteps(
+        [
+          nodeStep(`process.stdin.resume().on('end', () => console.log('eof'))`),
+          opaqueNodeStep(`console.log(process.env.${IN_PROCESS_GROUP_ENV_VAR})`),
+        ],
+        undefined,
+        { bin: 'nmr', env: omitGroupMarker(process.env), stderr: new PassThrough(), stdout, timeLimitMs: 10_000 },
+      );
+
+      expect(received().toString('utf8')).toBe('eof\n1\n');
+    });
+
+    // A step that leads a group of its own does not receive the terminal's signals, so forwarding is what ends its
+    // descendants. The inner shell keeps SIGTERM's default action, so only a signal sent to the group ends it.
+    it('forwards a signal that nmr receives to the whole group of each running step', async () => {
+      const stdout = new PassThrough();
+      const received = collect(stdout);
+
+      const running = runSteps(
+        [{ kind: 'opaque', command: `sh -c 'echo $$; while :; do sleep 0.1; done' & wait` }],
+        undefined,
+        { bin: 'nmr', env: omitGroupMarker(process.env), stderr: new PassThrough(), stdout, timeLimitMs: 10_000 },
+      );
+      const innerPid = await readPrintedPid(received);
+      process.emit('SIGTERM', 'SIGTERM');
+      const result = await running;
+
+      expect(result.exitCode).toBe(143);
+      expect(result.isTimedOut).toBeUndefined();
+      await expect(isStillAliveAfterKill(innerPid)).resolves.toBe(false);
+    }, 30_000);
+
+    it('leaves the signal listeners as it found them', async () => {
+      const before = SUSPEND_SIGNALS.map((signal) => process.listenerCount(signal));
+
+      await runSteps([nodeStep('')], undefined, {
+        bin: 'nmr',
+        stderr: new PassThrough(),
+        stdout: new PassThrough(),
+        timeLimitMs: 10_000,
+      });
+
+      expect(SUSPEND_SIGNALS.map((signal) => process.listenerCount(signal))).toStrictEqual(before);
+    });
+  });
+
   describe('stated outcomes', () => {
     it('returns the outcome that an opaque step stated, keyed by the step', async () => {
       const step = opaqueNodeStep(STATE_OUTCOME_SCRIPT);
@@ -233,14 +322,51 @@ function background(step: Step & { kind: 'structural' }): Step {
   return { ...step, shouldRunInBackground: true };
 }
 
+/** Reports whether a process can still be signalled. */
+function isAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Waits up to a second for a process that was sent SIGKILL to disappear, and reports whether it is still there. */
+async function isStillAliveAfterKill(pid: number): Promise<boolean> {
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    if (!isAlive(pid)) return false;
+    // eslint-disable-next-line sky-pilot/no-real-time-sleep -- a real process exits on the kernel's clock
+    await delay(50);
+  }
+  return isAlive(pid);
+}
+
 /** Builds a structural step that runs a Node script directly, as a nested nmr process would be run. */
 function nodeStep(script: string): Step & { kind: 'structural' } {
   return { kind: 'structural', argv: [process.execPath, '-e', script] };
 }
 
+/** Returns the environment without the marker of an enclosing group, so that the list starts groups of its own. */
+function omitGroupMarker(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const { [IN_PROCESS_GROUP_ENV_VAR]: _marker, ...rest } = env;
+  return rest;
+}
+
 /** Builds an opaque step that runs a Node script through the shell, as a package script would be run. */
 function opaqueNodeStep(script: string): Step & { kind: 'opaque' } {
   return { kind: 'opaque', command: `"${process.execPath}" -e "${script}"` };
+}
+
+/** Waits for a step to print its pid, and returns it. */
+async function readPrintedPid(received: () => Buffer): Promise<number> {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    const pid = Number.parseInt(received().toString('utf8'), 10);
+    if (!Number.isNaN(pid)) return pid;
+    // eslint-disable-next-line sky-pilot/no-real-time-sleep -- the step prints on the kernel's clock
+    await delay(50);
+  }
+  throw new Error('The step did not print its pid');
 }
 
 // endregion | Helpers

@@ -8,9 +8,11 @@ import { runLocalBuild } from '../delegation/runLocalBuild.ts';
 import { type RunPlan, VERSION } from '../invocation.ts';
 import { formatFlagSpelling } from '../nmr-flags.ts';
 import { resolveChannel } from '../output-channel.ts';
+import { composeRunOutcome } from '../run-outcome.ts';
 import { splitSegments } from '../shell-syntax.ts';
 import type { StatedOutcome } from '../stated-outcome.ts';
 import type { Step } from '../steps.ts';
+import { readTimeLimitMs } from '../time-limits.ts';
 import type { NmrConfig } from '../types.ts';
 import type { VerdictOutcome } from '../verdict.ts';
 import {
@@ -166,9 +168,14 @@ export async function runGated(plan: RunPlan): Promise<GatedResult> {
       stdout.write(plan.overrideNotice);
     }
 
-    const runOptions = { ...plan.runOptions, env: addLockEnv(plan.runOptions.env ?? env, lock) };
+    const timeLimitMs = readTimeLimitMs(config, command);
+    const runOptions = {
+      ...plan.runOptions,
+      env: addLockEnv(plan.runOptions.env ?? env, lock),
+      ...(timeLimitMs !== undefined && { timeLimitMs }),
+    };
     const readElapsedMs = startTimer();
-    const { exitCode, retainedOutput, statedOutcomes } = await plan.invocation.runSteps(
+    const { exitCode, isTimedOut, retainedOutput, statedOutcomes } = await plan.invocation.runSteps(
       plan.steps,
       anchorDir,
       runOptions,
@@ -199,10 +206,7 @@ export async function runGated(plan: RunPlan): Promise<GatedResult> {
     const stated = readOwnStatement(plan.ownSteps, statedOutcomes);
     return {
       exitCode,
-      outcome:
-        exitCode === 0
-          ? { outcome: 'passed', durationMs, ...(stated !== undefined && { stated }) }
-          : { outcome: 'failed', durationMs, exitCode },
+      outcome: composeRunOutcome({ durationMs, exitCode, isTimedOut, stated, timeLimitMs }),
     };
   } finally {
     await lock?.release();

@@ -14,6 +14,7 @@ import type {
   StepSpec,
 } from './types.ts';
 import { validateNodeVersionPinField } from './validateNodeVersionPinField.ts';
+import { validateTimeLimitsField } from './validateTimeLimitsField.ts';
 import { formatVerbosityRejection, isCommandVerbosity } from './verbosity.ts';
 
 /**
@@ -31,6 +32,7 @@ export const CONFIG_TIERS: Record<'root' | 'workspace', ConfigTier> = {
       'output',
       'rootScripts',
       'selfHostedRunner',
+      'timeLimits',
       'workspaceScripts',
     ],
     elsewhere: "the package's own config",
@@ -95,6 +97,9 @@ export function validateConfig(value: unknown, configPath: string, baseDir: stri
 
   const selfHostedRunner = validateSelfHostedRunnerField(value, configPath);
   if (selfHostedRunner) config.selfHostedRunner = selfHostedRunner;
+
+  const timeLimits = validateTimeLimitsField(value, configPath);
+  if (timeLimits) config.timeLimits = timeLimits;
 
   // Run last, because it resolves the names against the registries to which the script fields above contribute.
   assertResolvableCommandLists(config, configPath, baseDir);

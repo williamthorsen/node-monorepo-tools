@@ -248,7 +248,7 @@
           "path": "../src/assertRecognizedKeys.ts"
         },
         {
-          "hash": "9219d11c",
+          "hash": "4190102b",
           "kind": "module",
           "path": "../src/assertResolvableCommandLists.ts"
         },
@@ -258,7 +258,7 @@
           "path": "../src/commands/ensure-prepublish-hooks.ts"
         },
         {
-          "hash": "cc3f6a46",
+          "hash": "ec86a662",
           "kind": "module",
           "path": "../src/config-validation.ts"
         },
@@ -368,9 +368,19 @@
           "path": "../src/validateNodeVersionPinField.ts"
         },
         {
+          "hash": "39182ef5",
+          "kind": "module",
+          "path": "../src/validateTimeLimitsField.ts"
+        },
+        {
           "hash": "cc34f13c",
           "kind": "module",
           "path": "../src/verbosity.ts"
+        },
+        {
+          "hash": "3101b620",
+          "kind": "module",
+          "path": "../src/watch-commands.ts"
         },
         {
           "hash": "f8ea0acc",
@@ -383,7 +393,7 @@
       "readyupVersion": "0.47.4",
       "source": "kits/default.ts",
       "sourceHash": "9fd61bf4",
-      "targetHash": "9a076030"
+      "targetHash": "63e79ec0"
     }
   ]
 }

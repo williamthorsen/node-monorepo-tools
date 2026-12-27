@@ -136,10 +136,12 @@ export function writeConfig(
     checkCache?: Record<string, unknown>;
     command?: ScriptValue;
     extraRootScripts?: Record<string, ScriptValue>;
+    timeLimits?: Record<string, number>;
   } = {},
 ): void {
   const config = {
     ...(options.checkCache && { checkCache: options.checkCache }),
+    ...(options.timeLimits && { timeLimits: options.timeLimits }),
     rootScripts: {
       [COMMAND]: options.command ?? `echo ran >> ${log}`,
       ...options.extraRootScripts,

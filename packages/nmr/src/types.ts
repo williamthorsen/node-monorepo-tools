@@ -102,4 +102,11 @@ export interface NmrConfig {
   workspaceScripts?: Record<string, ScriptValue>;
   rootScripts?: Record<string, ScriptValue>;
   selfHostedRunner?: SelfHostedRunnerConfig;
+  /**
+   * The longest that a command may run, in seconds (at least 1), keyed by the name that `nmr <command>` takes. The
+   * limit bounds the command's whole chain, its hooks included; when it passes, nmr stops the chain's process tree
+   * and reports the command as timed out. A command with a limit reads stdin from the null device. A command
+   * without an entry runs unbounded, and a watch command cannot take one.
+   */
+  timeLimits?: Record<string, number>;
 }
