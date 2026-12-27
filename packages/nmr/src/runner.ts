@@ -14,13 +14,30 @@ import {
   type StartedCommand,
   startSpawned,
 } from './child-process.ts';
+import { type ChildSupervisor, createChildSupervisor } from './child-supervisor.ts';
+import { isEnvSwitchOn } from './env-switch.ts';
 import { createOutputRecorder, type OutputRecorder } from './helpers/createOutputRecorder.ts';
 import { isTerminal, resolveChannel, resolveInheritedChannel } from './output-channel.ts';
 import { omitOutcomeFile, OUTCOME_FILE_ENV_VAR, readStatedOutcome, type StatedOutcome } from './stated-outcome.ts';
 import type { Step } from './steps.ts';
 
+/**
+ * Set to `1` in the environment of the steps that an nmr starts in process groups of their own, so that an nmr below
+ * it runs inside the group that contains it rather than starting groups that the outer stop would not reach.
+ */
+export const IN_PROCESS_GROUP_ENV_VAR = 'NMR_IN_PROCESS_GROUP';
+
+/** The code with which a step list that ran past its time limit exits, the one that GNU `timeout` uses. */
+export const TIMED_OUT_EXIT_CODE = 124;
+
 /** What a step list needs to run. Each step's channels follow its kind, so the caller chooses none of them. */
-export type RunStepsOptions = Omit<RunCommandOptions, 'channels'>;
+export type RunStepsOptions = Omit<RunCommandOptions, 'channels'> & {
+  /**
+   * The longest that the whole list may run. When it passes, the list stops every running step and does not start
+   * another. A list with a limit gives every step the null device as stdin.
+   */
+  timeLimitMs?: number;
+};
 
 /** A bounded copy of what a step list's own commands wrote, each stream kept apart from the other. */
 export interface RetainedOutput {
@@ -30,6 +47,8 @@ export interface RetainedOutput {
 
 export interface RunStepsResult {
   exitCode: number;
+  /** Whether the list was stopped at its time limit, absent unless it was and nmr did not receive a signal first. */
+  isTimedOut?: boolean;
   /**
    * What the list's opaque steps produced, absent unless every one of them was captured whole and there was
    * at least one to capture.
@@ -64,40 +83,35 @@ export type RunSteps = typeof runSteps;
  * Each foreground opaque step is handed a file of its own in `NMR_OUTCOME_FILE`, through which an nmr bin states its
  * outcome. Every other step runs without the variable, as does a step whose value would have been inherited from an
  * ancestor, so that a statement reaches only the list that handed out its file.
+ *
+ * A list with a time limit starts each step in a process group of its own, unless an nmr above it already did, so
+ * that a stop at the limit reaches every process that the step started; `createChildSupervisor` forwards the
+ * terminal's signals to the groups.
  */
 export async function runSteps(
   steps: readonly Step[],
   cwd: string | undefined,
   options: RunStepsOptions,
 ): Promise<RunStepsResult> {
-  const resolvedOptions = {
-    ...options,
-    env: omitOutcomeFile(options.env ?? process.env),
-    quiet: options.quiet === true,
-    stdout: options.stdout ?? process.stdout,
-    stderr: options.stderr ?? process.stderr,
-  };
+  const resolvedOptions = resolveStepsOptions(options);
+  const { timeLimitMs } = resolvedOptions;
+  const isGroupLeader = resolvedOptions.isolation?.shouldStartGroup === true;
 
   const parts: RetainedOutput[] = [];
   let isCaptureWhole = true;
   const backgroundRuns: BackgroundRun[] = [];
-  const runningChildren = new Set<ChildProcess>();
-  let receivedSignal: NodeJS.Signals | undefined;
+  const supervisor = createChildSupervisor({
+    isGroupLeader,
+    ...(timeLimitMs !== undefined && { timeLimitMs }),
+  });
   let foregroundExitCode = 0;
   const statedOutcomes = new Map<Step, StatedOutcome>();
   let outcomeDir: string | undefined;
 
-  /** Forwards a signal sent to nmr to every running child, and stops the sequence from starting another step. */
-  function forwardSignal(signal: NodeJS.Signals): void {
-    receivedSignal ??= signal;
-    for (const child of runningChildren) child.kill(signal);
-  }
-
   /** Starts a step and tracks its child until the child exits. */
   function launch(step: Step, launchOptions: typeof resolvedOptions): StartedCommand {
     const started = startStep(step, cwd, launchOptions);
-    runningChildren.add(started.child);
-    void started.result.finally(() => runningChildren.delete(started.child));
+    supervisor.add(started.child, started.result);
     return started;
   }
 
@@ -135,18 +149,19 @@ export async function runSteps(
     }
   }
 
+  if (isGroupLeader) supervisor.startForwardingSignals();
+
   try {
     for (const step of steps) {
+      const receivedSignal = supervisor.readReceivedSignal();
       if (receivedSignal !== undefined) {
         foregroundExitCode = describeSignalExitCode(receivedSignal);
         break;
       }
+      if (supervisor.hasTimedOut()) break;
 
       if (step.kind === 'structural' && step.shouldRunInBackground === true) {
-        if (backgroundRuns.length === 0) {
-          process.on('SIGINT', forwardSignal);
-          process.on('SIGTERM', forwardSignal);
-        }
+        supervisor.startForwardingSignals();
         backgroundRuns.push(startBackgroundRun(step, resolvedOptions, launch));
         continue;
       }
@@ -170,7 +185,7 @@ export async function runSteps(
       if (result.exitCode !== 0) {
         foregroundExitCode = result.exitCode;
         if (result.outcome === 'signaled') {
-          for (const run of backgroundRuns) run.child.kill(result.signal);
+          for (const run of backgroundRuns) supervisor.signal(run.child, result.signal);
         }
         break;
       }
@@ -181,14 +196,12 @@ export async function runSteps(
       flushEndedBackgroundRuns();
     }
   } finally {
-    process.off('SIGINT', forwardSignal);
-    process.off('SIGTERM', forwardSignal);
+    await supervisor.release();
     if (outcomeDir !== undefined) await rm(outcomeDir, { force: true, recursive: true });
   }
 
-  const exitCode = selectExitCode(foregroundExitCode, receivedSignal, backgroundRuns);
   return {
-    exitCode,
+    ...selectEnding(foregroundExitCode, supervisor, backgroundRuns),
     ...composeRetainedOutput(parts, isCaptureWhole),
     ...(statedOutcomes.size > 0 && { statedOutcomes }),
   };
@@ -229,6 +242,7 @@ interface BackgroundRun {
 /** The options of a step list once each stream has been given its default. */
 type ResolvedStepsOptions = RunStepsOptions & {
   env: NodeJS.ProcessEnv;
+  isolation: StepIsolation | undefined;
   quiet: boolean;
   stderr: Writable;
   stdout: Writable;
@@ -244,6 +258,11 @@ function buildBackgroundEnv(options: ResolvedStepsOptions): NodeJS.ProcessEnv {
   const shouldForceColor =
     isTerminal(options.stdout) && (env['NO_COLOR'] ?? '') === '' && env['FORCE_COLOR'] === undefined;
   return shouldForceColor ? { ...env, FORCE_COLOR: '1' } : env;
+}
+
+/** How a list with a time limit isolates its steps: stdin from the null device, and a process group when it can. */
+interface StepIsolation {
+  shouldStartGroup: boolean;
 }
 
 /**
@@ -273,9 +292,47 @@ async function recordResult(run: BackgroundRun, result: Promise<RunCommandResult
   run.result = await result;
 }
 
+/**
+ * Gives each stream its default and decides how a list with a time limit isolates its steps: A process group of their
+ * own unless an nmr above already started one, which the environment then marks for the nmr processes below.
+ */
+function resolveStepsOptions(options: RunStepsOptions): ResolvedStepsOptions {
+  const inheritedEnv = omitOutcomeFile(options.env ?? process.env);
+  const shouldStartGroup =
+    options.timeLimitMs !== undefined &&
+    process.platform !== 'win32' &&
+    !isEnvSwitchOn(inheritedEnv, IN_PROCESS_GROUP_ENV_VAR);
+
+  return {
+    ...options,
+    env: shouldStartGroup ? { ...inheritedEnv, [IN_PROCESS_GROUP_ENV_VAR]: '1' } : inheritedEnv,
+    isolation: options.timeLimitMs === undefined ? undefined : { shouldStartGroup },
+    quiet: options.quiet === true,
+    stdout: options.stdout ?? process.stdout,
+    stderr: options.stderr ?? process.stderr,
+  };
+}
+
 /** Spawns one child on the caller's channels and resolves once it has ended. */
 function runSpawned(spec: SpawnSpec, cwd: string | undefined, options: RunCommandOptions): Promise<RunCommandResult> {
   return startSpawned(spec, cwd, options).result;
+}
+
+/**
+ * Returns how a step list ended: at its time limit when the limit passed before nmr received a signal, else with the
+ * code that `selectExitCode` selects.
+ */
+function selectEnding(
+  foregroundExitCode: number,
+  supervisor: ChildSupervisor,
+  backgroundRuns: readonly BackgroundRun[],
+): { exitCode: number; isTimedOut?: true } {
+  const receivedSignal = supervisor.readReceivedSignal();
+  if (supervisor.hasTimedOut() && receivedSignal === undefined) {
+    return { exitCode: TIMED_OUT_EXIT_CODE, isTimedOut: true };
+  }
+
+  return { exitCode: selectExitCode(foregroundExitCode, receivedSignal, backgroundRuns) };
 }
 
 /**
@@ -324,18 +381,20 @@ function startBackgroundRun(
  * output of the command that it runs, and an ancestor withholding it as well would be suppressing the subtree.
  */
 function startStep(step: Step, cwd: string | undefined, options: ResolvedStepsOptions): StartedCommand {
-  const { quiet, stderr, stdout } = options;
+  const { isolation, quiet, stderr, stdout } = options;
+  const shouldStartGroup = isolation?.shouldStartGroup === true;
 
   if (step.kind === 'opaque') {
-    return startSpawned({ args: [], file: step.command, input: 'inherit', shouldUseShell: true }, cwd, {
+    const input = isolation === undefined ? 'inherit' : 'ignore';
+    return startSpawned({ args: [], file: step.command, input, shouldStartGroup, shouldUseShell: true }, cwd, {
       ...options,
       channels: { stderr: resolveChannel(stderr, quiet), stdout: resolveChannel(stdout, quiet) },
     });
   }
 
   const [file, ...args] = step.argv;
-  const input = step.shouldWithholdInput === true ? 'ignore' : 'inherit';
-  return startSpawned({ args, file, input, shouldUseShell: false }, cwd, {
+  const input = step.shouldWithholdInput === true || isolation !== undefined ? 'ignore' : 'inherit';
+  return startSpawned({ args, file, input, shouldStartGroup, shouldUseShell: false }, cwd, {
     ...options,
     quiet: false,
     channels: { stderr: resolveInheritedChannel(stderr), stdout: resolveInheritedChannel(stdout) },

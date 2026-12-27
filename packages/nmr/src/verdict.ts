@@ -53,7 +53,7 @@ export type Verdict = {
  */
 export type VerdictOutcome = { detail?: string } & (
   | { outcome: 'passed'; durationMs: number; stated?: StatedOutcome }
-  | { outcome: 'failed'; durationMs: number; exitCode: number }
+  | { outcome: 'failed'; durationMs: number; exitCode: number; timeLimitMs?: number }
   | { outcome: 'recalled'; ageMs: number; savedMs: number; replay?: ReplayLine[] }
   | { outcome: 'no-op'; reason: NoOpReason }
 );
@@ -142,7 +142,10 @@ function describeOutcome(verdict: Verdict, style: OutputStyle): { marker: string
     case 'failed':
       return {
         marker: statuses.failed.text,
-        phrase: `failed${onHost} in ${formatDuration(verdict.durationMs)} (exit ${verdict.exitCode})`,
+        phrase:
+          verdict.timeLimitMs === undefined
+            ? `failed${onHost} in ${formatDuration(verdict.durationMs)} (exit ${verdict.exitCode})`
+            : `timed out${onHost} after ${formatDuration(verdict.timeLimitMs)}`,
       };
     case 'recalled': {
       const saving = formatSaving(verdict.savedMs);

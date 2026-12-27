@@ -24,6 +24,16 @@ describe(renderVerdict, () => {
     expect(renderVerdict(verdict, 'rich')).toBe('❌ nmr-core: test: failed in 1.2s (exit 130)');
   });
 
+  it('reports a run stopped at its time limit with the limit in place of the duration and exit code', () => {
+    const verdict = makeVerdict({ outcome: 'failed', durationMs: 600_412, exitCode: 124, timeLimitMs: 600_000 });
+
+    expect(renderVerdict(verdict, 'rich')).toBe('❌ nmr-core: test: timed out after 10m');
+    expect(renderVerdict({ ...verdict, host: 'imac2' }, 'plain')).toBe(
+      'FAIL nmr-core: test: timed out on imac2 after 10m',
+    );
+    expect(JSON.parse(serializeVerdict(verdict))).toMatchObject({ exitCode: 124, timeLimitMs: 600_000 });
+  });
+
   it('names the host on which a delegated command passed or failed', () => {
     const passed = makeVerdict({ outcome: 'passed', durationMs: 64_000 });
     const failed = makeVerdict({
