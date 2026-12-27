@@ -58,6 +58,7 @@ const it = baseIt.extend('run', { scope: 'file' }, ({}, { onCleanup }) => {
     ownedStack.dispose();
   });
 
+  // eslint-disable-next-line vitest/no-test-return-statement -- A fixture builder returns its fixture.
   return { output: `${run.stdout}${run.stderr}`, status: run.status };
 });
 

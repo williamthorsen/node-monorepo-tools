@@ -48,6 +48,7 @@ const it = baseIt
       ownedStack.dispose();
     });
 
+    // eslint-disable-next-line vitest/no-test-return-statement -- A fixture builder returns its fixture.
     return { baseDir: base.dir, isolated, optedOut };
   });
 
