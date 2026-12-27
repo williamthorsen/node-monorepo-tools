@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2.10.0 — 2026-12-27
+
+### 🎉 Features
+
+- Adds the `timeLimits` root config key, which maps a command name to a limit in seconds and makes nmr stop that command with SIGTERM, then SIGKILL, when it runs past the limit, exit 124, and report `timed out after {limit}` in its verdict and a `timeLimitMs` field in its `--json` output. (#1449)
+
+### 📦 Dependencies
+
+- Upgrade @vitest/eslint-plugin to 1.6.29 (#1448)
+
+  Upgrades `@vitest/eslint-plugin` from 1.6.28 to 1.6.29 and suppresses the `vitest/no-test-return-statement` reports that the new version raises against three fixture builders in `nmr`'s tool tests, because it treats `it.extend(name, options, fn)` as a test call.
+
 ## 2.9.0 — 2026-12-25
 
 ### 🎉 Features

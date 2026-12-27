@@ -1,5 +1,33 @@
 [
   {
+    "version": "2.10.0",
+    "date": "2026-12-27",
+    "sections": [
+      {
+        "title": "🎉 Features",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Adds the `timeLimits` root config key, which maps a command name to a limit in seconds and makes nmr stop that command with SIGTERM, then SIGKILL, when it runs past the limit, exit 124, and report `timed out after {limit}` in its verdict and a `timeLimitMs` field in its `--json` output. (#1449)",
+            "hash": "0162d0dc94a7b175bd0172d3c52c44c037d93e19",
+            "entry": 1
+          }
+        ]
+      },
+      {
+        "title": "📦 Dependencies",
+        "audience": "dev",
+        "items": [
+          {
+            "description": "Upgrade @vitest/eslint-plugin to 1.6.29 (#1448)",
+            "body": "Upgrades `@vitest/eslint-plugin` from 1.6.28 to 1.6.29 and suppresses the `vitest/no-test-return-statement` reports that the new version raises against three fixture builders in `nmr`'s tool tests, because it treats `it.extend(name, options, fn)` as a test call.",
+            "hash": "edc19831c2f1554bd78f8b2c42abd09fcd0992b1"
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.9.0",
     "date": "2026-12-25",
     "sections": [
