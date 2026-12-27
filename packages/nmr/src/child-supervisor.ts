@@ -23,9 +23,10 @@ export interface ChildSupervisor {
  * Creates the supervisor of one step list's children.
  *
  * The supervisor forwards SIGINT and SIGTERM to every child. When the children lead process groups of their own, they
- * do not receive the terminal's signals, so it forwards SIGHUP to each group as well. On SIGTSTP it stops each group with SIGSTOP and then nmr itself,
- * and it resumes the groups on SIGCONT: The kernel discards SIGTSTP sent to a group that does not have a parent in its
- * session. When a time limit is set and passes, it stops every running child, with its group when it leads one.
+ * do not receive the terminal's signals, so it forwards SIGHUP to each group as well. On SIGTSTP it stops each group
+ * with SIGSTOP and then nmr itself, and it resumes the groups on SIGCONT: The kernel discards SIGTSTP sent to a group
+ * that does not have a parent in its session. When a time limit is set and passes, it stops every running child, with
+ * its group when it leads one.
  */
 export function createChildSupervisor(options: { isGroupLeader: boolean; timeLimitMs?: number }): ChildSupervisor {
   const { isGroupLeader, timeLimitMs } = options;
