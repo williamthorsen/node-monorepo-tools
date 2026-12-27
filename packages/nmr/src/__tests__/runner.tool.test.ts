@@ -194,6 +194,26 @@ describe(runSteps, () => {
       expect(received().toString('utf8')).toBe('eof\n1\n');
     });
 
+    // A step that leads a group of its own does not receive the terminal's signals, so forwarding is what ends its
+    // descendants. The inner shell keeps SIGTERM's default action, so only a signal sent to the group ends it.
+    it('forwards a signal that nmr receives to the whole group of each running step', async () => {
+      const stdout = new PassThrough();
+      const received = collect(stdout);
+
+      const running = runSteps(
+        [{ kind: 'opaque', command: `sh -c 'echo $$; while :; do sleep 0.1; done' & wait` }],
+        undefined,
+        { bin: 'nmr', env: omitGroupMarker(process.env), stderr: new PassThrough(), stdout, timeLimitMs: 10_000 },
+      );
+      const innerPid = await readPrintedPid(received);
+      process.emit('SIGTERM', 'SIGTERM');
+      const result = await running;
+
+      expect(result.exitCode).toBe(143);
+      expect(result.isTimedOut).toBeUndefined();
+      await expect(isStillAliveAfterKill(innerPid)).resolves.toBe(false);
+    }, 30_000);
+
     it('leaves the signal listeners as it found them', async () => {
       const before = SUSPEND_SIGNALS.map((signal) => process.listenerCount(signal));
 
@@ -336,6 +356,17 @@ function omitGroupMarker(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 /** Builds an opaque step that runs a Node script through the shell, as a package script would be run. */
 function opaqueNodeStep(script: string): Step & { kind: 'opaque' } {
   return { kind: 'opaque', command: `"${process.execPath}" -e "${script}"` };
+}
+
+/** Waits for a step to print its pid, and returns it. */
+async function readPrintedPid(received: () => Buffer): Promise<number> {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    const pid = Number.parseInt(received().toString('utf8'), 10);
+    if (!Number.isNaN(pid)) return pid;
+    // eslint-disable-next-line sky-pilot/no-real-time-sleep -- the step prints on the kernel's clock
+    await delay(50);
+  }
+  throw new Error('The step did not print its pid');
 }
 
 // endregion | Helpers
