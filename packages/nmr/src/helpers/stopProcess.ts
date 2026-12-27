@@ -1,6 +1,8 @@
 import process from 'node:process';
 import { setTimeout as delay } from 'node:timers/promises';
 
+import { hasErrnoCode } from '@williamthorsen/nmr-core';
+
 /** How long a process is given to end on SIGTERM before it is sent SIGKILL. */
 const DEFAULT_GRACE_MS = 5000;
 
@@ -45,7 +47,7 @@ function signal(target: number, name: NodeJS.Signals | 0): boolean {
     process.kill(target, name);
     return true;
   } catch (error: unknown) {
-    return error instanceof Error && 'code' in error && error.code === 'EPERM';
+    return hasErrnoCode(error, 'EPERM');
   }
 }
 

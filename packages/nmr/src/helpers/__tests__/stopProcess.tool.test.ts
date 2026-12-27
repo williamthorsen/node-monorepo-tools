@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import process from 'node:process';
+import { setTimeout as delay } from 'node:timers/promises';
 
 import { describe, expect, it } from 'vitest';
 
@@ -18,7 +19,7 @@ describe.skipIf(process.platform === 'win32')(stopProcess, () => {
     await exited;
 
     expect(isAlive(leaderPid)).toBe(false);
-    expect(isAlive(grandchildPid)).toBe(false);
+    await expect(isStillAliveAfterKill(grandchildPid)).resolves.toBe(false);
   });
 
   it('stops a single process that is not a group leader', async () => {
@@ -53,6 +54,16 @@ function isAlive(pid: number): boolean {
   }
 }
 
+/** Waits up to a second for a process that was sent SIGKILL to disappear, and reports whether it is still there. */
+async function isStillAliveAfterKill(pid: number): Promise<boolean> {
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    if (!isAlive(pid)) return false;
+    // eslint-disable-next-line sky-pilot/no-real-time-sleep -- a real process exits on the kernel's clock
+    await delay(50);
+  }
+  return isAlive(pid);
+}
+
 /** Returns a spawned child's pid, failing the test when the child did not start. */
 function readPid(child: ChildProcess): number {
   if (child.pid === undefined) throw new Error('the child did not start');
@@ -64,7 +75,6 @@ async function startStubbornTree(options: {
   isGroup: boolean;
 }): Promise<{ child: ChildProcess; grandchildPid: number; leaderPid: number }> {
   const child = spawn('sh', ['-c', STUBBORN_TREE], { detached: options.isGroup, stdio: ['ignore', 'pipe', 'pipe'] });
-  if (child.stdout === null) throw new Error('the child does not have a stdout pipe');
   const [firstChunk] = await once(child.stdout, 'data');
 
   return { child, grandchildPid: Number(String(firstChunk).trim()), leaderPid: readPid(child) };
