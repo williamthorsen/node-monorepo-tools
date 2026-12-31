@@ -61,7 +61,7 @@ describe(runUpgradeTrust, () => {
     expect(run.exitCode).toBe(1);
     expect(tree.read('pnpm-workspace.yaml')).toBe(
       `${WORKSPACE}  # earlier releases had trusted publisher with provenance, this one no trust evidence; trusted ` +
-        'publisher, repository, and maintainers unchanged, no install scripts (reviewed by nmr upgrade:trust, ' +
+        'publisher present; repository and maintainers unchanged; no install scripts (reviewed by nmr upgrade:trust, ' +
         "2026-12-31)\n  - 'soft@1.0.1'\n",
     );
     expect(run.stderr).toContain('Recorded in trustPolicyExclude.');

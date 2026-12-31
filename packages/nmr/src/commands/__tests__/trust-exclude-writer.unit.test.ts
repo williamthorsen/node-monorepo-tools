@@ -72,8 +72,8 @@ describe(renderExcludeReason, () => {
     };
 
     expect(renderExcludeReason(assessment, '2026-12-31')).toBe(
-      'earlier releases had trusted publisher with provenance, this one no trust evidence; trusted publisher, ' +
-        'repository, and maintainers unchanged, no install scripts; oidcConfigId changed since 3.30.8 ' +
+      'earlier releases had trusted publisher with provenance, this one no trust evidence; trusted publisher ' +
+        'present; repository and maintainers unchanged; no install scripts; oidcConfigId changed since 3.30.8 ' +
         '(reviewed by nmr upgrade:trust, 2026-12-31)',
     );
   });

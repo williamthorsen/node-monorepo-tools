@@ -41,7 +41,8 @@ export async function runUpgradeTrust(
     description:
       'Resolves a scratch copy of the workspace with the trust policy off and has pnpm verify it with the policy on, ' +
       'then reports each refused version with its evidence and class. A version is lesser when only its provenance ' +
-      'dropped while its trusted publisher, repository, and maintainers stayed the same, without install scripts, ' +
+      'dropped, a trusted publisher published it, and its repository and maintainers stayed the same, without ' +
+      'install scripts, ' +
       'and risky otherwise. --write records each lesser version in trustPolicyExclude as an exact version with a ' +
       'reason comment; a risky version is never recorded.',
     flags: {

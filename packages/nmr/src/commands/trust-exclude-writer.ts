@@ -58,7 +58,9 @@ export function findStaleExcludes(source: string, resolved: readonly PackageVers
 export function renderExcludeReason(assessment: AssessedVersion, date: string): string {
   const facts = [
     `earlier releases had ${describeTrustLevel(assessment.priorEvidence)}, this one ${describeTrustLevel(assessment.evidence)}`,
-    'trusted publisher, repository, and maintainers unchanged, no install scripts',
+    'trusted publisher present',
+    'repository and maintainers unchanged',
+    'no install scripts',
     ...(assessment.oidcConfigId.isChanged
       ? [`oidcConfigId changed since ${assessment.oidcConfigId.previousVersion}`]
       : []),
