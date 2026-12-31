@@ -1,6 +1,6 @@
 /** @noformat -- @generated. Do not edit. Compiled by rdy. */
 /* eslint-disable */
-export const __readyupVersion = "0.47.4";
+export const __readyupVersion = "0.48.0";
 
 
 // .readyup/kits/default.ts
@@ -18,12 +18,12 @@ import {
 // src/init/detectRepoType.ts
 import { existsSync as existsSync2, readFileSync as readFileSync2 } from "node:fs";
 
-// ../../node_modules/.pnpm/@williamthorsen+toolbelt.errors@0.12.0/node_modules/@williamthorsen/toolbelt.errors/dist/esm/4-release/isError.js
+// ../../node_modules/.pnpm/@williamthorsen+toolbelt.errors@0.12.1/node_modules/@williamthorsen/toolbelt.errors/dist/esm/4-release/isError.js
 function isError(error) {
   return error instanceof Error || Object.prototype.toString.call(error) === "[object Error]";
 }
 
-// ../../node_modules/.pnpm/@williamthorsen+toolbelt.errors@0.12.0/node_modules/@williamthorsen/toolbelt.errors/dist/esm/4-release/describeError.js
+// ../../node_modules/.pnpm/@williamthorsen+toolbelt.errors@0.12.1/node_modules/@williamthorsen/toolbelt.errors/dist/esm/4-release/describeError.js
 function describeError(error) {
   try {
     if (isError(error) && typeof error.message === "string" && error.message !== "") {
@@ -46,8 +46,25 @@ function describeByTag(value) {
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
-// ../../node_modules/.pnpm/diff@9.0.0/node_modules/diff/libesm/diff/base.js
-var Diff = class {
+// ../../node_modules/.pnpm/diff@10.0.1/node_modules/diff/libesm/util/yield.js
+var enqueueTaskCalls = 0;
+var lastSetTimeoutTime = 0;
+function enqueueTask(callback) {
+  if (++enqueueTaskCalls % 10 == 0 && Date.now() - lastSetTimeoutTime >= 50) {
+    lastSetTimeoutTime = Date.now();
+    setTimeout(callback, 0);
+    return;
+  }
+  const { port1, port2 } = new MessageChannel();
+  port1.onmessage = () => {
+    port1.close();
+    callback();
+  };
+  port2.postMessage(void 0);
+}
+
+// ../../node_modules/.pnpm/diff@10.0.1/node_modules/diff/libesm/diff/base.js
+var Diff = class _Diff {
   diff(oldStr, newStr, options = {}) {
     let callback;
     if (typeof options === "function") {
@@ -64,46 +81,78 @@ var Diff = class {
   }
   diffWithOptionsObj(oldTokens, newTokens, options, callback) {
     var _a;
-    const done = (value) => {
+    const done = (lastComponent) => {
+      let components = [];
+      for (let component = lastComponent; component; ) {
+        const previous = component.previousComponent;
+        delete component.previousComponent;
+        components.push(component);
+        component = previous;
+      }
+      components.reverse();
+      if (plan) {
+        components = this.expandDiscarded(components, plan, options);
+      }
+      let value = this.buildValues(components, newTokens, oldTokens);
       value = this.postProcess(value, options);
       if (callback) {
-        setTimeout(function() {
+        enqueueTask(function() {
           callback(value);
-        }, 0);
+        });
         return void 0;
       } else {
         return value;
       }
     };
-    const newLen = newTokens.length, oldLen = oldTokens.length;
     let editLength = 1;
-    let maxEditLength = newLen + oldLen;
+    let maxEditLength = oldTokens.length + newTokens.length;
     if (options.maxEditLength != null) {
       maxEditLength = Math.min(maxEditLength, options.maxEditLength);
     }
     const maxExecutionTime = (_a = options.timeout) !== null && _a !== void 0 ? _a : Infinity;
     const abortAfterTimestamp = Date.now() + maxExecutionTime;
-    const bestPath = [{ oldPos: -1, lastComponent: void 0 }];
-    let newPos = this.extractCommon(bestPath[0], newTokens, oldTokens, 0, options);
-    if (bestPath[0].oldPos + 1 >= oldLen && newPos + 1 >= newLen) {
-      return done(this.buildValues(bestPath[0].lastComponent, newTokens, oldTokens));
+    const oldNormalizedAll = oldTokens.map((token) => this.normalizeToken(token, options)), newNormalizedAll = newTokens.map((token) => this.normalizeToken(token, options));
+    const plan = this.buildDiscardPlan(oldTokens, newTokens, oldNormalizedAll, newNormalizedAll, options);
+    const oldNormalized = plan ? plan.discard.oldSkNorm : oldNormalizedAll;
+    const newNormalized = plan ? plan.discard.newSkNorm : newNormalizedAll;
+    const newLen = newNormalized.length, oldLen = oldNormalized.length;
+    if (plan) {
+      maxEditLength -= plan.discard.discardedOld + plan.discard.discardedNew;
     }
+    if (maxEditLength < 0) {
+      if (callback) {
+        enqueueTask(function() {
+          callback(void 0);
+        });
+      }
+      return void 0;
+    }
+    const initialPath = { oldPos: -1, lastComponent: void 0 };
+    let newPos = this.extractCommon(initialPath, newNormalized, oldNormalized, 0, options);
+    if (initialPath.oldPos + 1 >= oldLen && newPos + 1 >= newLen) {
+      return done(initialPath.lastComponent);
+    }
+    const offset = newLen + 1;
+    const bestPath = new Array(oldLen + newLen + 3);
+    bestPath[offset] = initialPath;
     let minDiagonalToConsider = -Infinity, maxDiagonalToConsider = Infinity;
+    if (initialPath.oldPos + 1 >= oldLen) {
+      maxDiagonalToConsider = -1;
+    }
+    if (newPos + 1 >= newLen) {
+      minDiagonalToConsider = 1;
+    }
     const execEditLength = () => {
-      for (let diagonalPath = Math.max(minDiagonalToConsider, -editLength); diagonalPath <= Math.min(maxDiagonalToConsider, editLength); diagonalPath += 2) {
+      for (let k = Math.max(minDiagonalToConsider, -editLength); k <= Math.min(maxDiagonalToConsider, editLength); k += 2) {
         let basePath;
-        const removePath = bestPath[diagonalPath - 1], addPath = bestPath[diagonalPath + 1];
+        const removePath = bestPath[offset + k - 1], addPath = bestPath[offset + k + 1];
         if (removePath) {
-          bestPath[diagonalPath - 1] = void 0;
+          bestPath[offset + k - 1] = void 0;
         }
-        let canAdd = false;
-        if (addPath) {
-          const addPathNewPos = addPath.oldPos - diagonalPath;
-          canAdd = addPath && 0 <= addPathNewPos && addPathNewPos < newLen;
-        }
+        const canAdd = addPath && addPath.oldPos - k < newLen;
         const canRemove = removePath && removePath.oldPos + 1 < oldLen;
         if (!canAdd && !canRemove) {
-          bestPath[diagonalPath] = void 0;
+          bestPath[offset + k] = void 0;
           continue;
         }
         if (!canRemove || canAdd && removePath.oldPos < addPath.oldPos) {
@@ -111,16 +160,16 @@ var Diff = class {
         } else {
           basePath = this.addToPath(removePath, false, true, 1, options);
         }
-        newPos = this.extractCommon(basePath, newTokens, oldTokens, diagonalPath, options);
+        newPos = this.extractCommon(basePath, newNormalized, oldNormalized, k, options);
         if (basePath.oldPos + 1 >= oldLen && newPos + 1 >= newLen) {
-          return done(this.buildValues(basePath.lastComponent, newTokens, oldTokens)) || true;
+          return done(basePath.lastComponent) || true;
         } else {
-          bestPath[diagonalPath] = basePath;
+          bestPath[offset + k] = basePath;
           if (basePath.oldPos + 1 >= oldLen) {
-            maxDiagonalToConsider = Math.min(maxDiagonalToConsider, diagonalPath - 1);
+            maxDiagonalToConsider = Math.min(maxDiagonalToConsider, k - 1);
           }
           if (newPos + 1 >= newLen) {
-            minDiagonalToConsider = Math.max(minDiagonalToConsider, diagonalPath + 1);
+            minDiagonalToConsider = Math.max(minDiagonalToConsider, k + 1);
           }
         }
       }
@@ -128,14 +177,14 @@ var Diff = class {
     };
     if (callback) {
       (function exec() {
-        setTimeout(function() {
+        enqueueTask(function() {
           if (editLength > maxEditLength || Date.now() > abortAfterTimestamp) {
             return callback(void 0);
           }
           if (!execEditLength()) {
             exec();
           }
-        }, 0);
+        });
       })();
     } else {
       while (editLength <= maxEditLength && Date.now() <= abortAfterTimestamp) {
@@ -160,9 +209,9 @@ var Diff = class {
       };
     }
   }
-  extractCommon(basePath, newTokens, oldTokens, diagonalPath, options) {
+  extractCommon(basePath, newTokens, oldTokens, k, options) {
     const newLen = newTokens.length, oldLen = oldTokens.length;
-    let oldPos = basePath.oldPos, newPos = oldPos - diagonalPath, commonCount = 0;
+    let oldPos = basePath.oldPos, newPos = oldPos - k, commonCount = 0;
     while (newPos + 1 < newLen && oldPos + 1 < oldLen && this.equals(oldTokens[oldPos + 1], newTokens[newPos + 1], options)) {
       newPos++;
       oldPos++;
@@ -177,12 +226,135 @@ var Diff = class {
     basePath.oldPos = oldPos;
     return newPos;
   }
+  // Receives tokens that have already been through normalizeToken().
   equals(left, right, options) {
     if (options.comparator) {
       return options.comparator(left, right);
     } else {
-      return left === right || !!options.ignoreCase && left.toLowerCase() === right.toLowerCase();
+      return left === right;
     }
+  }
+  // Maps a token to the form it should be compared in (e.g. lowercased). Called once per token up
+  // front, rather than on every call to equals(), which the diff loop makes many times per token.
+  // Subclasses that override this should build on super.normalizeToken() so that ignoreCase keeps
+  // working.
+  normalizeToken(token, options) {
+    if (options.ignoreCase && typeof token === "string") {
+      return token.toLowerCase();
+    }
+    return token;
+  }
+  /**
+   * Builds a DiscardPlan by first cutting the maximal common prefix, then collecting the distinct
+   * (normalized) token values on both sides of the rump and dropping every token whose value
+   * does not occur on the other side, unless a custom comparator was passed or equals was
+   * overridden. NaN is a special case that is dropped.
+   *
+   * (Note that our default equals() method just uses `===`, which is ALMOST an equivalence
+   * relation except when one operand is NaN, in which case it always returns false, and is also
+   * identical to the notion of equality used by `Set`s for all values except NaN. Thus under our
+   * default notion of token equality, NaN tokens are never equal to anything, including other NaN
+   * tokens, so ALWAYS represent insertions or deletions. Really this is a fairly silly special
+   * case that is unlikely to come up, but we handle it just in case somebody calls diffArrays with
+   * an array with NaN in it.)
+   *
+   * Returns undefined - and leaves the caller running the plain, unoptimised algorithm - if a
+   * custom `comparator` was passed or `equals` is overridden by a subclass, since then we can't
+   * collect each side's items in a Set to determine which items are unique to one side (as the
+   * set's notion of equality may differ from the comparator's).
+   */
+  buildDiscardPlan(oldTokens, newTokens, oldNormalized, newNormalized, options) {
+    if (options.comparator) {
+      return void 0;
+    }
+    if (this.equals !== _Diff.prototype.equals) {
+      return void 0;
+    }
+    const minLen = Math.min(oldNormalized.length, newNormalized.length);
+    let prefixLen = 0;
+    while (prefixLen < minLen && oldNormalized[prefixLen] === newNormalized[prefixLen]) {
+      prefixLen++;
+    }
+    const oldValues = /* @__PURE__ */ new Set();
+    for (let i = prefixLen; i < oldNormalized.length; i++) {
+      oldValues.add(oldNormalized[i]);
+    }
+    const newValues = /* @__PURE__ */ new Set();
+    for (let i = prefixLen; i < newNormalized.length; i++) {
+      newValues.add(newNormalized[i]);
+    }
+    function buildSkeleton(norm, otherValues) {
+      const skNorm = [];
+      const skToOrig = [];
+      for (let i = prefixLen; i < norm.length; i++) {
+        if (!Number.isNaN(norm[i]) && otherValues.has(norm[i])) {
+          skNorm.push(norm[i]);
+          skToOrig.push(i);
+        }
+      }
+      return { skNorm, skToOrig };
+    }
+    const oldS = buildSkeleton(oldNormalized, newValues);
+    const newS = buildSkeleton(newNormalized, oldValues);
+    return {
+      prefixLen,
+      discard: {
+        oldSkNorm: oldS.skNorm,
+        newSkNorm: newS.skNorm,
+        oldSkToOrig: oldS.skToOrig,
+        newSkToOrig: newS.skToOrig,
+        discardedOld: oldNormalized.length - prefixLen - oldS.skNorm.length,
+        discardedNew: newNormalized.length - prefixLen - newS.skNorm.length
+      }
+    };
+  }
+  /**
+   * Reinstates both the common prefix and unique-to-one-side tokens dropped by buildDiscardPlan
+   * into the main loop's output. Both `components` and the return value are in output order.
+   */
+  expandDiscarded(components, plan, options) {
+    const { prefixLen, discard } = plan;
+    const endOld = prefixLen + discard.discardedOld + discard.oldSkNorm.length;
+    const endNew = prefixLen + discard.discardedNew + discard.newSkNorm.length;
+    const out = [];
+    function emit(count, added, removed) {
+      if (options.oneChangePerToken) {
+        for (let i = 0; i < count; i++) {
+          out.push({ added, removed, count: 1 });
+        }
+      } else if (count) {
+        out.push({ added, removed, count });
+      }
+    }
+    emit(prefixLen, false, false);
+    let skOld = 0, skNew = 0;
+    let oldGapStart = prefixLen, newGapStart = prefixLen;
+    for (const component of components) {
+      if (component.added) {
+        skNew += component.count;
+      } else if (component.removed) {
+        skOld += component.count;
+      } else {
+        let equalCount = 0;
+        for (let i = 0; i < component.count; i++) {
+          const oldGapEnd = discard.oldSkToOrig[skOld++];
+          const newGapEnd = discard.newSkToOrig[skNew++];
+          if (oldGapEnd !== oldGapStart || newGapEnd !== newGapStart) {
+            emit(equalCount, false, false);
+            equalCount = 0;
+            emit(oldGapEnd - oldGapStart, false, true);
+            emit(newGapEnd - newGapStart, true, false);
+          }
+          equalCount++;
+          oldGapStart = oldGapEnd + 1;
+          newGapStart = newGapEnd + 1;
+        }
+        emit(equalCount, false, false);
+      }
+    }
+    emit(endOld - oldGapStart, false, true);
+    emit(endNew - newGapStart, true, false);
+    return out;
   }
   removeEmpty(array) {
     const ret = [];
@@ -210,16 +382,7 @@ var Diff = class {
   get useLongestToken() {
     return false;
   }
-  buildValues(lastComponent, newTokens, oldTokens) {
-    const components = [];
-    let nextComponent;
-    while (lastComponent) {
-      components.push(lastComponent);
-      nextComponent = lastComponent.previousComponent;
-      delete lastComponent.previousComponent;
-      lastComponent = nextComponent;
-    }
-    components.reverse();
+  buildValues(components, newTokens, oldTokens) {
     const componentLen = components.length;
     let componentPos = 0, newPos = 0, oldPos = 0;
     for (; componentPos < componentLen; componentPos++) {
@@ -248,29 +411,24 @@ var Diff = class {
   }
 };
 
-// ../../node_modules/.pnpm/diff@9.0.0/node_modules/diff/libesm/diff/line.js
+// ../../node_modules/.pnpm/diff@10.0.1/node_modules/diff/libesm/diff/line.js
 var LineDiff = class extends Diff {
   constructor() {
     super(...arguments);
     this.tokenize = tokenize;
   }
-  equals(left, right, options) {
+  normalizeToken(token, options) {
+    token = super.normalizeToken(token, options);
     if (options.ignoreWhitespace) {
-      if (!options.newlineIsToken || !left.includes("\n")) {
-        left = left.trim();
-      }
-      if (!options.newlineIsToken || !right.includes("\n")) {
-        right = right.trim();
+      if (!options.newlineIsToken || !token.includes("\n")) {
+        token = token.trim();
       }
     } else if (options.ignoreNewlineAtEof && !options.newlineIsToken) {
-      if (left.endsWith("\n")) {
-        left = left.slice(0, -1);
-      }
-      if (right.endsWith("\n")) {
-        right = right.slice(0, -1);
+      if (token.endsWith("\n")) {
+        token = token.slice(0, -1);
       }
     }
-    return super.equals(left, right, options);
+    return token;
   }
 };
 var lineDiff = new LineDiff();
@@ -281,22 +439,17 @@ function tokenize(value, options) {
   if (options.stripTrailingCr) {
     value = value.replace(/\r\n/g, "\n");
   }
-  const retLines = [], linesAndNewlines = value.split(/(\n|\r\n)/);
-  if (!linesAndNewlines[linesAndNewlines.length - 1]) {
-    linesAndNewlines.pop();
-  }
-  for (let i = 0; i < linesAndNewlines.length; i++) {
-    const line = linesAndNewlines[i];
-    if (i % 2 && !options.newlineIsToken) {
-      retLines[retLines.length - 1] += line;
-    } else {
-      retLines.push(line);
+  if (options.newlineIsToken) {
+    const tokens = value.split(/(\n|\r\n)/);
+    if (!tokens[tokens.length - 1]) {
+      tokens.pop();
     }
+    return tokens;
   }
-  return retLines;
+  return value.match(/.*?\n|.+$/gs) || [];
 }
 
-// ../../node_modules/.pnpm/diff@9.0.0/node_modules/diff/libesm/patch/create.js
+// ../../node_modules/.pnpm/diff@10.0.1/node_modules/diff/libesm/patch/create.js
 function structuredPatch(oldFileName, newFileName, oldStr, newStr, oldHeader, newHeader, options) {
   let optionsObj;
   if (!options) {
@@ -306,10 +459,7 @@ function structuredPatch(oldFileName, newFileName, oldStr, newStr, oldHeader, ne
   } else {
     optionsObj = options;
   }
-  if (typeof optionsObj.context === "undefined") {
-    optionsObj.context = 4;
-  }
-  const context = optionsObj.context;
+  const { context = 4 } = optionsObj;
   if (optionsObj.newlineIsToken) {
     throw new Error("newlineIsToken may not be used with patch-generation functions, only with diffing functions");
   }
@@ -317,10 +467,13 @@ function structuredPatch(oldFileName, newFileName, oldStr, newStr, oldHeader, ne
     return diffLinesResultToPatch(diffLines(oldStr, newStr, optionsObj));
   } else {
     const { callback } = optionsObj;
-    diffLines(oldStr, newStr, Object.assign(Object.assign({}, optionsObj), { callback: (diff) => {
-      const patch = diffLinesResultToPatch(diff);
-      callback(patch);
-    } }));
+    diffLines(oldStr, newStr, {
+      ...optionsObj,
+      callback: (diff) => {
+        const patch = diffLinesResultToPatch(diff);
+        callback(patch);
+      }
+    });
   }
   function diffLinesResultToPatch(diff) {
     if (!diff) {

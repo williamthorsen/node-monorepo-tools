@@ -29,10 +29,10 @@
   "devDependencies": {
     "@types/node": "24.19.5",
     "@types/semver": "7.8.0",
-    "@typescript-eslint/utils": "8.77.0",
+    "@typescript-eslint/utils": "8.79.0",
     "@typescript/native-preview": "7.0.0-dev.20260707.2",
     "@vitest/coverage-v8": "5.1.2",
-    "@vitest/eslint-plugin": "1.6.29",
+    "@vitest/eslint-plugin": "1.6.30",
     "@williamthorsen/eslint-config-typescript": "24.1.0",
     "@williamthorsen/nmr": "workspace:*",
     "@williamthorsen/release-kit": "workspace:*",
@@ -43,21 +43,21 @@
     "@williamthorsen/toolbelt.testing": "catalog:",
     "@williamthorsen/toolbelt.vitest": "catalog:",
     "@williamthorsen/tsconfig": "0.14.1",
-    "codeassembly": "0.26.0",
+    "codeassembly": "0.30.0",
     "eslint": "10.17.0",
     "lefthook": "2.3.3",
     "prettier": "catalog:",
     "readyup": "catalog:",
     "semver": "7.8.6",
     "typescript": "6.0.3",
-    "typescript-eslint": "8.77.0",
+    "typescript-eslint": "8.79.0",
     "v11y-check": "workspace:*",
     "vite": "catalog:",
     "vitest": "catalog:",
     "yaml": "catalog:",
     "zod": "4.6.7"
   },
-  "packageManager": "pnpm@12.30.1",
+  "packageManager": "pnpm@12.31.0",
   "engines": {
     "node": ">=24.16.0"
   }

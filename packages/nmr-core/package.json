@@ -54,7 +54,7 @@
     "@williamthorsen/toolbelt.filesystem": "catalog:",
     "@williamthorsen/toolbelt.packaging": "catalog:",
     "@williamthorsen/toolbelt.terminal": "catalog:",
-    "diff": "9.0.0",
+    "diff": "10.0.1",
     "yaml": "catalog:"
   },
   "devDependencies": {
