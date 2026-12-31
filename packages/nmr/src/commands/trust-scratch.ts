@@ -104,7 +104,12 @@ export async function collectTrustViolations(
       }
       if (report.trust.length === 0) return { status: 'failed', detail: describeRun('verify', verify) };
 
-      violations.push(...report.trust);
+      const known = new Set(violations.map((entry) => `${entry.name}@${entry.version}`));
+      const added = report.trust.filter((entry) => !known.has(`${entry.name}@${entry.version}`));
+      if (added.length === 0) {
+        return { status: 'failed', detail: 'pnpm reported only versions that the scratch exclusions already cover' };
+      }
+      violations.push(...added);
       if (report.omitted === 0) break;
       await addScratchExcludes(scratchRoot, report.trust);
     }

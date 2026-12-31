@@ -64,6 +64,24 @@ describe(collectTrustViolations, () => {
     expect(outcome).toMatchObject({ status: 'failed', detail: expect.stringContaining('b@2.0.0 [MISSING_TARBALL') });
   });
 
+  it('fails rather than looping when a verification reports only versions that it already reported', async () => {
+    const tree = disposeOnTestFinished(createTempTree(WORKSPACE));
+    const message = `21 lockfile entries failed verification:\n  a@1.0.0 ${DOWNGRADE}\n  …and 20 more`;
+    let verifications = 0;
+
+    const outcome = await collectTrustViolations(tree.dir, {
+      runPnpm: (args) => {
+        if (args.includes('--frozen-lockfile')) verifications += 1;
+        return Promise.resolve(
+          args.includes('--frozen-lockfile') ? fail('ERR_PNPM_TRUST_DOWNGRADE', message) : succeed(),
+        );
+      },
+    });
+
+    expect(outcome).toMatchObject({ status: 'failed', detail: expect.stringContaining('already cover') });
+    expect(verifications).toBe(2);
+  });
+
   it('runs the preparation step on the scratch copy before resolving it', async () => {
     const tree = disposeOnTestFinished(createTempTree(WORKSPACE));
     const prepared: string[] = [];
