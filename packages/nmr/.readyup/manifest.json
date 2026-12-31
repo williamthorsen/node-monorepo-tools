@@ -31,7 +31,7 @@
           "checklist": "nmr",
           "checks": [
             "@williamthorsen/nmr in devDependencies",
-            "@williamthorsen/nmr >= 2.10.0",
+            "@williamthorsen/nmr >= 2.11.0",
             "pnpm-workspace.yaml exists",
             "catalogued dependencies use catalog:",
             "package.json has packageManager field",
@@ -235,7 +235,7 @@
           "path": "lib/workspace-build.ts"
         },
         {
-          "hash": "406b77d8",
+          "hash": "7830e00d",
           "kind": "inline",
           "path": "../package.json",
           "paths": [
@@ -393,7 +393,7 @@
       "readyupVersion": "0.48.0",
       "source": "kits/default.ts",
       "sourceHash": "9fd61bf4",
-      "targetHash": "955f0649"
+      "targetHash": "bc4a25af"
     }
   ]
 }

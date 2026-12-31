@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2.11.0 — 2026-12-31
+
+### 🎉 Features
+
+- Adds the root command `nmr upgrade:trust` (bin `nmr-upgrade-trust`), which reports in one run every version that pnpm's `trustPolicy: no-downgrade` would refuse, classifies each one as lesser or risky from its registry metadata (trust level, trusted publisher, repository, maintainers, and install scripts), and with `--write` adds each lesser version to `trustPolicyExclude` as an exact `name@version` entry under a comment that states its reason. (#1454)
+- Extends `nmr upgrade` to report the versions that pnpm's trust policy would refuse once its proposed upgrades are applied, and under `--write` to record the lesser ones in `trustPolicyExclude`, failing the command only when the check cannot run. (#1454)
+
 ## 2.10.0 — 2026-12-27
 
 ### 🎉 Features
