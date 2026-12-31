@@ -37,5 +37,8 @@ minimumReleaseAgeExclude:
 # Refuse a release whose provenance is weaker than that of an earlier release of the same package,
 # which can signal a compromised publisher.
 trustPolicy: no-downgrade
+# Drop each exact-version trustPolicyExclude entry that the lockfile no longer resolves, keeping the comments of the
+# rest, so that `nmr upgrade:trust --write` is the only step that maintains the list.
+trustPolicyExcludePrune: true
 
 savePrefix: ''
