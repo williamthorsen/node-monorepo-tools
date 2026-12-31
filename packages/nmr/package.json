@@ -68,6 +68,7 @@
     "nmr-shellcheck": "bin/nmr-shellcheck.js",
     "nmr-taze": "bin/nmr-taze.js",
     "nmr-upgrade-node": "bin/nmr-upgrade-node.js",
+    "nmr-upgrade-trust": "bin/nmr-upgrade-trust.js",
     "nmr-vitest": "bin/nmr-vitest.js"
   },
   "files": [

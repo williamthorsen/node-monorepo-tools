@@ -139,6 +139,7 @@ async function run(args: string[], overrides: RunTazeOptions): Promise<{ exitCod
 
   const exitCode = await runTaze(args, {
     checkNodePin: () => Promise.resolve([]),
+    runTrustStep: skipTrustStep,
     checkRegistry: reachable,
     loadConfig: () => Promise.resolve(undefined),
     resolveCliPath: () => '/fake/taze/cli.mjs',
@@ -148,6 +149,11 @@ async function run(args: string[], overrides: RunTazeOptions): Promise<{ exitCod
   });
 
   return { exitCode, output: chunks.join('') };
+}
+
+/** Stands in for the trust-policy check, so that a test does not run pnpm or reach the network. */
+function skipTrustStep(): Promise<boolean> {
+  return Promise.resolve(false);
 }
 
 // endregion | Helpers

@@ -1,6 +1,6 @@
 # Dependency upgrades
 
-What `nmr upgrade` covers from each scope, how to declare the upgrade policy and its ceilings, how it checks the Node version pin, how it caches registry packuments, `upgrade:node`, which runs that check on its own, and the subcommands and binary that the upgrade chains run.
+What `nmr upgrade` covers from each scope, how to declare the upgrade policy and its ceilings, how it checks the Node version pin, how it caches registry packuments, `upgrade:node`, which runs that check on its own, `upgrade:trust`, which checks the tree against pnpm's trust policy, and the subcommands and binary that the upgrade chains run.
 
 `nmr upgrade` reports the dependency upgrades available to the repo. What it covers depends on where it runs:
 
@@ -20,6 +20,8 @@ The upgrade skips an override key with a `:peer` suffix, because its value is th
 A `pnpm.overrides` block left in the root `package.json` fails the command instead. Because pnpm does not read any setting from that field as of pnpm 11, the block pins nothing, while the upgrade tool keeps its own list of dependency fields and goes on rewriting the versions in it under `--write`: a block that looks maintained and governs nothing. Failing ahead of the tool keeps that write from happening, on `root:upgrade` as much as on `upgrade`. nmr supports pnpm 11 and later.
 
 A registry that does not answer fails the command as well. Before checking any dependency, the command sends one request to the host from which the upgrade tool reads package versions, and a network error, a timeout, or a server error fails it without checking any dependency, naming the host. When the default registry of the repo's npm config, as `pnpm config get registry` reports it, is `https://registry.npmjs.org/`, that host is the tool's [fast-npm-meta](https://github.com/antfu/fast-npm-meta) endpoint: the one that `--fast-npm-meta-api-endpoint` or the taze config's `fastNpmMetaApiEndpoint` names, else `https://npm.antfu.dev/`, which `DO_NOT_TRACK` also selects. For any other registry, it is the registry. The upgrade tool itself exits 0 when a lookup fails, so a package that it cannot look up, or a scoped registry that does not answer, appears only in the tool's own `ERROR` output and does not fail the command ([taze#347](https://github.com/made-in-common/taze/issues/347)).
+
+After the upgrade tool runs, the command checks the tree against pnpm's trust policy, as [`upgrade:trust`](#upgradetrust) does, when the workspace sets `trustPolicy: no-downgrade`. A run that writes no manifest applies the tool's proposals to a temporary copy of the workspace and checks that, so the report names every version that an install of the upgraded tree would refuse, including one that a proposed upgrade pins as a transitive dependency. The check costs one resolution of the copy and one packument for each refused package. A run with `--write`, `--install`, `--update`, or `--interactive` checks the manifests as written, and `--write` also records the lesser versions in `trustPolicyExclude`. The report goes to stderr, and `--silent` suppresses it unless the check could not run. Refused versions do not change the exit status, as proposals do not; a check that could not run fails the command once every other check has run.
 
 The upgrade tool ([taze](https://github.com/antfu-collective/taze)) is installed with nmr, so a consuming repo does not declare any dependency on it. Everything after the command name is passed through, including the range mode:
 
@@ -239,13 +241,45 @@ A script that parses the document runs the bin itself, because `nmr` adds its ow
 pnpm exec nmr-upgrade-node --json
 ```
 
+### `upgrade:trust`
+
+List every version in the resolved tree that pnpm's [`trustPolicy: no-downgrade`](https://pnpm.io/settings/dependency-resolution#trustpolicy) would refuse, in one run, with the evidence that decides whether to accept it. A fresh install stops at the first such version, so finding them all through installs takes one run each. The subcommand belongs to the root registry and checks the whole workspace from any directory in it.
+
+The command copies the workspace's resolution inputs (the root `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `.npmrc`, the pnpmfile, the patch files, and every workspace package's `package.json`) into a temporary directory, resolves them there with the trust policy off, and has pnpm verify the resulting lockfile with the policy on. pnpm therefore decides which versions it refuses, by its own rules and with the repo's `trustPolicyExclude` and `trustPolicyIgnoreAfter`. The repo itself is not written, except by `--write`.
+
+For each refused version, the command reads the package's full packument from its registry and reports:
+
+- the strongest trust evidence of the releases published before it, and its own, as pnpm ranks them: a staged publish, a trusted publisher with provenance, provenance alone, or none. pnpm counts a trusted publisher only together with provenance, so a release from a trusted publisher without provenance has none.
+- whether a trusted publisher published it, and whether its repository URL, its maintainers, or the `oidcConfigId` of its trusted publisher changed. The `oidcConfigId` is opaque, so a change is reported without a claim about the identity behind it.
+- its install scripts (`preinstall`, `install`, `postinstall`).
+
+It classifies the version as **lesser** when a trusted publisher published it, its repository and maintainers match the release before it, and it has no install script, and as **risky** otherwise. A version whose packument cannot be read, such as one on a registry that requires a token, is risky.
+
+- `--write` adds each lesser version to `trustPolicyExclude` in `pnpm-workspace.yaml` as an exact `name@version` entry under a comment that states the evidence and the date, and leaves the file's other entries and comments as written. It never adds a risky version. An exact version is recorded rather than the package, because a package-wide entry would also admit a later release without a trusted publisher, which is the signal of a takeover.
+- `--json` prints the result on stdout and nothing on stderr: its `status` (`checked`, `off` when the policy is not `no-downgrade`, or `failed` with a `detail`), each violation with its assessment and `isRecorded`, and `stale`.
+
+An entry that no longer matches the tree is left for pnpm to remove: With [`trustPolicyExcludePrune: true`](https://pnpm.io/settings/dependency-resolution#trustpolicyexcludeprune), `pnpm install` drops the exact-version entries that the lockfile no longer resolves and keeps the comments of the rest. While that setting is off, the command lists each such entry.
+
+The command needs pnpm 12.15.0 or later, whose lockfile verification checks the trust policy.
+
+| Exit status | Meaning                                                                                                           |
+| ----------- | ----------------------------------------------------------------------------------------------------------------- |
+| 0           | Nothing would be refused, every refused version was recorded under `--write`, or the policy is not `no-downgrade` |
+| 1           | A refused version remains unrecorded                                                                              |
+| 2           | Usage error                                                                                                       |
+| 3           | The check could not run or complete, such as when pnpm cannot resolve the copy or the file cannot be written      |
+
+```bash
+nmr upgrade:trust --write
+```
+
 ## `nmr-taze`
 
-Run the [taze](https://github.com/antfu-collective/taze) dependency-upgrade tool, forwarding every argument to it and adding a 30-second request timeout, unless the invocation already includes one. Each run loads the [packument cache](#packument-cache) into taze's process. When the taze config declares [per-package maturity periods](#per-package-maturity-periods), it runs taze once per period, adding to each run the filters and the period that confine it. Before the first run, it checks the [Node version pin](#node-version-pin) and whether the [registry host answers](#dependency-upgrades). Every `upgrade` chain ends with it, `root:upgrade` included; see [dependency upgrades](#dependency-upgrades) for the workflow, and [request timeout](#request-timeout) for why the timeout is set here.
+Run the [taze](https://github.com/antfu-collective/taze) dependency-upgrade tool, forwarding every argument to it and adding a 30-second request timeout, unless the invocation already includes one. Each run loads the [packument cache](#packument-cache) into taze's process. When the taze config declares [per-package maturity periods](#per-package-maturity-periods), it runs taze once per period, adding to each run the filters and the period that confine it. Before the first run, it checks the [Node version pin](#node-version-pin) and whether the [registry host answers](#dependency-upgrades). After the last run, it checks the tree against the [trust policy](#dependency-upgrades). Every `upgrade` chain ends with it, `root:upgrade` included; see [dependency upgrades](#dependency-upgrades) for the workflow, and [request timeout](#request-timeout) for why the timeout is set here.
 
 Under pnpm's isolated `node_modules`, a transitive package's binary is absent from the consuming repo's `node_modules/.bin`, so a repo that depends on nmr cannot run `taze` directly. `nmr-taze` can, because nmr is a direct dependency, and it resolves the tool from the tree that nmr controls.
 
-Its exit status is 1 when the host from which taze reads package versions does not answer, in which case taze does not run. Otherwise it is that of the first taze run that fails, or 128 plus the signal number when a signal ends that run, and else 1 when the pin check could not look up a release.
+Its exit status is 1 when the host from which taze reads package versions does not answer, in which case taze does not run. Otherwise it is that of the first taze run that fails, or 128 plus the signal number when a signal ends that run, and else 1 when the pin check could not look up a release or the trust check could not run.
 
 ```bash
 nmr-taze --recursive

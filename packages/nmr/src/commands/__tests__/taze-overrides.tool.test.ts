@@ -35,6 +35,7 @@ describe('runTaze with pnpm overrides, against the real taze', () => {
 
     const exitCode = await runTaze(['--cwd', tree.dir, 'major', '--write'], {
       checkNodePin: () => Promise.resolve([]),
+      runTrustStep: skipTrustStep,
       checkRegistry: () => Promise.resolve({ reachable: true, url: 'https://registry.npmjs.org/' }),
       // The shared setup fails a test whose child writes to the worker's streams, so the child's are piped.
       spawn: (file, args): InheritedOutcome => {
@@ -53,3 +54,12 @@ describe('runTaze with pnpm overrides, against the real taze', () => {
     expect(manifest).toContain("'eslint-plugin-react>eslint:peer': '>=17'");
   });
 });
+
+// region | Helpers
+
+/** Stands in for the trust-policy check, so that a test does not run pnpm or reach the network. */
+function skipTrustStep(): Promise<boolean> {
+  return Promise.resolve(false);
+}
+
+// endregion | Helpers
