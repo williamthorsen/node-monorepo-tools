@@ -235,6 +235,12 @@ With several files, the highest status wins.
 nmr upgrade:node --write
 ```
 
+A script that parses the document runs the bin itself, because `nmr` adds its own [verdict line](reporting.md#what-nmr-reports) to stdout and withholds a command's output in a quiet run:
+
+```bash
+pnpm exec nmr-upgrade-node --json
+```
+
 ### `upgrade:trust`
 
 List every version in the resolved tree that pnpm's [`trustPolicy: no-downgrade`](https://pnpm.io/settings/dependency-resolution#trustpolicy) would refuse, in one run, with the evidence that decides whether to accept it. A fresh install stops at the first such version, so finding them all through installs takes one run each. The subcommand belongs to the root registry and checks the whole workspace from any directory in it.
@@ -265,12 +271,6 @@ The command needs pnpm 12.15.0 or later, whose lockfile verification checks the 
 
 ```bash
 nmr upgrade:trust --write
-```
-
-A script that parses the document runs the bin itself, because `nmr` adds its own [verdict line](reporting.md#what-nmr-reports) to stdout and withholds a command's output in a quiet run:
-
-```bash
-pnpm exec nmr-upgrade-node --json
 ```
 
 ## `nmr-taze`
