@@ -75,6 +75,7 @@ describe(runTaze, () => {
       checkRegistry: reachableRegistry,
       loadConfig: noConfig,
       checkNodePin: skipNodePin,
+      runTrustStep: skipTrustStep,
       resolveCliPath: () => '/fake/taze/cli.mjs',
       spawn: (nodePath) => {
         spawnedWith = nodePath;
@@ -90,11 +91,70 @@ describe(runTaze, () => {
       checkRegistry: reachableRegistry,
       loadConfig: noConfig,
       checkNodePin: skipNodePin,
+      runTrustStep: skipTrustStep,
       resolveCliPath: () => '/fake/taze/cli.mjs',
       spawn: () => ({ signal: null, status: 3 }),
     });
 
     expect(exitCode).toBe(3);
+  });
+
+  it('runs the trust step after the passes, with the launch arguments of each pass', async () => {
+    const order: string[] = [];
+    let launchArgs: string[] = [];
+
+    await runTaze(['--recursive'], {
+      checkRegistry: reachableRegistry,
+      loadConfig: noConfig,
+      checkNodePin: skipNodePin,
+      runTrustStep: (options) => {
+        order.push('trust');
+        launchArgs = options.launchArgs({ args: ['--recursive'] });
+        return Promise.resolve(false);
+      },
+      resolveCliPath: () => FAKE_CLI_PATH,
+      resolvePreloadUrl: () => FAKE_PRELOAD_URL,
+      spawn: () => {
+        order.push('pass');
+        return { signal: null, status: 0 };
+      },
+    });
+
+    expect(order).toStrictEqual(['pass', 'trust']);
+    expect(launchArgs).toStrictEqual([...LEAD_ARGS, '--request-timeout', '30000']);
+  });
+
+  it('fails a passing run when the trust step could not run, and keeps a failing pass status', async () => {
+    const run = (status: number) =>
+      runTaze([], {
+        checkRegistry: reachableRegistry,
+        loadConfig: noConfig,
+        checkNodePin: skipNodePin,
+        runTrustStep: () => Promise.resolve(true),
+        resolveCliPath: () => FAKE_CLI_PATH,
+        spawn: () => ({ signal: null, status }),
+      });
+
+    await expect(run(0)).resolves.toBe(1);
+    await expect(run(3)).resolves.toBe(3);
+  });
+
+  it('skips the trust step when the invocation requests nothing from the registry', async () => {
+    let isCalled = false;
+
+    await runTaze(['--help'], {
+      checkRegistry: reachableRegistry,
+      loadConfig: noConfig,
+      checkNodePin: skipNodePin,
+      runTrustStep: () => {
+        isCalled = true;
+        return Promise.resolve(false);
+      },
+      resolveCliPath: () => FAKE_CLI_PATH,
+      spawn: () => ({ signal: null, status: 0 }),
+    });
+
+    expect(isCalled).toBe(false);
   });
 
   it('reports an actionable error when taze cannot be resolved', async () => {
@@ -103,6 +163,7 @@ describe(runTaze, () => {
     const exitCode = await runTaze([], {
       checkRegistry: reachableRegistry,
       checkNodePin: skipNodePin,
+      runTrustStep: skipTrustStep,
       resolveCliPath: () => {
         throw new Error("Cannot find package 'taze'");
       },
@@ -121,6 +182,7 @@ describe(runTaze, () => {
     await runTaze([], {
       checkRegistry: reachableRegistry,
       checkNodePin: skipNodePin,
+      runTrustStep: skipTrustStep,
       resolveCliPath: () => {
         throw new Error("Cannot find package 'taze'");
       },
@@ -143,6 +205,7 @@ describe(runTaze, () => {
       checkRegistry: reachableRegistry,
       loadConfig: noConfig,
       checkNodePin: skipNodePin,
+      runTrustStep: skipTrustStep,
       resolveCliPath: () => '/fake/taze/cli.mjs',
       spawn: (): InheritedOutcome => ({ error: new Error('spawn ENOENT'), signal: null, status: null }),
       stderr,
@@ -157,6 +220,7 @@ describe(runTaze, () => {
       checkRegistry: reachableRegistry,
       loadConfig: noConfig,
       checkNodePin: skipNodePin,
+      runTrustStep: skipTrustStep,
       resolveCliPath: () => '/fake/taze/cli.mjs',
       spawn: () => ({ signal: 'SIGKILL', status: null }),
     });
@@ -171,6 +235,7 @@ describe(runTaze, () => {
 
       await runTaze(['--cwd', 'some/dir', '--write'], {
         checkRegistry: reachableRegistry,
+        runTrustStep: skipTrustStep,
         checkNodePin: (dir, options) => {
           events.push('check');
           calls.push({ dir, options });
@@ -199,6 +264,7 @@ describe(runTaze, () => {
 
       await runTaze(args, {
         checkRegistry: reachableRegistry,
+        runTrustStep: skipTrustStep,
         checkNodePin: (_dir, options) => {
           received = options.shouldWrite;
           return Promise.resolve([]);
@@ -216,6 +282,7 @@ describe(runTaze, () => {
 
       await runTaze([flag], {
         checkRegistry: reachableRegistry,
+        runTrustStep: skipTrustStep,
         checkNodePin: () => {
           checkCount++;
           return Promise.resolve([]);
@@ -234,6 +301,7 @@ describe(runTaze, () => {
       const exitCode = await runTaze([], {
         checkRegistry: reachableRegistry,
         checkNodePin: () => Promise.reject(new Error('unexpected')),
+        runTrustStep: skipTrustStep,
         loadConfig: noConfig,
         resolveCliPath: () => FAKE_CLI_PATH,
         spawn: () => ({ signal: null, status: 0 }),
@@ -294,6 +362,7 @@ describe(runTaze, () => {
         checkRegistry: reachableRegistry,
         loadConfig: () => Promise.resolve({ a: 1 }),
         checkNodePin: skipNodePin,
+        runTrustStep: skipTrustStep,
         resolveCliPath: () => FAKE_CLI_PATH,
         spawn: (): InheritedOutcome => {
           spawnCount += 1;
@@ -315,6 +384,7 @@ describe(runTaze, () => {
         checkRegistry: reachableRegistry,
         loadConfig: () => Promise.resolve({ '/^@acme/': 1 }),
         checkNodePin: skipNodePin,
+        runTrustStep: skipTrustStep,
         resolveCliPath: () => FAKE_CLI_PATH,
         spawn: () => {
           spawned = true;
@@ -336,6 +406,7 @@ describe(runTaze, () => {
         checkRegistry: reachableRegistry,
         loadConfig: () => Promise.reject(new Error('broken config')),
         checkNodePin: skipNodePin,
+        runTrustStep: skipTrustStep,
         resolveCliPath: () => FAKE_CLI_PATH,
         spawn: () => {
           spawned = true;
@@ -364,6 +435,7 @@ describe(runTaze, () => {
           return Promise.resolve(undefined);
         },
         checkNodePin: skipNodePin,
+        runTrustStep: skipTrustStep,
         resolveCliPath: () => FAKE_CLI_PATH,
         spawn: () => ({ signal: null, status: 0 }),
       });
@@ -420,6 +492,7 @@ async function runCapturingArgv(args: string[]): Promise<string[]> {
     checkRegistry: reachableRegistry,
     loadConfig: noConfig,
     checkNodePin: skipNodePin,
+    runTrustStep: skipTrustStep,
     resolveCliPath: () => FAKE_CLI_PATH,
     resolvePreloadUrl: () => FAKE_PRELOAD_URL,
     spawn: (_nodePath, argv) => {
@@ -444,6 +517,7 @@ async function runSplit(
     checkRegistry: reachableRegistry,
     loadConfig: () => Promise.resolve(packageMaturityPeriod),
     checkNodePin: skipNodePin,
+    runTrustStep: skipTrustStep,
     resolveCliPath: () => FAKE_CLI_PATH,
     resolvePreloadUrl: () => FAKE_PRELOAD_URL,
     spawn: (_nodePath, argv) => {
@@ -459,6 +533,11 @@ async function runSplit(
 /** Stands in for the Node pin check, so that a test does not read `.tool-versions` or reach the network. */
 function skipNodePin(): Promise<NodePinFailure[]> {
   return Promise.resolve([]);
+}
+
+/** Stands in for the trust-policy check, so that a test does not run pnpm or reach the network. */
+function skipTrustStep(): Promise<boolean> {
+  return Promise.resolve(false);
 }
 
 // endregion | Helpers

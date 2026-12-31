@@ -119,6 +119,7 @@ async function runTazeOnce(
   let argv: string[] = [];
   await runTaze(args, {
     checkNodePin: () => Promise.resolve([]),
+    runTrustStep: skipTrustStep,
     checkRegistry: () => Promise.resolve({ reachable: true, url: context.registry.url }),
     spawn: (_file, spawnArgs) => {
       argv = [...spawnArgs];
@@ -138,6 +139,11 @@ async function runTazeOnce(
     },
   });
   return stdout;
+}
+
+/** Stands in for the trust-policy check, so that a test does not run pnpm or reach the network. */
+function skipTrustStep(): Promise<boolean> {
+  return Promise.resolve(false);
 }
 
 /** Starts a registry that serves `PACKUMENT` with `ETAG` and answers a matching `If-None-Match` with `304`. */

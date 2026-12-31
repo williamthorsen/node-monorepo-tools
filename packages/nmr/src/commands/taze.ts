@@ -13,6 +13,7 @@ import { planTazePasses, type TazePass } from './planTazePasses.ts';
 import { probeRegistry, type RegistryProbe, resolveLookupEndpoint, resolveRegistry } from './registry-preflight.ts';
 import { resolveInheritedExitCode, type SpawnInherited, spawnInherited } from './spawn-inherited.ts';
 import { isSilent, readFlag } from './taze-args.ts';
+import { runTazeTrustStep, type RunTazeTrustStepOptions } from './taze-trust.ts';
 
 /**
  * taze's declared CLI export, which is the module imported by taze's own `bin/taze.mjs`. Resolving it
@@ -54,6 +55,8 @@ export interface RunTazeOptions {
   loadConfig?: (cwd: string) => Promise<unknown>;
   /** Resolves the absolute path of taze's CLI entry. Injected by tests. */
   resolveCliPath?: () => string;
+  /** Runs the trust-policy check that follows the passes, returning whether it could not run. Injected by tests. */
+  runTrustStep?: (options: RunTazeTrustStepOptions) => Promise<boolean>;
   /** Resolves the `file:` URL of the module that taze's process imports before its CLI. Injected by tests. */
   resolvePreloadUrl?: () => string;
   /**
@@ -87,6 +90,10 @@ export interface RunTazeOptions {
  * registry of the npm config, and fails without running any pass when the host does not answer, because every lookup
  * of every pass would fail. taze itself exits 0
  * when a lookup fails, so a failed lookup of a single package, or of a scoped registry, does not fail the command.
+ *
+ * After the passes, checks the tree against pnpm's `trustPolicy: no-downgrade` through `runTazeTrustStep`, which
+ * reports the versions that the policy would refuse and fails the command, once every pass has run, only when the
+ * check could not run.
  *
  * Every pass loads `taze-fetch-preload` before taze's CLI, which revalidates the packuments of a registry other than
  * `registry.npmjs.org` from a persistent cache rather than downloading each one again.
@@ -152,10 +159,17 @@ export async function runTaze(args: string[], options: RunTazeOptions = {}): Pro
     if (exitCode === 0) exitCode = status;
   }
 
+  const isTrustFailed = await runTrustCheck(args, options, {
+    launchArgs: (pass) => [...preloadArgs, cliPath, ...composeRequestTimeoutArgs(pass.args)],
+    passes,
+    stderr,
+  });
+
   if (pinFailures.length > 0) {
     reportPinFailures(pinFailures, stderr);
     if (exitCode === 0) exitCode = 1;
   }
+  if (isTrustFailed && exitCode === 0) exitCode = 1;
 
   return exitCode;
 }
@@ -247,6 +261,21 @@ async function runNodePinCheck(
     reportError(NMR_TAZE_BIN, `Could not check the nodejs pin: ${describeError(error)}`, stderr);
     return [];
   }
+}
+
+/** Runs the trust-policy check unless `args` request nothing from the registry. Returns whether it could not run. */
+async function runTrustCheck(
+  args: readonly string[],
+  options: RunTazeOptions,
+  context: Pick<RunTazeTrustStepOptions, 'launchArgs' | 'passes' | 'stderr'>,
+): Promise<boolean> {
+  if (readFlag(args, NO_REQUEST_FLAGS) !== undefined) return false;
+  return (options.runTrustStep ?? runTazeTrustStep)({
+    ...context,
+    args,
+    configDir: resolveConfigDir(args),
+    style: options.stderrStyle ?? 'plain',
+  });
 }
 
 // endregion | Helpers
