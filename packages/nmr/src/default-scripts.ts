@@ -143,5 +143,6 @@ export function buildRootScripts(workspaceGlobs: readonly string[]): ScriptRegis
     // element can name only a command.
     upgrade: 'nmr-report-overrides && nmr-taze --recursive',
     'upgrade:node': 'nmr-upgrade-node',
+    'upgrade:trust': 'nmr-upgrade-trust',
   };
 }

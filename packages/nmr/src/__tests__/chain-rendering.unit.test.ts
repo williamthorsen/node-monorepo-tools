@@ -291,6 +291,10 @@ const ROOT_CHAINS: readonly ChainRow[] = [
     command: 'upgrade:node',
     chain: 'nmr-upgrade-node',
   },
+  {
+    command: 'upgrade:trust',
+    chain: 'nmr-upgrade-trust',
+  },
 ];
 
 // A command's chain string does not move unless a rewrite intends it. The rows enumerate every command rather than a

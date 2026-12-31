@@ -1,6 +1,6 @@
 # Dependency upgrades
 
-What `nmr upgrade` covers from each scope, how to declare the upgrade policy and its ceilings, how it checks the Node version pin, how it caches registry packuments, `upgrade:node`, which runs that check on its own, and the subcommands and binary that the upgrade chains run.
+What `nmr upgrade` covers from each scope, how to declare the upgrade policy and its ceilings, how it checks the Node version pin, how it caches registry packuments, `upgrade:node`, which runs that check on its own, `upgrade:trust`, which checks the tree against pnpm's trust policy, and the subcommands and binary that the upgrade chains run.
 
 `nmr upgrade` reports the dependency upgrades available to the repo. What it covers depends on where it runs:
 
@@ -231,6 +231,38 @@ With several files, the highest status wins.
 
 ```bash
 nmr upgrade:node --write
+```
+
+### `upgrade:trust`
+
+List every version in the resolved tree that pnpm's [`trustPolicy: no-downgrade`](https://pnpm.io/settings/dependency-resolution#trustpolicy) would refuse, in one run, with the evidence that decides whether to accept it. A fresh install stops at the first such version, so finding them all through installs takes one run each. The subcommand belongs to the root registry and checks the whole workspace from any directory in it.
+
+The command copies the workspace's resolution inputs (the root `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `.npmrc`, the pnpmfile, the patch files, and every workspace package's `package.json`) into a temporary directory, resolves them there with the trust policy off, and has pnpm verify the resulting lockfile with the policy on. pnpm therefore decides which versions it refuses, by its own rules and with the repo's `trustPolicyExclude` and `trustPolicyIgnoreAfter`. The repo itself is not written, except by `--write`.
+
+For each refused version, the command reads the package's full packument from its registry and reports:
+
+- the strongest trust evidence of the releases published before it, and its own, as pnpm ranks them: a staged publish, a trusted publisher with provenance, provenance alone, or none. pnpm counts a trusted publisher only together with provenance, so a release from a trusted publisher without provenance has none.
+- whether a trusted publisher published it, and whether its repository URL, its maintainers, or the `oidcConfigId` of its trusted publisher changed. The `oidcConfigId` is opaque, so a change is reported without a claim about the identity behind it.
+- its install scripts (`preinstall`, `install`, `postinstall`).
+
+It classifies the version as **lesser** when a trusted publisher published it, its repository and maintainers match the release before it, and it has no install script, and as **risky** otherwise. A version whose packument cannot be read, such as one on a registry that requires a token, is risky.
+
+- `--write` adds each lesser version to `trustPolicyExclude` in `pnpm-workspace.yaml` as an exact `name@version` entry under a comment that states the evidence and the date, and leaves the file's other entries and comments as written. It never adds a risky version. An exact version is recorded rather than the package, because a package-wide entry would also admit a later release without a trusted publisher, which is the signal of a takeover.
+- `--json` prints the result on stdout and nothing on stderr: its `status` (`checked`, `off` when the policy is not `no-downgrade`, or `failed` with a `detail`), each violation with its assessment and `isRecorded`, and `stale`.
+
+An entry that no longer matches the tree is left for pnpm to remove: With [`trustPolicyExcludePrune: true`](https://pnpm.io/settings/dependency-resolution#trustpolicyexcludeprune), `pnpm install` drops the exact-version entries that the lockfile no longer resolves and keeps the comments of the rest. While that setting is off, the command lists each such entry.
+
+The command needs pnpm 12.15.0 or later, whose lockfile verification checks the trust policy.
+
+| Exit status | Meaning                                                                                                           |
+| ----------- | ----------------------------------------------------------------------------------------------------------------- |
+| 0           | Nothing would be refused, every refused version was recorded under `--write`, or the policy is not `no-downgrade` |
+| 1           | A refused version remains unrecorded                                                                              |
+| 2           | Usage error                                                                                                       |
+| 3           | The check could not run or complete, such as when pnpm cannot resolve the copy or the file cannot be written      |
+
+```bash
+nmr upgrade:trust --write
 ```
 
 A script that parses the document runs the bin itself, because `nmr` adds its own [verdict line](reporting.md#what-nmr-reports) to stdout and withholds a command's output in a quiet run:

@@ -112,6 +112,7 @@ const NON_DELEGABLE_BASE_COMMANDS = [
   'lint',
   'upgrade',
   'upgrade:node',
+  'upgrade:trust',
   ...WATCH_BASE_COMMANDS,
 ];
 

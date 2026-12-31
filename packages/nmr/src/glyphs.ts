@@ -16,6 +16,7 @@ export const NMR_GLYPHS = defineGlyphSet({
   package: { plain: '', rich: '\u{1F4E6}' },
   pin: { plain: '', rich: '\u{1F4CC}' },
   recording: { plain: '', rich: '\u{1F4BE}' },
+  trust: { plain: '', rich: '\u{1F50F}' },
 });
 
 export type NmrGlyphName = keyof (typeof NMR_GLYPHS)['rich'];
