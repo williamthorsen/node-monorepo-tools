@@ -1,12 +1,12 @@
 import { formatStatusLine, type StreamStyles } from '@williamthorsen/nmr-core';
 
 import { describeChangelogFileProblem } from '../changelog/changelog-entries.ts';
-import { type Gh, realGh } from '../clients/gh/gh.ts';
+import { type Gh, realGh, type RemoteTag } from '../clients/gh/gh.ts';
 import { deriveReleaseNotesConfig } from '../config/deriveReleaseNotesConfig.ts';
 import { loadUsableConfig } from '../config/loadValidatedConfig.ts';
 import { formatWorkflowWarning } from '../portable/formatWorkflowWarning.ts';
 import { chainUserError, prefixUserError } from '../portable/user-error-chaining.ts';
-import { resolveCommandTags } from '../tags/resolveCommandTags.ts';
+import { resolveCommandTags, resolveCommandTagSets } from '../tags/resolveCommandTags.ts';
 import type { ResolvedTag } from '../tags/resolveReleaseTags.ts';
 import { createGithubReleases, type CreateReleaseSkipReason, type SkippedReleaseTag } from './createGithubRelease.ts';
 
@@ -56,6 +56,9 @@ export async function createGithubReleaseCommand(options: CreateGithubReleaseCom
 
 // region | Helpers
 
+/** A tag to create a Release for, marked when its Release must not become latest. */
+type PendingTag = ResolvedTag & { isLatestSuppressed?: boolean };
+
 /** What a run of `create-github-release` did, before rendering. */
 interface CreateGithubReleaseResult {
   alreadyReleased: string[];
@@ -101,10 +104,40 @@ function describeSkipReason(skippedTag: SkippedReleaseTag): string {
   }
 }
 
+/**
+ * Orders the backfill oldest commit first and keeps every Release off the newest release commit from being marked
+ * latest. The Releases on that commit are created last and left to GitHub's default, so that the last one created
+ * becomes latest, as in a tag-push run for that commit. An undated tag neither sets the newest date nor gets latest.
+ */
+function planBackfillOrder(
+  unreleasedTags: readonly ResolvedTag[],
+  allReleaseTags: readonly ResolvedTag[],
+  remoteTags: readonly RemoteTag[],
+): PendingTag[] {
+  const timeByTag = new Map<string, number>();
+  for (const { name, committedAt } of remoteTags) {
+    if (committedAt !== undefined) {
+      timeByTag.set(name, Date.parse(committedAt));
+    }
+  }
+
+  let newestTime = -Infinity;
+  for (const { tag } of allReleaseTags) {
+    newestTime = Math.max(newestTime, timeByTag.get(tag) ?? -Infinity);
+  }
+
+  return unreleasedTags
+    .map((resolvedTag) => ({ resolvedTag, time: timeByTag.get(resolvedTag.tag) }))
+    .toSorted((left, right) => (left.time ?? -Infinity) - (right.time ?? -Infinity))
+    .map(({ resolvedTag, time }) =>
+      time !== undefined && time === newestTime ? resolvedTag : { ...resolvedTag, isLatestSuppressed: true },
+    );
+}
+
 /** Reads the tags pushed to GitHub and the tags that already have a Release, failing with the operation named. */
-function readGithubTags(gh: Gh): { remoteTags: string[]; releasedTags: Set<string> } {
+function readGithubTags(gh: Gh): { remoteTags: RemoteTag[]; releasedTags: Set<string> } {
   try {
-    return { remoteTags: gh.listRemoteTags().map((t) => t.name), releasedTags: new Set(gh.listReleaseTags()) };
+    return { remoteTags: gh.listRemoteTags(), releasedTags: new Set(gh.listReleaseTags()) };
   } catch (error: unknown) {
     throw chainUserError('Failed to read the tags and Releases of the repository from GitHub', error);
   }
@@ -188,16 +221,23 @@ async function runCreateGithubRelease({
 
   let resolvedTags: ResolvedTag[];
   let releasedTags = new Set<string>();
+  let pendingTags: PendingTag[];
   if (isAllTags) {
     const githubTags = readGithubTags(gh ?? realGh);
     releasedTags = githubTags.releasedTags;
-    resolvedTags = resolveCommandTags(tags, userConfig, { candidateTags: githubTags.remoteTags });
+    const tagSets = resolveCommandTagSets(tags, userConfig, {
+      candidateTags: githubTags.remoteTags.map((t) => t.name),
+    });
+    resolvedTags = tagSets.selected;
+    const unreleasedTags = resolvedTags.filter((t) => !releasedTags.has(t.tag));
+    // Every release tag decides which commit is newest, so that a `--tags` subset is compared with the rest.
+    pendingTags = planBackfillOrder(unreleasedTags, tagSets.all, githubTags.remoteTags);
   } else {
     resolvedTags = resolveCommandTags(tags, userConfig);
+    pendingTags = resolvedTags;
   }
 
   const alreadyReleased = resolvedTags.filter((t) => releasedTags.has(t.tag)).map((t) => t.tag);
-  const pendingTags = resolvedTags.filter((t) => !releasedTags.has(t.tag));
   const hasCandidates = resolvedTags.length > 0;
   // The config may exclude the workspace of every candidate tag.
   if (pendingTags.length === 0) {

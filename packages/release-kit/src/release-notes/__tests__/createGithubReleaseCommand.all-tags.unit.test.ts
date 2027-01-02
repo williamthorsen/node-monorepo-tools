@@ -93,9 +93,84 @@ describe('createGithubReleaseCommand with --all-tags', () => {
     expect(mockResolveReleaseTags).toHaveBeenCalledWith(
       expect.objectContaining({ tags: ['v1.2.0', 'v1.1.0', 'v1.0.0', 'unrelated'] }),
     );
-    expect(mockCreateGithubReleases).toHaveBeenCalledWith(RESOLVED.slice(1), '.meta/changelog.json', true, {
-      gh,
-      sectionOrder: ['Bug fixes', 'Features'],
+    expect(mockCreateGithubReleases).toHaveBeenCalledWith(
+      RESOLVED.slice(1).map((t) => ({ ...t, isLatestSuppressed: true })),
+      '.meta/changelog.json',
+      true,
+      {
+        gh,
+        sectionOrder: ['Bug fixes', 'Features'],
+      },
+    );
+  });
+
+  describe('latest Release', () => {
+    it('leaves only the newest commit eligible for latest in a repository without Releases', async () => {
+      using _silent = silenceConsole(['info']);
+      gh.listRemoteTags.mockReturnValue(datedTags({ 'v1.2.0': '03', 'v1.0.0': '01', 'v1.1.0': '02' }));
+      gh.listReleaseTags.mockReturnValue([]);
+
+      await createGithubReleaseCommand(makeAllTagsOptions({ isDryRun: true }));
+
+      expect(readPendingTags()).toStrictEqual([
+        { tag: 'v1.0.0', isLatestSuppressed: true },
+        { tag: 'v1.1.0', isLatestSuppressed: true },
+        { tag: 'v1.2.0', isLatestSuppressed: undefined },
+      ]);
+    });
+
+    it('keeps every backfilled Release from latest when the newest tag already has a Release', async () => {
+      using _silent = silenceConsole(['info']);
+      gh.listRemoteTags.mockReturnValue(datedTags({ 'v1.0.0': '01', 'v1.1.0': '02', 'v1.2.0': '03' }));
+      gh.listReleaseTags.mockReturnValue(['v1.2.0']);
+
+      await createGithubReleaseCommand(makeAllTagsOptions({ isDryRun: true }));
+
+      expect(readPendingTags()).toStrictEqual([
+        { tag: 'v1.0.0', isLatestSuppressed: true },
+        { tag: 'v1.1.0', isLatestSuppressed: true },
+      ]);
+    });
+
+    it('creates the tags of the newest commit last, in resolution order, and leaves each eligible', async () => {
+      using _silent = silenceConsole(['info']);
+      gh.listRemoteTags.mockReturnValue(datedTags({ 'v1.0.0': '03', 'v1.1.0': '01', 'v1.2.0': '03' }));
+      gh.listReleaseTags.mockReturnValue([]);
+
+      await createGithubReleaseCommand(makeAllTagsOptions({ isDryRun: true }));
+
+      expect(readPendingTags()).toStrictEqual([
+        { tag: 'v1.1.0', isLatestSuppressed: true },
+        { tag: 'v1.0.0', isLatestSuppressed: undefined },
+        { tag: 'v1.2.0', isLatestSuppressed: undefined },
+      ]);
+    });
+
+    it('compares a --tags subset with every release tag', async () => {
+      using _silent = silenceConsole(['info']);
+      gh.listRemoteTags.mockReturnValue(datedTags({ 'v1.0.0': '01', 'v1.1.0': '02', 'v1.2.0': '03' }));
+      gh.listReleaseTags.mockReturnValue([]);
+
+      await createGithubReleaseCommand(makeAllTagsOptions({ isDryRun: true, tags: ['v1.0.0'] }));
+
+      expect(readPendingTags()).toStrictEqual([{ tag: 'v1.0.0', isLatestSuppressed: true }]);
+    });
+
+    it('creates an undated tag first and keeps it from latest', async () => {
+      using _silent = silenceConsole(['info']);
+      gh.listRemoteTags.mockReturnValue([
+        ...datedTags({ 'v1.0.0': '01', 'v1.2.0': '03' }),
+        { name: 'v1.1.0', committedAt: undefined },
+      ]);
+      gh.listReleaseTags.mockReturnValue([]);
+
+      await createGithubReleaseCommand(makeAllTagsOptions({ isDryRun: true }));
+
+      expect(readPendingTags()).toStrictEqual([
+        { tag: 'v1.1.0', isLatestSuppressed: true },
+        { tag: 'v1.0.0', isLatestSuppressed: true },
+        { tag: 'v1.2.0', isLatestSuppressed: undefined },
+      ]);
     });
   });
 
@@ -196,3 +271,24 @@ describe('createGithubReleaseCommand with --all-tags', () => {
     return makeCreateGithubReleaseOptions({ gh, isAllTags: true, styles: PLAIN_STYLES, ...overrides });
   }
 });
+
+// region | Helpers
+
+/** Builds remote tags whose commits are dated on the given days of January 2026. */
+function datedTags(dayByTag: Record<string, string>): Array<{ name: string; committedAt: string }> {
+  return Object.entries(dayByTag).map(([name, day]) => ({ name, committedAt: `2026-01-${day}T00:00:00Z` }));
+}
+
+/** Reads the tags, in order, with their latest choice, that the run passed to `createGithubReleases`. */
+function readPendingTags(): Array<{ tag: string; isLatestSuppressed: boolean | undefined }> {
+  const [pendingTags]: unknown[] = mockCreateGithubReleases.mock.calls[0] ?? [];
+  if (!Array.isArray(pendingTags)) {
+    throw new TypeError('createGithubReleases was not called with a tag list');
+  }
+  return pendingTags.map((pendingTag: { tag: string; isLatestSuppressed?: boolean }) => ({
+    tag: pendingTag.tag,
+    isLatestSuppressed: pendingTag.isLatestSuppressed,
+  }));
+}
+
+// endregion | Helpers

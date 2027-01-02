@@ -10,6 +10,8 @@ export interface CreateGithubReleaseOptions {
   tag: string;
   changelogJsonPath: string;
   isDryRun: boolean;
+  /** Whether to keep GitHub from marking the Release latest. */
+  isLatestSuppressed?: boolean;
   /** Whether gh's own output goes to stderr, so that stdout keeps only the caller's output. */
   isStdoutReserved?: boolean;
   /** Section titles in priority order. When omitted, entry order is preserved. */
@@ -38,7 +40,7 @@ export type CreateReleaseResult =
  * content, or renders an empty body. Throws when `gh` fails, so that the caller does not exit 0 on a failed release.
  */
 export function createGithubRelease(options: CreateGithubReleaseOptions, gh: Gh): CreateReleaseResult {
-  const { tag, changelogJsonPath, isDryRun, isStdoutReserved, sectionOrder } = options;
+  const { tag, changelogJsonPath, isDryRun, isLatestSuppressed = false, isStdoutReserved, sectionOrder } = options;
 
   const loaded = loadChangelogEntries(changelogJsonPath);
   if (loaded.status === 'missing') {
@@ -69,11 +71,14 @@ export function createGithubRelease(options: CreateGithubReleaseOptions, gh: Gh)
   }
 
   if (isDryRun) {
-    return { status: 'created', dryRunArgs: buildReleaseCreateArgs(tag, body) };
+    return { status: 'created', dryRunArgs: buildReleaseCreateArgs(tag, body, { isLatestSuppressed }) };
   }
 
   try {
-    gh.createRelease(tag, body, { isStdoutReserved: isStdoutReserved === true });
+    gh.createRelease(tag, body, {
+      isStdoutReserved: isStdoutReserved === true,
+      ...(isLatestSuppressed && { isLatestSuppressed }),
+    });
   } catch (error: unknown) {
     throw asUserError(error);
   }
@@ -97,9 +102,12 @@ export interface SkippedReleaseTag {
   changelogJsonPath: string;
 }
 
-/** Creates a GitHub Release for each tag and records each skip with its reason; throws at once when `gh` fails. */
+/**
+ * Creates a GitHub Release for each tag, in order, and records each skip with its reason; throws at once when `gh`
+ * fails.
+ */
 export function createGithubReleases(
-  tags: Array<{ tag: string; workspacePath: string }>,
+  tags: Array<{ tag: string; workspacePath: string; isLatestSuppressed?: boolean }>,
   changelogJsonOutputPath: string,
   isDryRun: boolean,
   options: { gh?: Gh; isStdoutReserved?: boolean; sectionOrder?: string[] | undefined } = {},
@@ -108,13 +116,14 @@ export function createGithubReleases(
   const createdTags: string[] = [];
   const dryRunCommands: string[][] = [];
   const skippedTags: SkippedReleaseTag[] = [];
-  for (const { tag, workspacePath } of tags) {
+  for (const { tag, workspacePath, isLatestSuppressed } of tags) {
     const changelogJsonPath = join(workspacePath, changelogJsonOutputPath);
     const result = createGithubRelease(
       {
         tag,
         changelogJsonPath,
         isDryRun,
+        ...(isLatestSuppressed === true && { isLatestSuppressed }),
         ...(isStdoutReserved !== undefined && { isStdoutReserved }),
         ...(sectionOrder !== undefined && { sectionOrder }),
       },

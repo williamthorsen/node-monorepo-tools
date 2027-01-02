@@ -44,6 +44,18 @@ export function resolveCommandTags(
   userConfig: ReleaseKitConfig | undefined,
   options: ResolveCommandTagsOptions = {},
 ): ResolvedTag[] {
+  return resolveCommandTagSets(tags, userConfig, options).selected;
+}
+
+/**
+ * Resolves the tags as `resolveCommandTags` does, returning them as `selected`, and also returns as `all` every
+ * resolved tag that the config does not exclude, whatever `--tags` selects, without reporting those exclusions again.
+ */
+export function resolveCommandTagSets(
+  tags: string[] | undefined,
+  userConfig: ReleaseKitConfig | undefined,
+  options: ResolveCommandTagsOptions = {},
+): { selected: ResolvedTag[]; all: ResolvedTag[] } {
   const { candidateTags } = options;
   if (candidateTags !== undefined && options.shouldPreviewUntaggedHead === true) {
     throw new Error('resolveCommandTags: candidateTags and shouldPreviewUntaggedHead cannot be combined');
@@ -100,15 +112,16 @@ export function resolveCommandTags(
           );
   }
 
-  // Validate --tags against resolved tag names (full tag name, not dir).
-  resolvedTags = selectRequestedTags(resolvedTags, tags);
+  const all = resolvedTags.filter((t) => t.kind !== 'package' || !excludedPaths.has(t.workspacePath));
 
-  return dropExcludedTags(
-    resolvedTags,
+  // Validate --tags against resolved tag names (full tag name, not dir).
+  const selected = dropExcludedTags(
+    selectRequestedTags(resolvedTags, tags),
     excludedPaths,
     userConfig?.releases === undefined ? 'legacy' : 'releases',
     candidateTags !== undefined,
   );
+  return { selected, all };
 }
 
 export interface ResolveCommandTagsOptions {
