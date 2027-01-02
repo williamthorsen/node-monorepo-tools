@@ -157,7 +157,7 @@ rdy run --sources
 
 - [Configuration](docs/configuration.md): `ReleaseKitConfig` fields, workspace overrides and legacy identities, version references, retired packages, tag prefixes, and version patterns
 - [Project releases](docs/project-releases.md): The `project` block, and how a project release interacts with `prepare`'s flags
-- [Releasing](docs/releasing.md): `init`, `update-templates`, `prepare`'s flags and release-notes previews, and the release workflow
+- [Releasing](docs/releasing.md): `init`, `update-templates`, `prepare`'s flags and release-notes previews, the release workflow, and backfilling GitHub Releases
 - [Publishing](docs/publishing.md): `publish`, the publishability filter, and `create-github-release`
 - [Changelogs](docs/changelogs.md): The `changelog.json` item schema, which commits appear in a changelog, and release-notes injection
 - [Editorial overrides](docs/editorial-overrides.md): Correcting generated changelog entries, and `overrides validate`
