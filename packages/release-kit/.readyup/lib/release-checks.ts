@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
+import { isError } from '@williamthorsen/toolbelt.errors';
 import type { CheckOutcome, RdyCheck } from 'readyup';
 
 import { describeProcessFailure } from '../../src/portable/describeProcessFailure.ts';
@@ -48,7 +49,7 @@ export function compareReleases(runCli: CliRunner): ReleaseComparison {
   try {
     stdout = runCli(['create-github-release', '--all-tags', '--dry-run', '--json']);
   } catch (error: unknown) {
-    return { ok: false, detail: `The comparison did not run: ${describeProcessFailure(error)}` };
+    return { ok: false, detail: `The comparison did not run: ${describeCliFailure(error)}` };
   }
 
   const document = parseDocument(stdout);
@@ -59,6 +60,17 @@ export function compareReleases(runCli: CliRunner): ReleaseComparison {
 }
 
 // region | Helpers
+
+/**
+ * Returns the CLI's own `release-kit: ` error line from a failed run's stderr, which config warnings may precede, or
+ * the process failure's description when stderr does not contain one.
+ */
+function describeCliFailure(error: unknown): string {
+  const stderr: unknown = isError(error) ? Reflect.get(error, 'stderr') : undefined;
+  const text = typeof stderr === 'string' ? stderr : Buffer.isBuffer(stderr) ? stderr.toString('utf8') : '';
+  const errorLine = text.split('\n').find((line) => line.startsWith('release-kit: '));
+  return errorLine ?? describeProcessFailure(error);
+}
 
 /** Reports the comparison's availability: a failure when it did not run. */
 function describeGate(comparison: ReleaseComparison): CheckOutcome {

@@ -77,6 +77,19 @@ describe(buildReleaseChecks, () => {
     expect(gate.fix).toContain('gh auth status');
   });
 
+  it('quotes the CLI error line rather than a config warning that precedes it', () => {
+    const gate = buildReleaseChecks(() => {
+      throw Object.assign(new Error('Command failed'), {
+        stderr: '  ⚠ The `legacy` field is deprecated\nrelease-kit: Failed to read the tags: HTTP 401\n',
+      });
+    });
+
+    expect(gate.check()).toStrictEqual({
+      ok: false,
+      detail: 'The comparison did not run: release-kit: Failed to read the tags: HTTP 401',
+    });
+  });
+
   it('fails the gate when the CLI does not print the JSON document', () => {
     const gate = buildReleaseChecks(() => 'not json');
 

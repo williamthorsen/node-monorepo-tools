@@ -995,13 +995,19 @@ function compareReleases(runCli) {
   try {
     stdout = runCli(["create-github-release", "--all-tags", "--dry-run", "--json"]);
   } catch (error) {
-    return { ok: false, detail: `The comparison did not run: ${describeProcessFailure(error)}` };
+    return { ok: false, detail: `The comparison did not run: ${describeCliFailure(error)}` };
   }
   const document = parseDocument(stdout);
   if (document === void 0) {
     return { ok: false, detail: "The comparison did not run: release-kit did not print the expected JSON document" };
   }
   return document;
+}
+function describeCliFailure(error) {
+  const stderr = isError(error) ? Reflect.get(error, "stderr") : void 0;
+  const text = typeof stderr === "string" ? stderr : Buffer.isBuffer(stderr) ? stderr.toString("utf8") : "";
+  const errorLine = text.split("\n").find((line) => line.startsWith("release-kit: "));
+  return errorLine ?? describeProcessFailure(error);
 }
 function describeGate(comparison) {
   if (!comparison.ok) {

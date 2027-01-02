@@ -156,7 +156,7 @@
           "path": "lib/config-checks.ts"
         },
         {
-          "hash": "d3754840",
+          "hash": "05828326",
           "kind": "module",
           "path": "lib/release-checks.ts"
         },
@@ -229,7 +229,7 @@
       "readyupVersion": "0.48.1",
       "source": "kits/default.ts",
       "sourceHash": "e8159d78",
-      "targetHash": "dde731d3"
+      "targetHash": "c7b2a4dd"
     },
     {
       "bundledDependencies": {
