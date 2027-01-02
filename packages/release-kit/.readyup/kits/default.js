@@ -955,6 +955,93 @@ function stripYamlQuotes(value) {
   return match?.[2] ?? value;
 }
 
+// .readyup/lib/release-checks.ts
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+var BACKFILL_COMMAND = "release-kit create-github-release --all-tags";
+function buildReleaseChecks(runCli = runInstalledCli) {
+  let comparison;
+  const getComparison = () => comparison ??= compareReleases(runCli);
+  return {
+    name: "GitHub Releases can be compared with release tags",
+    severity: "warn",
+    check: () => describeGate(getComparison()),
+    fix: "Run `gh auth status` to confirm that gh is signed in to GitHub, then run the check again",
+    checks: [
+      {
+        name: "Every release tag with changelog content has a GitHub Release",
+        severity: "warn",
+        check: () => describeMissingReleases(getComparison()),
+        fix: `Run \`${BACKFILL_COMMAND}\` to create the missing Releases`
+      }
+    ]
+  };
+}
+function compareReleases(runCli) {
+  let stdout;
+  try {
+    stdout = runCli(["create-github-release", "--all-tags", "--dry-run", "--json"]);
+  } catch (error) {
+    return { ok: false, detail: `The comparison did not run: ${describeCliFailure(error)}` };
+  }
+  const document = parseDocument(stdout);
+  if (document === void 0) {
+    return { ok: false, detail: "The comparison did not run: release-kit did not print the expected JSON document" };
+  }
+  return document;
+}
+function describeGate(comparison) {
+  if (!comparison.ok) {
+    return { ok: false, detail: comparison.detail };
+  }
+  return { ok: true, detail: "release-kit read the tags and Releases from GitHub" };
+}
+function describeCliFailure(error) {
+  if (!(error instanceof Error)) {
+    return String(error);
+  }
+  const stderr = Reflect.get(error, "stderr");
+  const text = typeof stderr === "string" ? stderr : Buffer.isBuffer(stderr) ? stderr.toString("utf8") : "";
+  const firstLine = text.trim().split("\n")[0];
+  return firstLine === void 0 || firstLine === "" ? error.message : firstLine;
+}
+function describeMissingReleases(comparison) {
+  if (!comparison.ok) {
+    return { ok: false, detail: comparison.detail };
+  }
+  const { created, skippedCount, alreadyReleasedCount } = comparison;
+  if (created.length > 0) {
+    return { ok: false, detail: `${created.length} tag(s) lack a GitHub Release: ${created.join(", ")}` };
+  }
+  const comparedCount = skippedCount + alreadyReleasedCount;
+  return comparedCount === 0 ? { ok: true, detail: "The repository does not have any release tags on GitHub" } : { ok: true, detail: `${comparedCount} release tag(s) compared` };
+}
+function isStringArray2(value) {
+  return Array.isArray(value) && value.every((item) => typeof item === "string");
+}
+function parseDocument(stdout) {
+  let parsed;
+  try {
+    parsed = JSON.parse(stdout);
+  } catch {
+    return void 0;
+  }
+  if (typeof parsed !== "object" || parsed === null) {
+    return void 0;
+  }
+  const created = Reflect.get(parsed, "created");
+  const skipped = Reflect.get(parsed, "skipped");
+  const alreadyReleased = Reflect.get(parsed, "alreadyReleased");
+  if (!isStringArray2(created) || !Array.isArray(skipped) || !isStringArray2(alreadyReleased)) {
+    return void 0;
+  }
+  return { ok: true, created, skippedCount: skipped.length, alreadyReleasedCount: alreadyReleased.length };
+}
+function runInstalledCli(args) {
+  const binPath = fileURLToPath(new URL("../../bin/release-kit.js", import.meta.url));
+  return execFileSync(process.execPath, [binPath, ...args], { encoding: "utf8", stdio: "pipe" });
+}
+
 // .readyup/lib/template-checks.ts
 function fileMatchesTemplate(filePath, expected) {
   const result = updateManagedFile(filePath, expected, { isDryRun: true });
@@ -1047,12 +1134,16 @@ var default_default = defineRdyKit({
         {
           name: "create-github-release.yaml matches template",
           severity: "warn",
-          skip: () => !fileExists(".github/workflows/create-github-release.yaml") && "no create-github-release workflow (GitHub Releases not adopted)",
+          skip: () => skipUnlessReleasesAdopted(),
           check: () => fileMatchesTemplate(
             ".github/workflows/create-github-release.yaml",
             renderExpectedCreateGithubReleaseWorkflow(detectRepoType())
           ),
           fix: "Run `release-kit update-templates` to regenerate create-github-release.yaml from the current template"
+        },
+        {
+          ...buildReleaseChecks(),
+          skip: () => skipUnlessReleasesAdopted()
         },
         {
           name: ".config/release-kit.config.ts exports a config",
@@ -1203,6 +1294,9 @@ function getMinVersion() {
 }
 function hasPublishablePackages() {
   return discoverWorkspaces3({ filter: (w) => w.isPackage }).length > 0;
+}
+function skipUnlessReleasesAdopted() {
+  return !fileExists(".github/workflows/create-github-release.yaml") && "no create-github-release workflow (GitHub Releases not adopted)";
 }
 export {
   default_default as default

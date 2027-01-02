@@ -44,6 +44,7 @@ import {
   releaseNotesInjectsIntoReadme,
   scopeLabelsHaveNoDescriptions,
 } from '../lib/config-checks.ts';
+import { buildReleaseChecks } from '../lib/release-checks.ts';
 import { fileMatchesTemplate } from '../lib/template-checks.ts';
 import { COMMON_PRESET_HASH, SYNC_LABELS_WORKFLOW_HASH } from '../lib/workflow-hashes.ts';
 
@@ -121,15 +122,17 @@ export default defineRdyKit({
         {
           name: 'create-github-release.yaml matches template',
           severity: 'warn',
-          skip: () =>
-            !fileExists('.github/workflows/create-github-release.yaml') &&
-            'no create-github-release workflow (GitHub Releases not adopted)',
+          skip: () => skipUnlessReleasesAdopted(),
           check: () =>
             fileMatchesTemplate(
               '.github/workflows/create-github-release.yaml',
               renderExpectedCreateGithubReleaseWorkflow(detectRepoType()),
             ),
           fix: 'Run `release-kit update-templates` to regenerate create-github-release.yaml from the current template',
+        },
+        {
+          ...buildReleaseChecks(),
+          skip: () => skipUnlessReleasesAdopted(),
         },
         {
           name: '.config/release-kit.config.ts exports a config',
@@ -289,6 +292,14 @@ function getMinVersion(): string {
 /** Checks whether the repo contains any publishable workspace. */
 function hasPublishablePackages(): boolean {
   return discoverWorkspaces({ filter: (w) => w.isPackage }).length > 0;
+}
+
+/** Skips a check of GitHub Releases in a repo that has not installed the create-github-release workflow. */
+function skipUnlessReleasesAdopted(): string | false {
+  return (
+    !fileExists('.github/workflows/create-github-release.yaml') &&
+    'no create-github-release workflow (GitHub Releases not adopted)'
+  );
 }
 
 // endregion | Helpers

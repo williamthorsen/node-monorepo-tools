@@ -32,6 +32,8 @@
             "publish.yaml matches template",
             "publish.yaml does not reference deprecated tag ref",
             "create-github-release.yaml matches template",
+            "GitHub Releases can be compared with release tags",
+            "Every release tag with changelog content has a GitHub Release",
             ".config/release-kit.config.ts exports a config",
             "releaseNotes config is consistent with changelogJson",
             ".config/release-kit.config.ts uses defineConfig",
@@ -139,7 +141,7 @@
           "path": "../../nmr-core/dist/esm/timer.js"
         },
         {
-          "hash": "53a14b51",
+          "hash": "e8159d78",
           "kind": "module",
           "path": "kits/default.ts"
         },
@@ -152,6 +154,11 @@
           "hash": "be2c2cb3",
           "kind": "module",
           "path": "lib/config-checks.ts"
+        },
+        {
+          "hash": "04780315",
+          "kind": "module",
+          "path": "lib/release-checks.ts"
         },
         {
           "hash": "70633d7f",
@@ -216,8 +223,8 @@
       "path": "kits/default.js",
       "readyupVersion": "0.48.1",
       "source": "kits/default.ts",
-      "sourceHash": "53a14b51",
-      "targetHash": "5c30f8ed"
+      "sourceHash": "e8159d78",
+      "targetHash": "91a506c7"
     },
     {
       "bundledDependencies": {
