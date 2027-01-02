@@ -8,7 +8,7 @@ import { formatWorkflowWarning } from '../portable/formatWorkflowWarning.ts';
 import { chainUserError, prefixUserError } from '../portable/user-error-chaining.ts';
 import { resolveCommandTags } from '../tags/resolveCommandTags.ts';
 import type { ResolvedTag } from '../tags/resolveReleaseTags.ts';
-import { type CreateReleaseSkipReason, createGithubReleases, type SkippedReleaseTag } from './createGithubRelease.ts';
+import { createGithubReleases, type CreateReleaseSkipReason, type SkippedReleaseTag } from './createGithubRelease.ts';
 
 export interface CreateGithubReleaseCommandOptions {
   configPath: string | undefined;

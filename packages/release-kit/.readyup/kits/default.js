@@ -958,10 +958,23 @@ function stripYamlQuotes(value) {
 // .readyup/lib/release-checks.ts
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+
+// src/portable/describeProcessFailure.ts
+function describeProcessFailure(error) {
+  const stderr = isError(error) ? Reflect.get(error, "stderr") : void 0;
+  const text = typeof stderr === "string" ? stderr : Buffer.isBuffer(stderr) ? stderr.toString("utf8") : "";
+  const [firstLine = ""] = text.trim().split("\n", 1);
+  return firstLine === "" ? describeError(error) : firstLine;
+}
+
+// .readyup/lib/release-checks.ts
 var BACKFILL_COMMAND = "release-kit create-github-release --all-tags";
 function buildReleaseChecks(runCli = runInstalledCli) {
   let comparison;
-  const getComparison = () => comparison ??= compareReleases(runCli);
+  function getComparison() {
+    comparison ??= compareReleases(runCli);
+    return comparison;
+  }
   return {
     name: "GitHub Releases can be compared with release tags",
     severity: "warn",
@@ -982,7 +995,7 @@ function compareReleases(runCli) {
   try {
     stdout = runCli(["create-github-release", "--all-tags", "--dry-run", "--json"]);
   } catch (error) {
-    return { ok: false, detail: `The comparison did not run: ${describeCliFailure(error)}` };
+    return { ok: false, detail: `The comparison did not run: ${describeProcessFailure(error)}` };
   }
   const document = parseDocument(stdout);
   if (document === void 0) {
@@ -996,15 +1009,6 @@ function describeGate(comparison) {
   }
   return { ok: true, detail: "release-kit read the tags and Releases from GitHub" };
 }
-function describeCliFailure(error) {
-  if (!(error instanceof Error)) {
-    return String(error);
-  }
-  const stderr = Reflect.get(error, "stderr");
-  const text = typeof stderr === "string" ? stderr : Buffer.isBuffer(stderr) ? stderr.toString("utf8") : "";
-  const firstLine = text.trim().split("\n")[0];
-  return firstLine === void 0 || firstLine === "" ? error.message : firstLine;
-}
 function describeMissingReleases(comparison) {
   if (!comparison.ok) {
     return { ok: false, detail: comparison.detail };
@@ -1014,7 +1018,10 @@ function describeMissingReleases(comparison) {
     return { ok: false, detail: `${created.length} tag(s) lack a GitHub Release: ${created.join(", ")}` };
   }
   const comparedCount = skippedCount + alreadyReleasedCount;
-  return comparedCount === 0 ? { ok: true, detail: "The repository does not have any release tags on GitHub" } : { ok: true, detail: `${comparedCount} release tag(s) compared` };
+  return {
+    ok: true,
+    detail: comparedCount === 0 ? "The repository does not have any release tags on GitHub" : `${comparedCount} release tag(s) compared`
+  };
 }
 function isStringArray2(value) {
   return Array.isArray(value) && value.every((item) => typeof item === "string");

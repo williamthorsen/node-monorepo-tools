@@ -3,6 +3,8 @@ import { fileURLToPath } from 'node:url';
 
 import type { CheckOutcome, RdyCheck } from 'readyup';
 
+import { describeProcessFailure } from '../../src/portable/describeProcessFailure.ts';
+
 /** What a run of `release-kit create-github-release --all-tags --dry-run --json` reported. */
 export type ReleaseComparison =
   { ok: true; created: string[]; skippedCount: number; alreadyReleasedCount: number } | { ok: false; detail: string };
@@ -19,7 +21,10 @@ export const BACKFILL_COMMAND = 'release-kit create-github-release --all-tags';
  */
 export function buildReleaseChecks(runCli: CliRunner = runInstalledCli): RdyCheck {
   let comparison: ReleaseComparison | undefined;
-  const getComparison = (): ReleaseComparison => (comparison ??= compareReleases(runCli));
+  function getComparison(): ReleaseComparison {
+    comparison ??= compareReleases(runCli);
+    return comparison;
+  }
 
   return {
     name: 'GitHub Releases can be compared with release tags',
@@ -43,7 +48,7 @@ export function compareReleases(runCli: CliRunner): ReleaseComparison {
   try {
     stdout = runCli(['create-github-release', '--all-tags', '--dry-run', '--json']);
   } catch (error: unknown) {
-    return { ok: false, detail: `The comparison did not run: ${describeCliFailure(error)}` };
+    return { ok: false, detail: `The comparison did not run: ${describeProcessFailure(error)}` };
   }
 
   const document = parseDocument(stdout);
@@ -63,17 +68,6 @@ function describeGate(comparison: ReleaseComparison): CheckOutcome {
   return { ok: true, detail: 'release-kit read the tags and Releases from GitHub' };
 }
 
-/** Returns the first line of the CLI's stderr from a failed run, or the error's message when it has none. */
-function describeCliFailure(error: unknown): string {
-  if (!(error instanceof Error)) {
-    return String(error);
-  }
-  const stderr: unknown = Reflect.get(error, 'stderr');
-  const text = typeof stderr === 'string' ? stderr : Buffer.isBuffer(stderr) ? stderr.toString('utf8') : '';
-  const firstLine = text.trim().split('\n')[0];
-  return firstLine === undefined || firstLine === '' ? error.message : firstLine;
-}
-
 /** Names each release tag that would get a Release, or states how many tags were compared. */
 function describeMissingReleases(comparison: ReleaseComparison): CheckOutcome {
   if (!comparison.ok) {
@@ -86,9 +80,13 @@ function describeMissingReleases(comparison: ReleaseComparison): CheckOutcome {
   }
 
   const comparedCount = skippedCount + alreadyReleasedCount;
-  return comparedCount === 0
-    ? { ok: true, detail: 'The repository does not have any release tags on GitHub' }
-    : { ok: true, detail: `${comparedCount} release tag(s) compared` };
+  return {
+    ok: true,
+    detail:
+      comparedCount === 0
+        ? 'The repository does not have any release tags on GitHub'
+        : `${comparedCount} release tag(s) compared`,
+  };
 }
 
 /** Reports whether every element of `value` is a string. */

@@ -2,6 +2,8 @@ import { execFileSync } from 'node:child_process';
 
 import { GIT_OUTPUT_LIMIT_BYTES } from '@williamthorsen/nmr-core';
 
+import { describeProcessFailure } from '../../portable/describeProcessFailure.ts';
+
 /** Returns the arguments of the `gh api` call that prints the name of every Release's tag, one per line. */
 export function buildReleaseTagListArgs(): string[] {
   return ['api', '--paginate', 'repos/{owner}/{repo}/releases', '--jq', '.[].tag_name'];
@@ -64,20 +66,9 @@ function readGhLines(args: string[]): string[] {
   try {
     output = execFileSync('gh', args, { encoding: 'utf8', maxBuffer: GIT_OUTPUT_LIMIT_BYTES, stdio: 'pipe' });
   } catch (error: unknown) {
-    throw new Error(`gh ${args.slice(0, 3).join(' ')} failed: ${describeGhFailure(error)}`, { cause: error });
+    throw new Error(`gh ${args.slice(0, 3).join(' ')} failed: ${describeProcessFailure(error)}`, { cause: error });
   }
   return output.split('\n').filter((line) => line !== '');
-}
-
-/** Returns the first line of gh's stderr from a failed `execFileSync`, or the error's message when it has none. */
-function describeGhFailure(error: unknown): string {
-  if (error instanceof Error) {
-    const stderr: unknown = Reflect.get(error, 'stderr');
-    const text = typeof stderr === 'string' ? stderr : Buffer.isBuffer(stderr) ? stderr.toString('utf8') : '';
-    const firstLine = text.trim().split('\n')[0];
-    return firstLine === undefined || firstLine === '' ? error.message : firstLine;
-  }
-  return String(error);
 }
 
 // endregion | Helpers

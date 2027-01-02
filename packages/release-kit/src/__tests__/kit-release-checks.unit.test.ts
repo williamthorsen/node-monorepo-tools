@@ -16,12 +16,12 @@ const GATE = 'GitHub Releases can be compared with release tags';
 const MISSING_RELEASES = 'Every release tag with changelog content has a GitHub Release';
 
 describe(buildReleaseChecks, () => {
-  it('runs the dry-run backfill as JSON', () => {
+  it('runs the dry-run backfill as JSON, once for both rows', async () => {
     const runCli = vi.fn<CliRunner>(() => printDocument({}));
 
     const gate = buildReleaseChecks(runCli);
-    gate.check();
-    getMissingReleasesCheck(gate).check();
+    await gate.check();
+    await getMissingReleasesCheck(gate).check();
 
     expect(runCli).toHaveBeenCalledExactlyOnceWith(['create-github-release', '--all-tags', '--dry-run', '--json']);
   });

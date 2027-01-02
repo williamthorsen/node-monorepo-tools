@@ -156,7 +156,7 @@
           "path": "lib/config-checks.ts"
         },
         {
-          "hash": "04780315",
+          "hash": "d3754840",
           "kind": "module",
           "path": "lib/release-checks.ts"
         },
@@ -214,6 +214,11 @@
           "path": "../src/init/templates.ts"
         },
         {
+          "hash": "06218a6a",
+          "kind": "module",
+          "path": "../src/portable/describeProcessFailure.ts"
+        },
+        {
           "hash": "2210df36",
           "kind": "module",
           "path": "../src/publish/packsPath.ts"
@@ -224,7 +229,7 @@
       "readyupVersion": "0.48.1",
       "source": "kits/default.ts",
       "sourceHash": "e8159d78",
-      "targetHash": "91a506c7"
+      "targetHash": "dde731d3"
     },
     {
       "bundledDependencies": {

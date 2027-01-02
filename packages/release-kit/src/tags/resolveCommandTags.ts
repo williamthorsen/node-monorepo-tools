@@ -83,20 +83,7 @@ export function resolveCommandTags(
   }
 
   // Resolve tags from HEAD or the candidates. The try block above sets exactly one of workspaces/singleWorkspace.
-  const tagSource = candidateTags === undefined ? {} : { tags: candidateTags };
-  let resolvedTags: ResolvedTag[];
-  if (workspaces !== undefined) {
-    resolvedTags = resolveReleaseTags({
-      workspaces,
-      directories,
-      ...(project !== undefined && { project }),
-      ...tagSource,
-    });
-  } else if (singleWorkspace !== undefined) {
-    resolvedTags = resolveReleaseTags({ singleWorkspace, ...tagSource });
-  } else {
-    throw new Error('resolveCommandTags: invariant violated; neither workspaces nor singleWorkspace was derived');
-  }
+  let resolvedTags = resolveTagsInMode({ workspaces, directories, project, singleWorkspace }, candidateTags);
 
   if (resolvedTags.length === 0 && candidateTags === undefined) {
     if (options.shouldPreviewUntaggedHead !== true) {
@@ -114,17 +101,7 @@ export function resolveCommandTags(
   }
 
   // Validate --tags against resolved tag names (full tag name, not dir).
-  if (tags !== undefined) {
-    const availableTagNames = resolvedTags.map((t) => t.tag);
-    for (const name of tags) {
-      if (availableTagNames.includes(name)) {
-        continue;
-      }
-
-      throw new UsageError(`Unknown tag "${name}" in --tags. Available: ${availableTagNames.join(', ')}`);
-    }
-    resolvedTags = resolvedTags.filter((t) => tags.includes(t.tag));
-  }
+  resolvedTags = selectRequestedTags(resolvedTags, tags);
 
   return dropExcludedTags(
     resolvedTags,
@@ -187,6 +164,47 @@ function readManifestVersion(workspacePath: string): string {
     throw new UserError(`Cannot preview ${workspacePath}: ${manifestPath} does not set a version.`);
   }
   return version;
+}
+
+/** Resolves the tags on HEAD, or `candidateTags`, against whichever of the monorepo and single-package modes is set. */
+function resolveTagsInMode(
+  mode: {
+    workspaces: WorkspaceConfig[] | undefined;
+    directories: DirectoryConfig[];
+    project: ResolvedProjectConfig | undefined;
+    singleWorkspace: WorkspaceConfig | undefined;
+  },
+  candidateTags: readonly string[] | undefined,
+): ResolvedTag[] {
+  const tagSource = candidateTags === undefined ? {} : { tags: candidateTags };
+  const { workspaces, directories, project, singleWorkspace } = mode;
+  if (workspaces !== undefined) {
+    return resolveReleaseTags({
+      workspaces,
+      directories,
+      ...(project !== undefined && { project }),
+      ...tagSource,
+    });
+  }
+  if (singleWorkspace !== undefined) {
+    return resolveReleaseTags({ singleWorkspace, ...tagSource });
+  }
+  throw new Error('resolveCommandTags: invariant violated; neither workspaces nor singleWorkspace was derived');
+}
+
+/** Returns the tags that `--tags` names, or every tag without it; throws a `UsageError` for a name not among them. */
+function selectRequestedTags(resolvedTags: ResolvedTag[], tags: string[] | undefined): ResolvedTag[] {
+  if (tags === undefined) {
+    return resolvedTags;
+  }
+
+  const availableTagNames = resolvedTags.map((t) => t.tag);
+  for (const name of tags) {
+    if (!availableTagNames.includes(name)) {
+      throw new UsageError(`Unknown tag "${name}" in --tags. Available: ${availableTagNames.join(', ')}`);
+    }
+  }
+  return resolvedTags.filter((t) => tags.includes(t.tag));
 }
 
 /**
