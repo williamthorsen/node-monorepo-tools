@@ -64,7 +64,7 @@ export function findCodeQualityCallerDefects(workflows: Workflow[]): string[] {
       if (typeof uses !== 'string' || !uses.startsWith(`${CODE_QUALITY_WORKFLOW}@`)) continue;
 
       const ref = uses.slice(CODE_QUALITY_WORKFLOW.length + 1);
-      const major = /^v(\d+)(?:\.\d+){0,2}$/.exec(ref)?.[1];
+      const major = /^(?:workflow\/code-quality-pnpm-)?v(\d+)(?:\.\d+){0,2}$/.exec(ref)?.[1];
       if (major === undefined) {
         defects.push(
           `${file} job ${jobName} pins the code-quality workflow at ${ref}, whose release cannot be determined`,
