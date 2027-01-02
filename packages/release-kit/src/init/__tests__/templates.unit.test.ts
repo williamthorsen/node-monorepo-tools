@@ -99,17 +99,27 @@ describe(renderPublishWorkflow, () => {
   );
 });
 
-describe.each([
-  ['publish', renderPublishWorkflow],
-  ['create-github-release', renderCreateGithubReleaseWorkflow],
-] as const)('the %s workflow', (_name, render) => {
+describe('the publish workflow', () => {
   it.each(['monorepo', 'single-package'] as const)(
     'accepts a dispatch and runs its job only at a tag (%s)',
     (repoType) => {
-      const workflow = render(repoType);
+      const workflow = renderPublishWorkflow(repoType);
 
       expect(workflow).toMatch(/^ {2}workflow_dispatch:$/m);
       expect(workflow).toContain("    if: github.ref_type == 'tag'\n");
+    },
+  );
+});
+
+describe('the create-github-release workflow', () => {
+  it.each(['monorepo', 'single-package'] as const)(
+    'accepts a dispatch at any ref and passes a tag only at a tag (%s)',
+    (repoType) => {
+      const workflow = renderCreateGithubReleaseWorkflow(repoType);
+
+      expect(workflow).toMatch(/^ {2}workflow_dispatch:$/m);
+      expect(workflow).not.toContain('    if: ');
+      expect(workflow).toContain("tag: ${{ github.ref_type == 'tag' && github.ref_name || '' }}");
     },
   );
 });
@@ -121,7 +131,6 @@ describe(renderCreateGithubReleaseWorkflow, () => {
     expect(workflow).toContain("    tags:\n      - '*-v[0-9]*.[0-9]*.[0-9]*'\n      - 'v[0-9]*.[0-9]*.[0-9]*'\n");
     expect(workflow).toContain('create-github-release.reusable.yaml@workflow/create-github-release-v1');
     expect(workflow).toContain('contents: write');
-    expect(workflow).toContain('tag: ${{ github.ref_name }}');
   });
 
   it('generates a single-package workflow with the v-prefixed tag pattern', () => {
@@ -131,7 +140,6 @@ describe(renderCreateGithubReleaseWorkflow, () => {
     expect(workflow).not.toContain("'*-v[0-9]*.[0-9]*.[0-9]*'");
     expect(workflow).toContain('create-github-release.reusable.yaml@workflow/create-github-release-v1');
     expect(workflow).toContain('contents: write');
-    expect(workflow).toContain('tag: ${{ github.ref_name }}');
   });
 
   it.each(['monorepo', 'single-package'] as const)(

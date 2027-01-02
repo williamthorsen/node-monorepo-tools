@@ -680,10 +680,9 @@ permissions:
 
 jobs:
   create-github-release:
-    if: github.ref_type == 'tag'
     uses: williamthorsen/node-monorepo-tools/.github/workflows/create-github-release.reusable.yaml@workflow/create-github-release-v1
     with:
-      tag: \${{ github.ref_name }}
+      tag: \${{ github.ref_type == 'tag' && github.ref_name || '' }}
 `;
 }
 function renderReleaseWorkflow(repoType) {

@@ -3,10 +3,14 @@ name: 'Reusable: Create GitHub Release'
 
 # Reusable GitHub Release creation workflow for projects using @williamthorsen/release-kit.
 #
-# Triggered by tag pushes (or any caller-defined event). Runs
-# `release-kit create-github-release --tags <tag>` through `pnpm exec`, so the
-# consumer must declare `@williamthorsen/release-kit` as a root dependency,
-# because `pnpm exec` resolves it from the repository root. Independent of
+# Triggered by tag pushes (or any caller-defined event). With a `tag` input,
+# checks out the tag and runs `release-kit create-github-release --tags <tag>`.
+# With an empty `tag`, checks out the caller's ref and runs
+# `release-kit create-github-release --all-tags`, which backfills the Release of
+# every release tag pushed to GitHub that lacks one, from that ref's
+# changelog.json. Both run through `pnpm exec`, so the consumer must declare
+# `@williamthorsen/release-kit` as a root dependency, because `pnpm exec`
+# resolves it from the repository root. Independent of
 # publishing: consumers that do not publish to npm can still use this workflow.
 # When a release's changelog does not have any all-audience content (e.g.,
 # tooling-only), the workflow succeeds with a warning annotation that names the
@@ -30,15 +34,16 @@ name: 'Reusable: Create GitHub Release'
 #     create-github-release:
 #       uses: williamthorsen/node-monorepo-tools/.github/workflows/create-github-release.reusable.yaml@workflow/create-github-release-v1
 #       with:
-#         tag: ${{ github.ref_name }}
+#         tag: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
 
 on:
   workflow_call:
     inputs:
       tag:
-        description: 'Full tag name to create the GitHub Release for (e.g., my-pkg-v1.2.3)'
-        required: true
+        description: 'Full tag name to create the GitHub Release for (e.g., my-pkg-v1.2.3); empty to backfill every release tag'
+        required: false
         type: string
+        default: ''
       node-version:
         description: 'Node.js version to install in place of the one that `.tool-versions` pins'
         required: false
@@ -85,4 +90,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ inputs.tag }}
-        run: pnpm exec release-kit create-github-release --tags "$TAG"
+        run: |
+          if [[ -n "$TAG" ]]; then
+            pnpm exec release-kit create-github-release --tags "$TAG"
+          else
+            pnpm exec release-kit create-github-release --all-tags
+          fi

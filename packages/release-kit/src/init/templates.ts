@@ -82,7 +82,8 @@ ${shouldGenerateProvenance ? '      provenance: true\n' : ''}      tags: \${{ gi
 
 /**
  * Renders the create-github-release.yaml GitHub Actions caller workflow. A monorepo's workflow triggers on workspace
- * tags and on the default `v` project tag.
+ * tags and on the default `v` project tag. A dispatch at a tag creates that tag's Release, and a dispatch at a branch
+ * backfills the Release of every release tag that lacks one.
  */
 export function renderCreateGithubReleaseWorkflow(repoType: RepoType): string {
   const tagPatterns =
@@ -102,10 +103,9 @@ permissions:
 
 jobs:
   create-github-release:
-    if: github.ref_type == 'tag'
     uses: williamthorsen/node-monorepo-tools/.github/workflows/create-github-release.reusable.yaml@workflow/create-github-release-v1
     with:
-      tag: \${{ github.ref_name }}
+      tag: \${{ github.ref_type == 'tag' && github.ref_name || '' }}
 `;
 }
 
