@@ -145,7 +145,7 @@ describe(renderRepoLabelsConfigScript, () => {
 
 /** Reads a dot-separated path out of the parsed caller workflow, yielding `undefined` if any segment is missing. */
 function readPath(path: string): unknown {
-  let node: unknown = parsedWorkflow;
+  let node = parsedWorkflow;
   for (const key of path.split('.')) {
     if (!isRecord(node)) return undefined;
     node = node[key];

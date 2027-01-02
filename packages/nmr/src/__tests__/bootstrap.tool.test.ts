@@ -251,13 +251,13 @@ function readNmrCoreWiring(): NmrCoreWiring {
     throw new Error(malformedMessage);
   }
 
-  const exportMap: unknown = parsedManifest['exports'];
+  const exportMap = parsedManifest['exports'];
   const scripts: unknown = parsedManifest['scripts'];
   if (!isRecord(exportMap) || !isRecord(scripts)) {
     throw new Error(malformedMessage);
   }
 
-  const rootEntry: unknown = exportMap['.'];
+  const rootEntry = exportMap['.'];
   const prepareScript: unknown = scripts['prepare'];
   if (!isStringRecord(rootEntry) || typeof prepareScript !== 'string') {
     throw new Error(malformedMessage);

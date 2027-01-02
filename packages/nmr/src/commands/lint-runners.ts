@@ -232,8 +232,8 @@ function readMatrixValues(job: unknown, key: string): unknown[] {
   const matrix = isRecord(strategy) ? strategy['matrix'] : undefined;
   if (!isRecord(matrix)) return [];
 
-  const values: unknown = matrix[key];
-  const include: unknown = matrix['include'];
+  const values = matrix[key];
+  const include = matrix['include'];
   const includeValues = Array.isArray(include)
     ? include.flatMap((entry: unknown) => (isRecord(entry) && entry[key] !== undefined ? [entry[key]] : []))
     : [];

@@ -11,7 +11,7 @@ export function composeHeader(entry: { emoji: string; label: string }): string {
 const DEV_ONLY_TIERS = new Set(['internal', 'process']);
 
 /** Default work types, ordered by canonical priority. */
-export const DEFAULT_WORK_TYPES: Record<string, WorkTypeConfig> = deriveDefaultWorkTypes();
+export const DEFAULT_WORK_TYPES = deriveDefaultWorkTypes();
 
 /** The breaking policy of each canonical work type, which decides whether a `!` on it is a policy violation. */
 export const DEFAULT_BREAKING_POLICIES: Record<string, BreakingPolicy> = Object.fromEntries(

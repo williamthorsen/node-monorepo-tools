@@ -47,7 +47,7 @@ function normalizeExtendsField(config: unknown): string[] {
   if (config === null || typeof config !== 'object' || !('extends' in config)) {
     return [];
   }
-  const extendsField: unknown = config.extends;
+  const extendsField = config.extends;
   if (typeof extendsField === 'string') {
     return [extendsField];
   }

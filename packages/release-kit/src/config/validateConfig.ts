@@ -301,7 +301,7 @@ function preprocessDeprecatedKeys(rawConfig: unknown): { cleanedInput: unknown; 
   }
 
   if (Array.isArray(cleanedInput['workspaces'])) {
-    cleanedInput['workspaces'] = cleanedInput['workspaces'].map((workspace: unknown, index: number): unknown => {
+    cleanedInput['workspaces'] = cleanedInput['workspaces'].map((workspace: unknown, index): unknown => {
       if (!isRecord(workspace)) return workspace;
       const workspaceCopy = { ...workspace };
       if (Object.hasOwn(workspaceCopy, 'tagPrefix')) {

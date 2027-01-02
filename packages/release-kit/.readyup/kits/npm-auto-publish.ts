@@ -323,7 +323,7 @@ function hasTokenReferences(): boolean {
     return false;
   }
 
-  const files = readdirSync(workflowDir).filter((f: string) => f.endsWith('.yaml') || f.endsWith('.yml'));
+  const files = readdirSync(workflowDir).filter((f) => f.endsWith('.yaml') || f.endsWith('.yml'));
 
   for (const file of files) {
     const content = readFileSync(path.join(workflowDir, file), 'utf8');

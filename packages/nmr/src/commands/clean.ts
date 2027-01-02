@@ -16,7 +16,6 @@ import { resolveBinStyles } from '../resolveBinStyles.ts';
 import { buildWorkspaceRegistry, resolveScript } from '../resolver.ts';
 import { runCommand } from '../runner.ts';
 import { renderChain } from '../steps.ts';
-import type { NmrConfig } from '../types.ts';
 import { findMonorepoRoot, getWorkspacePackageDirs } from '../workspace.ts';
 import { resolveBuildCachePath, resolveEmitDurationPath } from './build-output.ts';
 import { renderCleanOutcome, renderCleanProgress } from './clean-report.ts';
@@ -154,7 +153,7 @@ async function sweepWorkspace(
   workspacePackageDirs: string[],
   options: CleanOptions,
 ): Promise<CleanOutcome> {
-  const config: NmrConfig = await loadRootConfig(monorepoRoot);
+  const config = await loadRootConfig(monorepoRoot);
   // Build the registry once, because every package resolves the same one; only tier-3 resolution varies per package.
   const registry = buildWorkspaceRegistry(config);
 

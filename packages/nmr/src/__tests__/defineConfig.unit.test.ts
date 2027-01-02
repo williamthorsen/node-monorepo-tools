@@ -4,7 +4,7 @@ import path from 'node:path';
 import { isRecord } from '@williamthorsen/nmr-core';
 import { describe, expect, it } from 'vitest';
 
-import { type BuildConfig, type CheckCacheConfig, defineConfig, type NmrConfig } from '../defineConfig.ts';
+import { type BuildConfig, type CheckCacheConfig, defineConfig } from '../defineConfig.ts';
 
 /** The entry module's basename. The `./config` subpath's targets are this name with the built extensions. */
 const ENTRY_BASENAME = 'defineConfig';
@@ -63,7 +63,7 @@ describe(defineConfig, () => {
   it('is typed by the config types re-exported by the entry', () => {
     const build: BuildConfig = { extraIgnorePatterns: ['**/fixtures/**'] };
     const checkCache: CheckCacheConfig = { enabled: false };
-    const config: NmrConfig = defineConfig({ build, checkCache });
+    const config = defineConfig({ build, checkCache });
 
     expect(config.build).toBe(build);
     expect(config.checkCache).toBe(checkCache);
