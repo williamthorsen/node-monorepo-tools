@@ -62,12 +62,15 @@ describe(createGithubReleaseCommand, () => {
   beforeEach(() => {
     stdioCapture = captureStdio();
     applyCreateGithubReleaseCommandDefaults();
+    // Keep a run of the suite inside GitHub Actions from printing workflow annotations.
+    vi.stubEnv('GITHUB_ACTIONS', '');
   });
 
   afterEach(() => {
     stdioCapture[Symbol.dispose]();
     resetCreateGithubReleaseCommandMocks();
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
   });
 
   it('creates GitHub Releases for all tags on HEAD when --tags is omitted', async () => {
@@ -479,6 +482,41 @@ describe(createGithubReleaseCommand, () => {
       createGithubReleaseCommand(makeCreateGithubReleaseOptions({ styles: RICH_STYLES })),
     );
     expect(error.message).toBe('Failed to create GitHub Releases: gh release failed');
+  });
+
+  describe('workflow annotations', () => {
+    const SKIPPED_TAGS = [
+      { tag: 'core-v1.3.0', reason: 'missing-file', changelogJsonPath: 'packages/core/.meta/changelog.json' },
+      { tag: 'extra-v0.1.0', reason: 'unreadable-file', changelogJsonPath: 'packages/extra/.meta/changelog.json' },
+      { tag: 'a-v1.0.0', reason: 'no-entry', changelogJsonPath: 'packages/a/.meta/changelog.json' },
+      { tag: 'b-v1.0.0', reason: 'no-audience-content', changelogJsonPath: 'packages/b/.meta/changelog.json' },
+      { tag: 'c-v1.0.0', reason: 'empty-body', changelogJsonPath: 'packages/c/.meta/changelog.json' },
+    ];
+
+    it('prints a warning annotation for each tag that does not get a Release in GitHub Actions', async () => {
+      using silent = silenceConsole(['info', 'warn']);
+      vi.stubEnv('GITHUB_ACTIONS', 'true');
+      mockCreateGithubReleases.mockReturnValue({ createdTags: [], skippedTags: SKIPPED_TAGS });
+
+      await createGithubReleaseCommand(makeCreateGithubReleaseOptions({ styles: PLAIN_STYLES }));
+
+      expect(listConsoleLines(silent.info).filter((line) => line.startsWith('::'))).toStrictEqual([
+        '::warning title=No GitHub Release::core-v1.3.0: packages/core/.meta/changelog.json not found',
+        '::warning title=No GitHub Release::extra-v0.1.0: could not parse packages/extra/.meta/changelog.json',
+        '::warning title=No GitHub Release::a-v1.0.0: changelog.json does not have an entry for this release',
+        '::warning title=No GitHub Release::b-v1.0.0: changelog.json does not have any all-audience content for this release',
+        '::warning title=No GitHub Release::c-v1.0.0: the release notes for this release are empty',
+      ]);
+    });
+
+    it('does not print an annotation outside GitHub Actions', async () => {
+      using silent = silenceConsole(['info', 'warn']);
+      mockCreateGithubReleases.mockReturnValue({ createdTags: [], skippedTags: SKIPPED_TAGS });
+
+      await createGithubReleaseCommand(makeCreateGithubReleaseOptions({ styles: PLAIN_STYLES }));
+
+      expect(listConsoleLines(silent.info).filter((line) => line.startsWith('::'))).toStrictEqual([]);
+    });
   });
 
   describe('private workspaces', () => {
