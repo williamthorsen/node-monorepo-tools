@@ -96,9 +96,9 @@ export async function runTazeTrustStep(options: RunTazeTrustStepOptions): Promis
 // region | Helpers
 
 /**
- * Applies the upgrade's passes to the scratch copy at `scratchRoot`: copies the taze config, links the real root's
- * `node_modules` so that the config can import its dependencies, and runs each pass with `--write` from the copy's
- * counterpart of `configDir`. Throws when a pass fails.
+ * Applies the upgrade's passes to the scratch copy at `scratchRoot`: mirrors the taze config, links the real root's
+ * `node_modules` so that the copied resolution inputs can import their dependencies, and runs each pass with `--write`
+ * from the copy's counterpart of `configDir`. Throws when a pass fails.
  */
 async function applyPassesInScratch(
   root: string,
@@ -112,8 +112,12 @@ async function applyPassesInScratch(
     await fs.mkdir(scratchDir, { recursive: true });
     const entries = await fs.readdir(dir);
     for (const entry of entries) {
-      if (/^(?:taze\.config\.[cm]?[jt]s|\.tazerc(?:\.json)?)$/.test(entry)) {
-        await fs.copyFile(path.join(dir, entry), path.join(scratchDir, entry));
+      const source = path.join(dir, entry);
+      const target = path.join(scratchDir, entry);
+      if (/^taze\.config\.[cm]?[jt]s$/.test(entry)) {
+        await fs.writeFile(target, composeConfigStub(source));
+      } else if (/^\.tazerc(?:\.json)?$/.test(entry)) {
+        await fs.copyFile(source, target);
       }
     }
   }
@@ -123,6 +127,18 @@ async function applyPassesInScratch(
     const passArgs = [...stripScratchFlags(pass.args), '--cwd', scratchConfigDir, ...SCRATCH_PASS_FLAGS];
     await runScratchPass([...options.launchArgs(pass), ...passArgs]);
   }
+}
+
+/**
+ * Returns a config module that re-exports the taze config at `configPath`, so that jiti loads the real file and
+ * resolves its relative imports against the real tree. A CommonJS extension takes a `require`, which Node loads
+ * without first failing to load it as an ES module.
+ */
+function composeConfigStub(configPath: string): string {
+  const specifier = JSON.stringify(configPath);
+  return /\.c[jt]s$/.test(configPath)
+    ? `module.exports = require(${specifier});\n`
+    : `export { default } from ${specifier};\n`;
 }
 
 /** Links `target` at `link` when `target` exists. */
