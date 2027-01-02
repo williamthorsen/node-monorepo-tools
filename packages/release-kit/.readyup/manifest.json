@@ -202,7 +202,7 @@
           "path": "../src/init/scaffold.ts"
         },
         {
-          "hash": "307caae6",
+          "hash": "0cf07bed",
           "kind": "module",
           "path": "../src/init/templates.ts"
         },
@@ -217,7 +217,7 @@
       "readyupVersion": "0.48.1",
       "source": "kits/default.ts",
       "sourceHash": "53a14b51",
-      "targetHash": "02e0881e"
+      "targetHash": "5c30f8ed"
     },
     {
       "bundledDependencies": {

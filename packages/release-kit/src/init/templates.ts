@@ -80,9 +80,13 @@ ${shouldGenerateProvenance ? '      provenance: true\n' : ''}      tags: \${{ gi
 `;
 }
 
-/** Renders the create-github-release.yaml GitHub Actions caller workflow. */
+/**
+ * Renders the create-github-release.yaml GitHub Actions caller workflow. A monorepo's workflow triggers on workspace
+ * tags and on the default `v` project tag.
+ */
 export function renderCreateGithubReleaseWorkflow(repoType: RepoType): string {
-  const tagPattern = repoType === 'monorepo' ? "'*-v[0-9]*.[0-9]*.[0-9]*'" : "'v[0-9]*.[0-9]*.[0-9]*'";
+  const tagPatterns =
+    repoType === 'monorepo' ? "'*-v[0-9]*.[0-9]*.[0-9]*'\n      - 'v[0-9]*.[0-9]*.[0-9]*'" : "'v[0-9]*.[0-9]*.[0-9]*'";
 
   return `# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
 name: Create GitHub release
@@ -90,7 +94,7 @@ name: Create GitHub release
 on:
   push:
     tags:
-      - ${tagPattern}
+      - ${tagPatterns}
   workflow_dispatch:
 
 permissions:
