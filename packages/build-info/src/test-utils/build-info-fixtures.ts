@@ -9,6 +9,7 @@ export function buildFullBuildInfo(): BuildInfo {
     buildTime: '2026-10-08T06:29:41.123Z',
     host: 'vercel',
     environment: 'preview',
+    releaseTag: 'web-v0.7.0',
     commit: {
       sha: 'a59f2f8c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a',
       shortSha: 'a59f2f8',

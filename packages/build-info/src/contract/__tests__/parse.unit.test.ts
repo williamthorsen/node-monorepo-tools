@@ -70,6 +70,18 @@ describe(parseBuildInfo, () => {
     ]);
   });
 
+  it('places the release tag between the environment and the commit', () => {
+    const { commit, releaseTag, ...rest } = buildFullBuildInfo();
+
+    const keys = Object.keys(parseBuildInfo({ commit, ...rest, releaseTag }));
+
+    expect(keys.slice(keys.indexOf('environment'), keys.indexOf('environment') + 3)).toStrictEqual([
+      'environment',
+      'releaseTag',
+      'commit',
+    ]);
+  });
+
   it.each<[description: string, value: unknown, path: string]>([
     ['a value that is not an object', [], ''],
     ['a missing required field', omitKey(buildMinimalBuildInfo(), 'version'), 'version'],
@@ -86,6 +98,7 @@ describe(parseBuildInfo, () => {
     ['an empty version', { ...buildMinimalBuildInfo(), version: '' }, 'version'],
     ['an empty environment', { ...buildMinimalBuildInfo(), environment: '' }, 'environment'],
     ['a null optional field', { ...buildMinimalBuildInfo(), commit: null }, 'commit'],
+    ['a release tag that is not a string', { ...buildMinimalBuildInfo(), releaseTag: 7 }, 'releaseTag'],
     [
       'a wrong-typed optional field',
       { ...buildFullBuildInfo(), deployment: { pullRequest: '42' } },
