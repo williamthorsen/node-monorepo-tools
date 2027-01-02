@@ -10,6 +10,8 @@ export interface CreateGithubReleaseOptions {
   tag: string;
   changelogJsonPath: string;
   isDryRun: boolean;
+  /** Whether gh's own output goes to stderr, so that stdout keeps only the caller's output. */
+  isStdoutReserved?: boolean;
   /** Section titles in priority order. When omitted, entry order is preserved. */
   sectionOrder?: string[];
 }
@@ -21,8 +23,12 @@ export interface CreateGithubReleaseOptions {
 export type CreateReleaseSkipReason =
   'missing-file' | 'unreadable-file' | 'no-entry' | 'no-audience-content' | 'empty-body';
 
-/** Discriminated outcome of attempting to create a single GitHub Release. */
-export type CreateReleaseResult = { status: 'created' } | { status: 'skipped'; reason: CreateReleaseSkipReason };
+/**
+ * Discriminated outcome of attempting to create a single GitHub Release. Under a dry run, a created Release includes
+ * the `gh` arguments that would create it.
+ */
+export type CreateReleaseResult =
+  { status: 'created'; dryRunArgs?: string[] } | { status: 'skipped'; reason: CreateReleaseSkipReason };
 
 /**
  * Creates a GitHub Release for a tag through the `gh` CLI, with the all-audience notes of the tag's `changelog.json`
@@ -32,7 +38,7 @@ export type CreateReleaseResult = { status: 'created' } | { status: 'skipped'; r
  * content, or renders an empty body. Throws when `gh` fails, so that the caller does not exit 0 on a failed release.
  */
 export function createGithubRelease(options: CreateGithubReleaseOptions, gh: Gh): CreateReleaseResult {
-  const { tag, changelogJsonPath, isDryRun, sectionOrder } = options;
+  const { tag, changelogJsonPath, isDryRun, isStdoutReserved, sectionOrder } = options;
 
   const loaded = loadChangelogEntries(changelogJsonPath);
   if (loaded.status === 'missing') {
@@ -63,12 +69,11 @@ export function createGithubRelease(options: CreateGithubReleaseOptions, gh: Gh)
   }
 
   if (isDryRun) {
-    console.info(`[dry-run] Would run: gh ${buildReleaseCreateArgs(tag, body).join(' ')}`);
-    return { status: 'created' };
+    return { status: 'created', dryRunArgs: buildReleaseCreateArgs(tag, body) };
   }
 
   try {
-    gh.createRelease(tag, body);
+    gh.createRelease(tag, body, { isStdoutReserved: isStdoutReserved === true });
   } catch (error: unknown) {
     throw asUserError(error);
   }
@@ -79,6 +84,8 @@ export function createGithubRelease(options: CreateGithubReleaseOptions, gh: Gh)
 export interface CreateGithubReleasesOutcome {
   /** Tags for which a Release was created (or would be, under `--dry-run`). */
   createdTags: string[];
+  /** Under `--dry-run`, the `gh` arguments that would create each Release, in the order of `createdTags`. */
+  dryRunCommands: string[][];
   /** Tags that were skipped, each with the reason and the `changelog.json` path that was read for it. */
   skippedTags: SkippedReleaseTag[];
 }
@@ -95,10 +102,11 @@ export function createGithubReleases(
   tags: Array<{ tag: string; workspacePath: string }>,
   changelogJsonOutputPath: string,
   isDryRun: boolean,
-  options: { gh?: Gh; sectionOrder?: string[] | undefined } = {},
+  options: { gh?: Gh; isStdoutReserved?: boolean; sectionOrder?: string[] | undefined } = {},
 ): CreateGithubReleasesOutcome {
-  const { gh = realGh, sectionOrder } = options;
+  const { gh = realGh, isStdoutReserved, sectionOrder } = options;
   const createdTags: string[] = [];
+  const dryRunCommands: string[][] = [];
   const skippedTags: SkippedReleaseTag[] = [];
   for (const { tag, workspacePath } of tags) {
     const changelogJsonPath = join(workspacePath, changelogJsonOutputPath);
@@ -107,15 +115,19 @@ export function createGithubReleases(
         tag,
         changelogJsonPath,
         isDryRun,
+        ...(isStdoutReserved !== undefined && { isStdoutReserved }),
         ...(sectionOrder !== undefined && { sectionOrder }),
       },
       gh,
     );
     if (result.status === 'created') {
       createdTags.push(tag);
+      if (result.dryRunArgs !== undefined) {
+        dryRunCommands.push(result.dryRunArgs);
+      }
     } else {
       skippedTags.push({ tag, reason: result.reason, changelogJsonPath });
     }
   }
-  return { createdTags, skippedTags };
+  return { createdTags, dryRunCommands, skippedTags };
 }

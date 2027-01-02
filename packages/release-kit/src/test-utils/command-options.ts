@@ -18,7 +18,15 @@ export function makeCommitOptions(overrides: Partial<CommitCommandOptions> = {})
 export function makeCreateGithubReleaseOptions(
   overrides: Partial<CreateGithubReleaseCommandOptions> = {},
 ): CreateGithubReleaseCommandOptions {
-  return { configPath: undefined, isDryRun: false, tags: undefined, styles: DEFAULT_STYLES, ...overrides };
+  return {
+    configPath: undefined,
+    isAllTags: false,
+    isDryRun: false,
+    isJson: false,
+    tags: undefined,
+    styles: DEFAULT_STYLES,
+    ...overrides,
+  };
 }
 
 /** Builds `prepare` options as a bare invocation parses them, with the given fields replaced. */

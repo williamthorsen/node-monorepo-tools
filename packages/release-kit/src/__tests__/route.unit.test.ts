@@ -161,7 +161,19 @@ describe(routeCommand, () => {
       [
         ['create-github-release', '--tags=core-v1.0.0'],
         createGithubReleaseCommand,
-        { configPath: undefined, isDryRun: false, tags: ['core-v1.0.0'], styles: STYLES },
+        {
+          configPath: undefined,
+          isAllTags: false,
+          isDryRun: false,
+          isJson: false,
+          tags: ['core-v1.0.0'],
+          styles: STYLES,
+        },
+      ],
+      [
+        ['create-github-release', '--all-tags', '--dry-run', '--json'],
+        createGithubReleaseCommand,
+        { configPath: undefined, isAllTags: true, isDryRun: true, isJson: true, tags: undefined, styles: STYLES },
       ],
       [
         ['init', '--with-config', '--force', '--dry-run'],

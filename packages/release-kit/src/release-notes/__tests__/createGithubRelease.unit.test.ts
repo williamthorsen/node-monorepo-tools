@@ -93,9 +93,8 @@ describe(createGithubRelease, () => {
     expect(silencedConsole.warn).not.toHaveBeenCalled();
   });
 
-  it('logs the command in dry-run mode without executing', ({ tree }) => {
+  it('returns the gh arguments in dry-run mode without executing them', ({ tree }) => {
     const changelogJsonPath = tree.writeJson('changelog.json', sampleEntries);
-    using silencedConsole = silenceConsole(['info']);
 
     const result = createGithubRelease(
       {
@@ -105,9 +104,11 @@ describe(createGithubRelease, () => {
       },
       gh,
     );
-    expect(result).toStrictEqual({ status: 'created' });
+    expect(result).toStrictEqual({
+      status: 'created',
+      dryRunArgs: ['release', 'create', 'v1.0.0', '--title', 'v1.0.0', '--notes', expect.any(String)],
+    });
     expect(gh.createRelease).not.toHaveBeenCalled();
-    expect(silencedConsole.info).toHaveBeenCalledWith(expect.stringContaining('[dry-run]'));
   });
 
   it('calls gh CLI with correct arguments', ({ tree }) => {
@@ -122,7 +123,7 @@ describe(createGithubRelease, () => {
       gh,
     );
 
-    expect(gh.createRelease).toHaveBeenCalledExactlyOnceWith('v1.0.0', expect.any(String));
+    expect(gh.createRelease).toHaveBeenCalledExactlyOnceWith('v1.0.0', expect.any(String), { isStdoutReserved: false });
   });
 
   it('passes only all-audience sections in the release notes', ({ tree }) => {
@@ -224,11 +225,11 @@ describe(createGithubRelease, () => {
     expect(gh.createRelease).toHaveBeenCalledExactlyOnceWith(
       'release-kit-v1.0.0',
       expect.stringContaining('Add widget'),
+      { isStdoutReserved: false },
     );
   });
 
   it('forwards sectionOrder to renderReleaseNotesSingle when provided', ({ tree }) => {
-    using _silencedConsole = silenceConsole(['info']);
     const changelogJsonPath = tree.writeJson('changelog.json', sampleEntries);
 
     createGithubRelease(
@@ -248,7 +249,6 @@ describe(createGithubRelease, () => {
   });
 
   it('omits sectionOrder from render options when not provided', ({ tree }) => {
-    using _silencedConsole = silenceConsole(['info']);
     const changelogJsonPath = tree.writeJson('changelog.json', sampleEntries);
 
     createGithubRelease(
@@ -281,6 +281,7 @@ describe(createGithubReleases, () => {
 
     expect(outcome).toStrictEqual({
       createdTags: [],
+      dryRunCommands: [],
       skippedTags: [
         {
           tag: 'missing-v1.0.0',

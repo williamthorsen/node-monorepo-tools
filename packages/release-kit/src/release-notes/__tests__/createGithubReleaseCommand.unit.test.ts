@@ -312,6 +312,7 @@ describe(createGithubReleaseCommand, () => {
     ]);
     mockCreateGithubReleases.mockReturnValue({
       createdTags: [],
+      dryRunCommands: [],
       skippedTags: [
         { tag: 'core-v1.3.0', reason: 'no-entry' },
         { tag: 'extra-v0.1.0', reason: 'no-entry' },
@@ -338,6 +339,7 @@ describe(createGithubReleaseCommand, () => {
     ]);
     mockCreateGithubReleases.mockReturnValue({
       createdTags: [],
+      dryRunCommands: [],
       skippedTags: [
         { tag: 'core-v1.3.0', reason: 'missing-file', changelogJsonPath: 'packages/core/.meta/changelog.json' },
         { tag: 'extra-v0.1.0', reason: 'unreadable-file', changelogJsonPath: 'packages/extra/.meta/changelog.json' },
@@ -364,6 +366,7 @@ describe(createGithubReleaseCommand, () => {
     ]);
     mockCreateGithubReleases.mockReturnValue({
       createdTags: [],
+      dryRunCommands: [],
       skippedTags: [
         { tag: 'core-v1.3.0', reason: 'missing-file', changelogJsonPath: 'packages/core/.meta/changelog.json' },
       ],
@@ -383,6 +386,7 @@ describe(createGithubReleaseCommand, () => {
     ]);
     mockCreateGithubReleases.mockReturnValue({
       createdTags: [],
+      dryRunCommands: [],
       skippedTags: [{ tag: 'core-v1.3.0', reason: 'no-audience-content' }],
     });
 
@@ -402,6 +406,7 @@ describe(createGithubReleaseCommand, () => {
     ]);
     mockCreateGithubReleases.mockReturnValue({
       createdTags: [],
+      dryRunCommands: [],
       skippedTags: [{ tag: 'core-v1.3.0', reason: 'empty-body' }],
     });
 
@@ -423,6 +428,7 @@ describe(createGithubReleaseCommand, () => {
     ]);
     mockCreateGithubReleases.mockReturnValue({
       createdTags: ['core-v1.3.0'],
+      dryRunCommands: [],
       skippedTags: [{ tag: 'extra-v0.1.0', reason: 'no-entry' }],
     });
 
@@ -441,6 +447,7 @@ describe(createGithubReleaseCommand, () => {
     // When the user did not single out tags, an all-skipped outcome is informational, not a failure.
     mockCreateGithubReleases.mockReturnValue({
       createdTags: [],
+      dryRunCommands: [],
       skippedTags: [{ tag: 'v1.0.0', reason: 'no-audience-content' }],
     });
 
@@ -460,6 +467,7 @@ describe(createGithubReleaseCommand, () => {
     ]);
     mockCreateGithubReleases.mockReturnValue({
       createdTags: ['core-v1.3.0'],
+      dryRunCommands: [],
       skippedTags: [{ tag: 'extra-v0.1.0', reason: 'no-audience-content' }],
     });
 
