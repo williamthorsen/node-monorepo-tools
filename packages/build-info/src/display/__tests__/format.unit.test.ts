@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { buildFullBuildInfo, buildMinimalBuildInfo } from '../../test-utils/build-info-fixtures.ts';
-import { formatBuildLabel, getBuildLabelParts, getCommitUrl } from '../format.ts';
+import { formatBuildLabel, getBuildLabelParts, getCommitUrl, getReleaseUrl } from '../format.ts';
 
 describe(formatBuildLabel, () => {
   it('formats the version, short SHA, and build time truncated to the minute', () => {
@@ -87,5 +87,37 @@ describe(getCommitUrl, () => {
     const { commit: _commit, ...info } = buildFullBuildInfo();
 
     expect(getCommitUrl(info)).toBeUndefined();
+  });
+});
+
+describe(getReleaseUrl, () => {
+  it('returns the release URL of the tag on GitHub', () => {
+    expect(getReleaseUrl(buildFullBuildInfo())).toBe('https://github.com/acme/web/releases/tag/web-v0.7.0');
+  });
+
+  it('ignores a trailing slash on the repository URL', () => {
+    const info = buildFullBuildInfo();
+    const repository = { provider: 'github', owner: 'acme', name: 'web', url: 'https://github.com/acme/web/' };
+
+    expect(getReleaseUrl({ ...info, repository })).toBe('https://github.com/acme/web/releases/tag/web-v0.7.0');
+  });
+
+  it('returns undefined for a provider other than GitHub', () => {
+    const info = buildFullBuildInfo();
+    const repository = { provider: 'gitlab', owner: 'acme', name: 'web', url: 'https://gitlab.com/acme/web' };
+
+    expect(getReleaseUrl({ ...info, repository })).toBeUndefined();
+  });
+
+  it('returns undefined without a repository', () => {
+    const { repository: _repository, ...info } = buildFullBuildInfo();
+
+    expect(getReleaseUrl(info)).toBeUndefined();
+  });
+
+  it('returns undefined without a release tag', () => {
+    const { releaseTag: _releaseTag, ...info } = buildFullBuildInfo();
+
+    expect(getReleaseUrl(info)).toBeUndefined();
   });
 });
