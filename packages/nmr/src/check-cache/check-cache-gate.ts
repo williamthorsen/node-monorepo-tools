@@ -24,16 +24,10 @@ import {
   writeDebugNote,
 } from './check-cache.ts';
 import { type BuildOutputState, findStaleBuildOutput, readBuildOutputState } from './check-cache-build-output.ts';
-import {
-  certifyRetention,
-  type CheckCacheEntry,
-  readCheckCacheEntry,
-  readTranscript,
-  type ReplayLine,
-} from './check-cache-entries.ts';
+import { certifyRetention, type CheckCacheEntry, readCheckCacheEntry, type ReplayLine } from './check-cache-entries.ts';
 import { computeCacheKey, computeRetentionKey } from './check-cache-key.ts';
 import { recordPass } from './check-cache-record.ts';
-import { isReportingPasses, writePassManifestEntry } from './pass-manifest.ts';
+import { reportRecalledPass } from './pass-manifest.ts';
 import { type Gate, recordDelegatedPass } from './recordDelegatedPass.ts';
 
 /**
@@ -373,8 +367,8 @@ async function recallPass(plan: RunPlan, gate: Gate): Promise<GatedResult | unde
     await certifyRetention({ anchorDir, command, entry, env, monorepoRoot, runId: plan.runId, stderr });
   }
   // A pass that a host earned is not this run's work, so the run does not report it to the machine that delegated it.
-  if (entry.host === undefined && isReportingPasses(env)) {
-    await writePassManifestEntry({
+  if (entry.host === undefined) {
+    await reportRecalledPass({
       anchorDir,
       command,
       commandString: plan.commandString,
@@ -383,7 +377,6 @@ async function recallPass(plan: RunPlan, gate: Gate): Promise<GatedResult | unde
       monorepoRoot,
       replay: recall.replay,
       stderr,
-      transcript: await readTranscript({ anchorDir, command, monorepoRoot }),
       treeHash: gate.snapshot.treeId,
     });
   }

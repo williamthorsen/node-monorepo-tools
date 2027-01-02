@@ -11,7 +11,7 @@ import { MAX_EXCERPT_BYTES } from '../helpers/deriveExcerpt.ts';
 import { MAX_TRANSCRIPT_BYTES } from '../helpers/transcript.ts';
 import type { CheckCacheConfig } from '../types.ts';
 import { isCacheableCommand, PASS_MANIFEST_DIR_ENV_VAR, writeDebugNote } from './check-cache.ts';
-import { isReplayLine, type ReplayLine } from './check-cache-entries.ts';
+import { isReplayLine, readTranscript, type ReplayLine } from './check-cache-entries.ts';
 
 /**
  * One pass that an nmr process on a host recorded or recalled during a delegated run, as the host session returns it
@@ -40,11 +40,17 @@ export function formatManifestScope(monorepoRoot: string, anchorDir: string): st
   return scope === '' ? '.' : scope.split(path.sep).join('/');
 }
 
-/** Reports whether this process runs under a host session that collects the passes that it records or recalls. */
-export function isReportingPasses(env: NodeJS.ProcessEnv): boolean {
-  const manifestDir = env[PASS_MANIFEST_DIR_ENV_VAR];
+/**
+ * Reports a pass that this process recalled, with the transcript that the pass stored, into the directory that
+ * `NMR_PASS_MANIFEST_DIR` names. Reads the transcript only when the variable is set.
+ */
+export async function reportRecalledPass(options: Omit<PassManifestEntryOptions, 'transcript'>): Promise<void> {
+  if (!isReportingPasses(options.env)) {
+    return;
+  }
 
-  return manifestDir !== undefined && manifestDir !== '';
+  const { anchorDir, command, monorepoRoot } = options;
+  await writePassManifestEntry({ ...options, transcript: await readTranscript({ anchorDir, command, monorepoRoot }) });
 }
 
 /**
@@ -87,18 +93,7 @@ export function validatePassManifest(options: {
  *
  * A manifest that cannot be written is not worth failing a green run over: the failure goes to the debug note.
  */
-export async function writePassManifestEntry(options: {
-  anchorDir: string;
-  command: string;
-  commandString: string;
-  durationMs: number;
-  env: NodeJS.ProcessEnv;
-  monorepoRoot: string;
-  replay: ReplayLine[] | undefined;
-  stderr: Writable;
-  transcript: string | undefined;
-  treeHash: string;
-}): Promise<void> {
+export async function writePassManifestEntry(options: PassManifestEntryOptions): Promise<void> {
   const { command, env, stderr } = options;
   const manifestDir = env[PASS_MANIFEST_DIR_ENV_VAR];
   if (manifestDir === undefined || manifestDir === '') {
@@ -128,6 +123,20 @@ export async function writePassManifestEntry(options: {
 
 /** Bounds a manifest well above the passes that any run reports. */
 const MAX_MANIFEST_ENTRIES = 1000;
+
+/** What a process reports of one pass: its scope, its command, and what the entry states about the pass. */
+interface PassManifestEntryOptions {
+  anchorDir: string;
+  command: string;
+  commandString: string;
+  durationMs: number;
+  env: NodeJS.ProcessEnv;
+  monorepoRoot: string;
+  replay: ReplayLine[] | undefined;
+  stderr: Writable;
+  transcript: string | undefined;
+  treeHash: string;
+}
 
 /** Returns why a manifest entry may not be recorded, or `undefined` when it may. */
 function findRejection(
@@ -181,6 +190,13 @@ function isRelativeScope(scope: string): boolean {
   }
 
   return !path.posix.isAbsolute(scope) && scope.split('/').every((segment) => !['', '.', '..'].includes(segment));
+}
+
+/** Reports whether this process runs under a host session that collects the passes that it records or recalls. */
+function isReportingPasses(env: NodeJS.ProcessEnv): boolean {
+  const manifestDir = env[PASS_MANIFEST_DIR_ENV_VAR];
+
+  return manifestDir !== undefined && manifestDir !== '';
 }
 
 // endregion | Helpers

@@ -8,26 +8,11 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { MAX_EXCERPT_BYTES } from '../../helpers/deriveExcerpt.ts';
 import { MAX_TRANSCRIPT_BYTES } from '../../helpers/transcript.ts';
 import { DEBUG_ENV_VAR, PASS_MANIFEST_DIR_ENV_VAR } from '../check-cache.ts';
-import {
-  isReportingPasses,
-  type PassManifestEntry,
-  validatePassManifest,
-  writePassManifestEntry,
-} from '../pass-manifest.ts';
+import { type PassManifestEntry, validatePassManifest, writePassManifestEntry } from '../pass-manifest.ts';
 
 const ROOT = '/repo';
 
 const TREE_ID = 'tree-id';
-
-describe(isReportingPasses, () => {
-  it.each([
-    ['set', { [PASS_MANIFEST_DIR_ENV_VAR]: '/manifest' }, true],
-    ['empty', { [PASS_MANIFEST_DIR_ENV_VAR]: '' }, false],
-    ['unset', {}, false],
-  ])('reports whether the manifest directory is named when the variable is %s', (_label, env, expected) => {
-    expect(isReportingPasses(env)).toBe(expected);
-  });
-});
 
 describe(validatePassManifest, () => {
   it('keeps a valid entry at the root and at a workspace package', () => {
