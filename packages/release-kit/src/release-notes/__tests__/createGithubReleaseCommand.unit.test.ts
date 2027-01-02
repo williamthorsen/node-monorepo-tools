@@ -62,12 +62,15 @@ describe(createGithubReleaseCommand, () => {
   beforeEach(() => {
     stdioCapture = captureStdio();
     applyCreateGithubReleaseCommandDefaults();
+    // Keep a run of the suite inside GitHub Actions from printing workflow annotations.
+    vi.stubEnv('GITHUB_ACTIONS', '');
   });
 
   afterEach(() => {
     stdioCapture[Symbol.dispose]();
     resetCreateGithubReleaseCommandMocks();
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
   });
 
   it('creates GitHub Releases for all tags on HEAD when --tags is omitted', async () => {
@@ -146,7 +149,7 @@ describe(createGithubReleaseCommand, () => {
     );
   });
 
-  it('exits with code 1 for a named config that fails to load before an all-private tag set returns', async () => {
+  it('exits with code 1 for a named config that fails to load before creating any Release', async () => {
     mockResolveReleaseTags.mockReturnValue([
       { tag: 'v1.0.0', kind: 'package', dir: '.', workspacePath: '.', isPublishable: false },
     ]);
@@ -165,7 +168,7 @@ describe(createGithubReleaseCommand, () => {
     expect(mockCreateGithubReleases).not.toHaveBeenCalled();
   });
 
-  it('exits with code 1 for a default config that fails to load before an all-private tag set returns', async () => {
+  it('exits with code 1 for a default config that fails to load before creating any Release', async () => {
     mockResolveReleaseTags.mockReturnValue([
       { tag: 'v1.0.0', kind: 'package', dir: '.', workspacePath: '.', isPublishable: false },
     ]);
@@ -179,7 +182,7 @@ describe(createGithubReleaseCommand, () => {
     expect(mockCreateGithubReleases).not.toHaveBeenCalled();
   });
 
-  it('exits with code 1 for an invalid default config before an all-private tag set returns', async () => {
+  it('exits with code 1 for an invalid default config before creating any Release', async () => {
     mockResolveReleaseTags.mockReturnValue([
       { tag: 'v1.0.0', kind: 'package', dir: '.', workspacePath: '.', isPublishable: false },
     ]);
@@ -481,54 +484,42 @@ describe(createGithubReleaseCommand, () => {
     expect(error.message).toBe('Failed to create GitHub Releases: gh release failed');
   });
 
-  describe('publishability filter', () => {
-    it('skips a private workspace with a warning and does not create a Release', async () => {
+  describe('private workspaces', () => {
+    it('creates a Release for the tag of a private workspace without a warning', async () => {
       using silent = silenceConsole(['warn']);
+      const privateTag = {
+        tag: 'basic-v1.0.0',
+        kind: 'package',
+        dir: 'basic',
+        workspacePath: 'packages/basic',
+        isPublishable: false,
+      };
       mockDiscoverWorkspaces.mockReturnValue(makeResolvedPackages(['packages/basic']));
-      mockResolveReleaseTags.mockReturnValue([
-        { tag: 'basic-v1.0.0', kind: 'package', dir: 'basic', workspacePath: 'packages/basic', isPublishable: false },
-      ]);
+      mockResolveReleaseTags.mockReturnValue([privateTag]);
 
       await createGithubReleaseCommand(makeCreateGithubReleaseOptions({ styles: RICH_STYLES }));
 
-      expect(listConsoleLines(silent.warn)).toContain(
-        'Skipping basic-v1.0.0 (packages/basic): package.json#private is true.',
-      );
-      expect(mockCreateGithubReleases).not.toHaveBeenCalled();
+      expect(silent.warn).not.toHaveBeenCalled();
+      expect(mockCreateGithubReleases).toHaveBeenCalledWith([privateTag], '.meta/changelog.json', false, {
+        sectionOrder: ['Bug fixes', 'Features'],
+      });
     });
 
-    it('no-ops without deriving release-notes settings when every tag is private', async () => {
-      using _silencedConsole = silenceConsole(['warn']);
-      mockDiscoverWorkspaces.mockReturnValue(makeResolvedPackages(['packages/basic']));
-      mockResolveReleaseTags.mockReturnValue([
-        { tag: 'basic-v1.0.0', kind: 'package', dir: 'basic', workspacePath: 'packages/basic', isPublishable: false },
-      ]);
-
-      await createGithubReleaseCommand(makeCreateGithubReleaseOptions({ styles: RICH_STYLES }));
-
-      expect(mockDeriveReleaseNotesConfig).not.toHaveBeenCalled();
-      expect(stdioCapture.stderr).toBe('');
-    });
-
-    it('creates Releases for publishable tags and warns about and skips the private one in a mixed set', async () => {
+    it('creates a Release for every tag in a mixed set of public and private workspaces', async () => {
       using silent = silenceConsole(['warn']);
-      mockDiscoverWorkspaces.mockReturnValue(makeResolvedPackages(['packages/core', 'packages/basic']));
-      mockResolveReleaseTags.mockReturnValue([
+      const tags = [
         { tag: 'core-v1.3.0', kind: 'package', dir: 'core', workspacePath: 'packages/core', isPublishable: true },
         { tag: 'basic-v1.0.0', kind: 'package', dir: 'basic', workspacePath: 'packages/basic', isPublishable: false },
-      ]);
+      ];
+      mockDiscoverWorkspaces.mockReturnValue(makeResolvedPackages(['packages/core', 'packages/basic']));
+      mockResolveReleaseTags.mockReturnValue(tags);
 
       await createGithubReleaseCommand(makeCreateGithubReleaseOptions({ styles: RICH_STYLES }));
 
-      expect(listConsoleLines(silent.warn)).toContain(
-        'Skipping basic-v1.0.0 (packages/basic): package.json#private is true.',
-      );
-      expect(mockCreateGithubReleases).toHaveBeenCalledWith(
-        [{ tag: 'core-v1.3.0', kind: 'package', dir: 'core', workspacePath: 'packages/core', isPublishable: true }],
-        '.meta/changelog.json',
-        false,
-        { sectionOrder: ['Bug fixes', 'Features'] },
-      );
+      expect(silent.warn).not.toHaveBeenCalled();
+      expect(mockCreateGithubReleases).toHaveBeenCalledWith(tags, '.meta/changelog.json', false, {
+        sectionOrder: ['Bug fixes', 'Features'],
+      });
     });
   });
 
@@ -549,21 +540,23 @@ describe(createGithubReleaseCommand, () => {
       });
     });
 
-    it('creates a Release for the project tag and still skips a private workspace tag', async () => {
+    it('creates a Release for the project tag and for a private workspace tag', async () => {
       using silent = silenceConsole(['warn']);
+      const privateTag = {
+        tag: 'basic-v1.0.0',
+        kind: 'package',
+        dir: 'basic',
+        workspacePath: 'packages/basic',
+        isPublishable: false,
+      };
       mockDiscoverWorkspaces.mockReturnValue(makeResolvedPackages(['packages/basic']));
-      mockResolveReleaseTags.mockReturnValue([
-        { tag: 'basic-v1.0.0', kind: 'package', dir: 'basic', workspacePath: 'packages/basic', isPublishable: false },
-        PROJECT_TAG,
-      ]);
+      mockResolveReleaseTags.mockReturnValue([privateTag, PROJECT_TAG]);
       mockLoadConfig.mockResolvedValue({ project: {} });
 
       await createGithubReleaseCommand(makeCreateGithubReleaseOptions({ styles: RICH_STYLES }));
 
-      expect(listConsoleLines(silent.warn)).toStrictEqual([
-        'Skipping basic-v1.0.0 (packages/basic): package.json#private is true.',
-      ]);
-      expect(mockCreateGithubReleases).toHaveBeenCalledWith([PROJECT_TAG], '.meta/changelog.json', false, {
+      expect(silent.warn).not.toHaveBeenCalled();
+      expect(mockCreateGithubReleases).toHaveBeenCalledWith([privateTag, PROJECT_TAG], '.meta/changelog.json', false, {
         sectionOrder: ['Bug fixes', 'Features'],
       });
     });

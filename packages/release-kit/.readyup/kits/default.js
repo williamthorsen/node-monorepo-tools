@@ -665,14 +665,14 @@ ${shouldGenerateProvenance ? "      provenance: true\n" : ""}      tags: \${{ gi
 `;
 }
 function renderCreateGithubReleaseWorkflow(repoType) {
-  const tagPattern = repoType === "monorepo" ? "'*-v[0-9]*.[0-9]*.[0-9]*'" : "'v[0-9]*.[0-9]*.[0-9]*'";
+  const tagPatterns = repoType === "monorepo" ? "'*-v[0-9]*.[0-9]*.[0-9]*'\n      - 'v[0-9]*.[0-9]*.[0-9]*'" : "'v[0-9]*.[0-9]*.[0-9]*'";
   return `# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
 name: Create GitHub release
 
 on:
   push:
     tags:
-      - ${tagPattern}
+      - ${tagPatterns}
   workflow_dispatch:
 
 permissions:

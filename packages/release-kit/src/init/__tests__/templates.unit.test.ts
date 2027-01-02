@@ -115,11 +115,10 @@ describe.each([
 });
 
 describe(renderCreateGithubReleaseWorkflow, () => {
-  it('generates a monorepo workflow with the monorepo tag pattern', () => {
+  it('generates a monorepo workflow that triggers on workspace tags and project tags', () => {
     const workflow = renderCreateGithubReleaseWorkflow('monorepo');
 
-    expect(workflow).toContain("'*-v[0-9]*.[0-9]*.[0-9]*'");
-    expect(workflow).not.toContain("- 'v[0-9]*.[0-9]*.[0-9]*'");
+    expect(workflow).toContain("    tags:\n      - '*-v[0-9]*.[0-9]*.[0-9]*'\n      - 'v[0-9]*.[0-9]*.[0-9]*'\n");
     expect(workflow).toContain('create-github-release.reusable.yaml@workflow/create-github-release-v1');
     expect(workflow).toContain('contents: write');
     expect(workflow).toContain('tag: ${{ github.ref_name }}');

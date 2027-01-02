@@ -17,10 +17,8 @@ interface ScaffoldOptions {
 }
 
 export const CREATE_GITHUB_RELEASE_WORKFLOW_PATH = '.github/workflows/create-github-release.yaml';
+/** The workflow that acts only on publishable packages, which a repo whose packages are all private does not get. */
 export const PUBLISH_WORKFLOW_PATH = '.github/workflows/publish.yaml';
-
-/** The workflows that act only on publishable packages, which a repo whose packages are all private does not get. */
-export const PUBLISHING_WORKFLOW_PATHS = [CREATE_GITHUB_RELEASE_WORKFLOW_PATH, PUBLISH_WORKFLOW_PATH] as const;
 
 /** Scaffolds release-kit files for the target repo, returning a result for each file attempted. */
 export function scaffoldFiles({
@@ -30,14 +28,15 @@ export function scaffoldFiles({
   publishable,
   shouldScaffoldConfig,
 }: ScaffoldOptions): WriteResult[] {
-  const results: WriteResult[] = [];
+  const results: WriteResult[] = [
+    writeFileWithCheck(CREATE_GITHUB_RELEASE_WORKFLOW_PATH, renderCreateGithubReleaseWorkflow(repoType), {
+      isDryRun,
+      shouldOverwrite,
+    }),
+  ];
 
   if (publishable) {
     results.push(
-      writeFileWithCheck(CREATE_GITHUB_RELEASE_WORKFLOW_PATH, renderCreateGithubReleaseWorkflow(repoType), {
-        isDryRun,
-        shouldOverwrite,
-      }),
       writeFileWithCheck(PUBLISH_WORKFLOW_PATH, renderPublishWorkflow(repoType), {
         isDryRun,
         shouldOverwrite,

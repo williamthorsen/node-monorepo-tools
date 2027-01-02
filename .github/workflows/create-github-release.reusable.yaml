@@ -9,7 +9,8 @@ name: 'Reusable: Create GitHub Release'
 # because `pnpm exec` resolves it from the repository root. Independent of
 # publishing: consumers that do not publish to npm can still use this workflow.
 # When a release's changelog does not have any all-audience content (e.g.,
-# tooling-only), the workflow succeeds silently rather than failing.
+# tooling-only), the workflow succeeds with a warning annotation that names the
+# tag and the reason, rather than failing.
 # When running in the `williamthorsen/node-monorepo-tools` repo itself (checked
 # via `github.repository`), release-kit is additionally built from source so
 # that the workspace-linked binary is ready.

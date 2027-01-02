@@ -9,7 +9,7 @@ import { isPublishableManifest } from '../targets/isPublishableManifest.ts';
  * package of a single-package repo, whose `package.json` is not private.
  *
  * Returns `true` whenever the answer cannot be determined (an empty workspace, a failed discovery, or an unreadable
- * manifest), so that the scaffolding commands keep the publish workflows in every repo that might need them.
+ * manifest), so that the scaffolding commands keep the publish workflow in every repo that might need it.
  */
 export function hasPublishablePackage(root: string = process.cwd()): boolean {
   let packageDirs: string[];

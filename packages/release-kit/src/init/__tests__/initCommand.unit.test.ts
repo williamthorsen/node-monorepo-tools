@@ -222,7 +222,7 @@ describe(initCommand, () => {
     expect(mockScaffoldFiles).toHaveBeenCalledWith(expect.objectContaining({ publishable: false }));
   });
 
-  it('reports each skipped publishing workflow when every package is private', () => {
+  it('reports the skipped publish workflow when every package is private', () => {
     using _silencedConsole = silenceConsole(['info']);
     stubPassingChecks();
     mockHasPublishablePackage.mockReturnValue(false);
@@ -230,7 +230,6 @@ describe(initCommand, () => {
     initCommand({ isDryRun: false, shouldForce: false, styles: SPLIT_STYLES, shouldScaffoldConfig: false });
 
     expect(mockPrintSkip.mock.calls).toStrictEqual([
-      ['Skipping .github/workflows/create-github-release.yaml: every package is private', 'rich'],
       ['Skipping .github/workflows/publish.yaml: every package is private', 'rich'],
     ]);
   });

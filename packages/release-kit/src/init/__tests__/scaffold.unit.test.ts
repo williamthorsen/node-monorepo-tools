@@ -176,8 +176,9 @@ describe('scaffold', () => {
       });
     });
 
-    it('omits the publishing workflows when the repo is not publishable, even when overwriting', () => {
+    it('omits only the publish workflow when the repo is not publishable, even when overwriting', () => {
       mockWriteFileWithCheck
+        .mockReturnValueOnce({ filePath: '.github/workflows/create-github-release.yaml', outcome: 'overwritten' })
         .mockReturnValueOnce({ filePath: '.github/workflows/release.yaml', outcome: 'overwritten' })
         .mockReturnValueOnce({ filePath: '.config/release-kit.config.ts', outcome: 'overwritten' });
 
@@ -190,10 +191,16 @@ describe('scaffold', () => {
       });
 
       expect(results.map((result) => result.filePath)).toStrictEqual([
+        '.github/workflows/create-github-release.yaml',
         '.github/workflows/release.yaml',
         '.config/release-kit.config.ts',
       ]);
-      expect(mockWriteFileWithCheck).toHaveBeenCalledTimes(2);
+      expect(mockWriteFileWithCheck).toHaveBeenCalledWith(
+        '.github/workflows/create-github-release.yaml',
+        expect.any(String),
+        expect.anything(),
+      );
+      expect(mockWriteFileWithCheck).toHaveBeenCalledTimes(3);
     });
   });
 });

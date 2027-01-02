@@ -11,7 +11,7 @@ import { describeError } from '@williamthorsen/toolbelt.errors';
 
 import { resolveEligibleRepoType } from './eligibility.ts';
 import { formatPrivateWorkflowSkip, hasPublishablePackage } from './hasPublishablePackage.ts';
-import { PUBLISHING_WORKFLOW_PATHS, scaffoldFiles } from './scaffold.ts';
+import { PUBLISH_WORKFLOW_PATH, scaffoldFiles } from './scaffold.ts';
 
 interface InitOptions {
   isDryRun: boolean;
@@ -29,9 +29,7 @@ export function initCommand({ isDryRun, shouldForce, styles, shouldScaffoldConfi
 
   printStep('Scaffolding files');
   if (!publishable) {
-    for (const filePath of PUBLISHING_WORKFLOW_PATHS) {
-      printSkip(formatPrivateWorkflowSkip(filePath), styles.stdout);
-    }
+    printSkip(formatPrivateWorkflowSkip(PUBLISH_WORKFLOW_PATH), styles.stdout);
   }
 
   let results: WriteResult[];
