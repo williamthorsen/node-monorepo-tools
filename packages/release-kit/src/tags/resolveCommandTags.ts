@@ -35,12 +35,20 @@ import { type ResolvedTag, resolveReleaseTags } from './resolveReleaseTags.ts';
  *
  * With `shouldPreviewUntaggedHead`, a HEAD without release tags does not fail: Each publishable workspace that the
  * config keeps gets the tag that a release of its manifest version would create, so that a dry run can preview it.
+ *
+ * With `candidateTags`, the candidates replace the tags on HEAD, and a list without any release tag returns an empty
+ * list rather than failing. The excluded tags are then reported in one line rather than one warning each.
  */
 export function resolveCommandTags(
   tags: string[] | undefined,
   userConfig: ReleaseKitConfig | undefined,
   options: ResolveCommandTagsOptions = {},
 ): ResolvedTag[] {
+  const { candidateTags } = options;
+  if (candidateTags !== undefined && options.shouldPreviewUntaggedHead === true) {
+    throw new Error('resolveCommandTags: candidateTags and shouldPreviewUntaggedHead cannot be combined');
+  }
+
   // Discover workspaces to determine single-package vs monorepo mode.
   let workspace: WorkspaceDiscovery;
   try {
@@ -74,17 +82,23 @@ export function resolveCommandTags(
     throw prefixUserError('Failed to resolve workspaces', error);
   }
 
-  // Resolve tags from HEAD. The try block above sets exactly one of workspaces/singleWorkspace.
+  // Resolve tags from HEAD or the candidates. The try block above sets exactly one of workspaces/singleWorkspace.
+  const tagSource = candidateTags === undefined ? {} : { tags: candidateTags };
   let resolvedTags: ResolvedTag[];
   if (workspaces !== undefined) {
-    resolvedTags = resolveReleaseTags({ workspaces, directories, ...(project !== undefined && { project }) });
+    resolvedTags = resolveReleaseTags({
+      workspaces,
+      directories,
+      ...(project !== undefined && { project }),
+      ...tagSource,
+    });
   } else if (singleWorkspace !== undefined) {
-    resolvedTags = resolveReleaseTags({ singleWorkspace });
+    resolvedTags = resolveReleaseTags({ singleWorkspace, ...tagSource });
   } else {
     throw new Error('resolveCommandTags: invariant violated; neither workspaces nor singleWorkspace was derived');
   }
 
-  if (resolvedTags.length === 0) {
+  if (resolvedTags.length === 0 && candidateTags === undefined) {
     if (options.shouldPreviewUntaggedHead !== true) {
       throw new UserError('HEAD does not have any release tags. Create tags with `release-kit tag` first.');
     }
@@ -112,10 +126,17 @@ export function resolveCommandTags(
     resolvedTags = resolvedTags.filter((t) => tags.includes(t.tag));
   }
 
-  return dropExcludedTags(resolvedTags, excludedPaths, userConfig?.releases === undefined ? 'legacy' : 'releases');
+  return dropExcludedTags(
+    resolvedTags,
+    excludedPaths,
+    userConfig?.releases === undefined ? 'legacy' : 'releases',
+    candidateTags !== undefined,
+  );
 }
 
 export interface ResolveCommandTagsOptions {
+  /** The tags to resolve in place of the tags on HEAD, such as every tag pushed to the remote. */
+  candidateTags?: readonly string[];
   /** Returns a tag for each publishable workspace, rather than failing, when HEAD does not have any release tags. */
   shouldPreviewUntaggedHead?: boolean;
 }
@@ -124,20 +145,34 @@ export interface ResolveCommandTagsOptions {
 
 /**
  * Warns about and removes each tag of an excluded workspace, naming the setting that excluded it: `shouldExclude` in
- * a `workspaces` override, or a `false` entry in `releases`, which is keyed by the workspace's target name.
+ * a `workspaces` override, or a `false` entry in `releases`, which is keyed by the workspace's target name. With
+ * `shouldSummarize`, one line names the count and the excluded targets in place of a warning per tag.
  */
 function dropExcludedTags(
   resolvedTags: ResolvedTag[],
   excludedPaths: ReadonlySet<string>,
   surface: 'legacy' | 'releases',
+  shouldSummarize: boolean,
 ): ResolvedTag[] {
   const retainedTags: ResolvedTag[] = [];
+  const droppedTags: ResolvedTag[] = [];
   for (const resolvedTag of resolvedTags) {
     if (resolvedTag.kind === 'package' && excludedPaths.has(resolvedTag.workspacePath)) {
-      const setting = surface === 'releases' ? `releases.${resolvedTag.dir}: false` : undefined;
-      console.warn(formatExcludedSkip(resolvedTag, setting));
+      droppedTags.push(resolvedTag);
     } else {
       retainedTags.push(resolvedTag);
+    }
+  }
+
+  if (shouldSummarize) {
+    if (droppedTags.length > 0) {
+      const targets = [...new Set(droppedTags.map((droppedTag) => droppedTag.dir))].join(', ');
+      console.warn(`Skipped ${droppedTags.length} tag(s) of excluded workspaces: ${targets}.`);
+    }
+  } else {
+    for (const droppedTag of droppedTags) {
+      const setting = surface === 'releases' ? `releases.${droppedTag.dir}: false` : undefined;
+      console.warn(formatExcludedSkip(droppedTag, setting));
     }
   }
   return retainedTags;

@@ -39,10 +39,15 @@ type ResolveReleaseTagsArgs = (
       project?: Pick<ResolvedProjectConfig, 'tagPrefix' | 'name'>;
     }
   | { singleWorkspace?: WorkspaceConfig }
-) & { git?: Git };
+) & {
+  git?: Git;
+  /** The candidate tags to resolve in place of the tags on HEAD, such as every tag pushed to the remote. */
+  tags?: readonly string[];
+};
 
 /**
- * Resolves release tags pointing at HEAD into publishable package descriptors.
+ * Resolves release tags pointing at HEAD, or the candidate `tags` when they are given, into publishable package
+ * descriptors.
  *
  * Pass `{ workspaces }` for monorepo mode: Each tag is matched against the workspace
  * whose `tagPrefix` it starts with, and that workspace's `isPublishable` propagates onto
@@ -60,17 +65,21 @@ type ResolveReleaseTagsArgs = (
  */
 export function resolveReleaseTags(args: ResolveReleaseTagsArgs = {}): ResolvedTag[] {
   const { git = realGit } = args;
-  let tags: string[];
-  try {
-    tags = git.listTagsAtHead();
-  } catch (error: unknown) {
-    throw asUserError(error);
+  let tags: readonly string[];
+  if (args.tags === undefined) {
+    try {
+      tags = git.listTagsAtHead();
+    } catch (error: unknown) {
+      throw asUserError(error);
+    }
+  } else {
+    tags = args.tags;
   }
 
   if ('workspaces' in args) {
     return resolveMonorepoTags(tags, args.workspaces, args.directories ?? [], args.project);
   }
-  return resolveSinglePackageTags(tags, args.singleWorkspace);
+  return resolveSinglePackageTags(tags, args.singleWorkspace, args.tags === undefined);
 }
 
 // region | Helpers
@@ -98,7 +107,7 @@ function hasVersionAfterPrefix(tag: string, tagPrefix: string): boolean {
  * `mergeMonorepoConfig` rejects that collision.
  */
 function resolveMonorepoTags(
-  tags: string[],
+  tags: readonly string[],
   workspaces: readonly WorkspaceConfig[],
   directories: readonly DirectoryConfig[],
   project: Pick<ResolvedProjectConfig, 'tagPrefix' | 'name'> | undefined,
@@ -141,16 +150,21 @@ function resolveMonorepoTags(
 }
 
 /**
- * Matches single-package tags of the form `v{semver}`, warning if multiple are found.
+ * Matches single-package tags of the form `v{semver}`. When `isHeadOnly` is set, keeps only the first, with a
+ * warning, because two version tags on one commit would publish the same package twice.
  *
  * `singleWorkspace` is undefined when invoked via the `resolveReleaseTags()` form without a mode
  * key; resolved tags default to `isPublishable: true` in that case.
  */
-function resolveSinglePackageTags(tags: string[], singleWorkspace?: WorkspaceConfig): ResolvedTag[] {
+function resolveSinglePackageTags(
+  tags: readonly string[],
+  singleWorkspace: WorkspaceConfig | undefined,
+  isHeadOnly: boolean,
+): ResolvedTag[] {
   const matchedTags = tags.filter((tag) => VERSION_PATTERN.test(tag));
   const isPublishable = singleWorkspace?.isPublishable ?? true;
 
-  if (matchedTags.length > 1) {
+  if (isHeadOnly && matchedTags.length > 1) {
     console.warn(
       `Warning: Multiple version tags found on HEAD: ${matchedTags.join(', ')}. ` +
         `Publishing the same package multiple times is almost certainly unintended. Using only the first tag.`,
