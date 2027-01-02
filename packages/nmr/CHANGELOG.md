@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2.11.1 — 2027-01-02
+
+### 🐛 Bug fixes
+
+- Fixes the issue that the `self-hosted runner` checklist in nmr's readyup kit warned that the release cannot be determined when a repo pinned the code-quality workflow by its pointer tag `workflow/code-quality-pnpm-v{N}`, which the checklist now reads as major `{N}`, the same as a `v{N}` release tag. (#1458)
+
+### 📦 Dependencies
+
+- Upgrade lint packages and remove unnecessary type annotations (#1457)
+
+  Upgrades the repo's lint packages to their latest versions and removes the type annotations that the new `@typescript-eslint/no-unnecessary-type-annotations` rule reports as redundant.
+
 ## 2.11.0 — 2026-12-31
 
 ### 🎉 Features

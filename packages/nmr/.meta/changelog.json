@@ -1,5 +1,33 @@
 [
   {
+    "version": "2.11.1",
+    "date": "2027-01-02",
+    "sections": [
+      {
+        "title": "🐛 Bug fixes",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Fixes the issue that the `self-hosted runner` checklist in nmr's readyup kit warned that the release cannot be determined when a repo pinned the code-quality workflow by its pointer tag `workflow/code-quality-pnpm-v{N}`, which the checklist now reads as major `{N}`, the same as a `v{N}` release tag. (#1458)",
+            "hash": "fd6197468e0990447ecbedda886500c97885c479",
+            "entry": 1
+          }
+        ]
+      },
+      {
+        "title": "📦 Dependencies",
+        "audience": "dev",
+        "items": [
+          {
+            "description": "Upgrade lint packages and remove unnecessary type annotations (#1457)",
+            "body": "Upgrades the repo's lint packages to their latest versions and removes the type annotations that the new `@typescript-eslint/no-unnecessary-type-annotations` rule reports as redundant.",
+            "hash": "5f0f4b57a9471d7ddc5111d09869b6e807592269"
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.11.0",
     "date": "2026-12-31",
     "sections": [

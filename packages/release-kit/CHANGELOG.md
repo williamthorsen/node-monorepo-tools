@@ -2,11 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
-## 18.9.1 — 2026-12-25
+## 18.9.2 — 2027-01-02
 
 ### 📦 Dependencies
 
-- Bumped `@williamthorsen/change-grammar` to 0.5.1
+- Upgrade lint packages and remove unnecessary type annotations (#1457)
+
+  Upgrades the repo's lint packages to their latest versions and removes the type annotations that the new `@typescript-eslint/no-unnecessary-type-annotations` rule reports as redundant.
+
+### 📚 Documentation
+
+- States in `packages/release-kit/docs/labels.md` that a `scope:` label takes only a color, including one declared by hand in the `labels` record, and limits the statement that `description` is optional to every other label. (#1452)
+
+## 18.9.1 — 2026-12-25
 
 ### 📚 Documentation
 
