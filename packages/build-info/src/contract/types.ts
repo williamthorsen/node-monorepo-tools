@@ -13,6 +13,8 @@ export interface BuildInfo {
   host: BuildHost;
   /** The deployment environment: conventionally `production`, `preview`, or `development`, or a custom name. */
   environment: string;
+  /** The release tag of the build's version, such as `web-v0.7.0`, whether or not the build's commit has that tag. */
+  releaseTag?: string;
   commit?: BuildInfoCommit;
   repository?: BuildInfoRepository;
   deployment?: BuildInfoDeployment;

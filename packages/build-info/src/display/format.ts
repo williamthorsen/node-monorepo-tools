@@ -56,3 +56,16 @@ export function getCommitUrl(info: BuildInfo): string | undefined {
   }
   return `${repository.url.replace(/\/+$/, '')}/commit/${commit.sha}`;
 }
+
+/**
+ * Returns the URL of the release of the build's version on GitHub, or `undefined` when the build does not record a
+ * release tag or a repository hosted on GitHub. The URL names the tag's release page, whether or not the build's commit
+ * is the tagged one.
+ */
+export function getReleaseUrl(info: BuildInfo): string | undefined {
+  const { releaseTag, repository } = info;
+  if (releaseTag === undefined || repository?.provider !== 'github') {
+    return undefined;
+  }
+  return `${repository.url.replace(/\/+$/, '')}/releases/tag/${releaseTag}`;
+}

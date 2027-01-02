@@ -62,6 +62,49 @@ describe(readGitFacts, () => {
     expect(facts.sha).toBe('a59f2f8c0ffee');
   });
 
+  it('does not ask about tags when no candidates are given', () => {
+    respondWith(CLEAN_OUTPUT);
+
+    const facts = readGitFacts('/repo', { tagCandidates: [] });
+
+    expect(facts).not.toHaveProperty('existingTags');
+    expect(facts).not.toHaveProperty('isTopLevel');
+  });
+
+  it('reports the candidates that exist as tags, in the order requested', () => {
+    respondWith({
+      ...CLEAN_OUTPUT,
+      'rev-parse --show-prefix': '\n',
+      'for-each-ref': 'refs/tags/v1.0.0\nrefs/tags/web-v1.0.0\n',
+    });
+
+    const facts = readGitFacts('/repo', { tagCandidates: ['web-v1.0.0', 'v1.0.0', 'api-v1.0.0'] });
+
+    expect(facts.existingTags).toStrictEqual(['web-v1.0.0', 'v1.0.0']);
+    expect(facts.isTopLevel).toBe(true);
+  });
+
+  it('ignores a listed tag that matches a candidate only as a path prefix', () => {
+    respondWith({ ...CLEAN_OUTPUT, 'rev-parse --show-prefix': '\n', 'for-each-ref': 'refs/tags/v1.0.0/extra\n' });
+
+    expect(readGitFacts('/repo', { tagCandidates: ['v1.0.0'] }).existingTags).toStrictEqual([]);
+  });
+
+  it('reports a subdirectory as not top-level', () => {
+    respondWith({ ...CLEAN_OUTPUT, 'rev-parse --show-prefix': 'packages/web/\n', 'for-each-ref': '' });
+
+    expect(readGitFacts('/repo/packages/web', { tagCandidates: ['v1.0.0'] }).isTopLevel).toBe(false);
+  });
+
+  it('omits the tag facts when their commands fail', () => {
+    respondWith({ ...CLEAN_OUTPUT, 'rev-parse --show-prefix': undefined });
+
+    const facts = readGitFacts('/repo', { tagCandidates: ['v1.0.0'] });
+
+    expect(facts).not.toHaveProperty('existingTags');
+    expect(facts).not.toHaveProperty('isTopLevel');
+  });
+
   it('runs git in the given directory', () => {
     respondWith(CLEAN_OUTPUT);
 
@@ -73,11 +116,18 @@ describe(readGitFacts, () => {
 
 // region | Helpers
 
-/** Answers each git command from `output` by its first argument, failing as a non-zero exit when it is absent. */
+/**
+ * Answers each git command from `output` by its first two arguments, else by its first, failing as a non-zero exit when
+ * neither is a key.
+ */
 function respondWith(output: Readonly<Record<string, string | undefined>>): void {
   mockExecFileSync.mockImplementation((_file: unknown, args: unknown) => {
-    const command: unknown = Array.isArray(args) ? args[0] : undefined;
-    const response = typeof command === 'string' ? output[command] : undefined;
+    const [command, option]: unknown[] = Array.isArray(args) ? args : [];
+    if (typeof command !== 'string') {
+      throw new TypeError('Expected a git command');
+    }
+    const key = `${command} ${String(option)}`;
+    const response = output[Object.hasOwn(output, key) ? key : command];
     if (response === undefined) {
       throw new Error('Command failed with exit code 128');
     }

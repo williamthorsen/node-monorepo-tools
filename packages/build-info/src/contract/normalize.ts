@@ -35,6 +35,7 @@ export function normalizeBuildInfo(value: unknown): BuildInfo {
     host: readHost(record, 'host', ''),
     environment: readNonEmptyString(record, 'environment'),
   };
+  assignIfPresent(info, 'releaseTag', readOptionalString(record, 'releaseTag', ''));
   assignIfPresent(info, 'commit', readOptional(record, 'commit', '', normalizeCommit));
   assignIfPresent(info, 'repository', readOptional(record, 'repository', '', normalizeRepository));
   assignIfPresent(info, 'deployment', readOptional(record, 'deployment', '', normalizeDeployment));

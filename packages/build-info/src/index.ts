@@ -18,4 +18,5 @@ export {
   formatBuildLabel,
   getBuildLabelParts,
   getCommitUrl,
+  getReleaseUrl,
 } from './display/format.ts';
