@@ -29,7 +29,7 @@ export const showTagPrefixes = defineCommand({
 export const init = defineCommand({
   summary: 'Initialize release-kit in the current repository',
   description:
-    'Initialize release-kit in the current repository. By default, scaffolds only the GitHub Actions workflow files. When every package is private, skips publish.yaml and create-github-release.yaml.',
+    'Initialize release-kit in the current repository. By default, scaffolds only the GitHub Actions workflow files. When every package is private, skips publish.yaml.',
   flags: {
     shouldScaffoldConfig: {
       type: 'boolean',
@@ -54,7 +54,7 @@ export const init = defineCommand({
 export const updateTemplates = defineCommand({
   summary: 'Update the scaffolded workflows to the current templates',
   description:
-    "Update the GitHub Actions workflows that release-kit scaffolds to the templates of the installed version, showing what changed in each file. Creates a missing workflow that `init` would create, and refreshes sync-labels.yaml only when it exists. When every package is private, refreshes publish.yaml and create-github-release.yaml only when they exist. Keeps publish.yaml's provenance setting. Never touches config files.",
+    "Update the GitHub Actions workflows that release-kit scaffolds to the templates of the installed version, showing what changed in each file. Creates a missing workflow that `init` would create, and refreshes sync-labels.yaml only when it exists. When every package is private, refreshes publish.yaml only when it exists. Keeps publish.yaml's provenance setting. Never touches config files.",
   flags: {
     isDryRun: { type: 'boolean', long: 'dry-run', description: 'Preview changes without writing files' },
   },

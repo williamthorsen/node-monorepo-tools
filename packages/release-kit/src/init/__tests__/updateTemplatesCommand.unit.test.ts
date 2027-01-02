@@ -106,21 +106,23 @@ describe(updateTemplatesCommand, () => {
     expect(listUpdates().map(([filePath]) => filePath)).not.toContain('.github/workflows/sync-labels.yaml');
   });
 
-  it('does not create a missing publishing workflow when every package is private', () => {
+  it('creates a missing create-github-release.yaml but not publish.yaml when every package is private', () => {
     using _silencedConsole = silenceConsole(['info']);
     mockHasPublishablePackage.mockReturnValue(false);
 
     const exitCode = updateTemplatesCommand({ isDryRun: true, styles: STYLES });
 
     expect(exitCode).toBe(0);
-    expect(listUpdates().map(([filePath]) => filePath)).toStrictEqual(['.github/workflows/release.yaml']);
+    expect(listUpdates()).toStrictEqual([
+      ['.github/workflows/create-github-release.yaml', renderCreateGithubReleaseWorkflow('monorepo')],
+      ['.github/workflows/release.yaml', renderReleaseWorkflow('monorepo')],
+    ]);
     expect(mockPrintSkip.mock.calls).toStrictEqual([
-      ['Skipping .github/workflows/create-github-release.yaml: every package is private', 'plain'],
       ['Skipping .github/workflows/publish.yaml: every package is private', 'plain'],
     ]);
   });
 
-  it('refreshes an existing publishing workflow when every package is private', () => {
+  it('refreshes an existing publish.yaml when every package is private', () => {
     using _silencedConsole = silenceConsole(['info']);
     mockHasPublishablePackage.mockReturnValue(false);
     mockExistsSync.mockImplementation((path) => path === '.github/workflows/publish.yaml');
@@ -129,12 +131,11 @@ describe(updateTemplatesCommand, () => {
     updateTemplatesCommand({ isDryRun: false, styles: STYLES });
 
     expect(listUpdates()).toStrictEqual([
+      ['.github/workflows/create-github-release.yaml', renderCreateGithubReleaseWorkflow('monorepo')],
       ['.github/workflows/publish.yaml', renderPublishWorkflow('monorepo', { shouldGenerateProvenance: false })],
       ['.github/workflows/release.yaml', renderReleaseWorkflow('monorepo')],
     ]);
-    expect(mockPrintSkip.mock.calls).toStrictEqual([
-      ['Skipping .github/workflows/create-github-release.yaml: every package is private', 'plain'],
-    ]);
+    expect(mockPrintSkip).not.toHaveBeenCalled();
   });
 
   it('does not report a skip when a package is publishable', () => {
