@@ -2,7 +2,7 @@
 
 What release-kit's two readyup kits check, how to run each, and what `npm-auto-publish` needs from the npm session.
 
-release-kit publishes two [readyup](https://www.npmjs.com/package/readyup) kits that check a consuming repo against the release that it has installed: The `default` kit covers release-kit's own setup (workflows matching the current templates, config free of removed fields, sync-labels wiring), and `npm-auto-publish` covers a repo's OIDC-based npm publishing setup. Both are included in the package, so they check against the installed version rather than whatever a repository ref happens to point at, and a check added in a release becomes available to a repo when it upgrades.
+release-kit publishes two [readyup](https://www.npmjs.com/package/readyup) kits that check a consuming repo against the release that it has installed: The `default` kit covers release-kit's own setup (workflows matching the current templates, config free of removed fields, sync-labels wiring, and a GitHub Release for every release tag whose changelog has all-audience content), and `npm-auto-publish` covers a repo's OIDC-based npm publishing setup. Both are included in the package, so they check against the installed version rather than whatever a repository ref happens to point at, and a check added in a release becomes available to a repo when it upgrades.
 
 The [README](../README.md#readiness-checks) shows how to name release-kit in the readyup config.
 
@@ -12,6 +12,10 @@ rdy run --from npm:@williamthorsen/release-kit                   # the default k
 rdy run --from npm:@williamthorsen/release-kit npm-auto-publish  # the npm-auto-publish kit
 rdy list --from npm:@williamthorsen/release-kit                  # what release-kit publishes
 ```
+
+`rdy list --from npm:@williamthorsen/release-kit --checks` lists every check of each kit.
+
+The `default` kit's Releases check runs `release-kit create-github-release --all-tags --dry-run --json` from the installed package, which reads the repo's tags and Releases from GitHub through `gh`, and skips when the repo lacks a `create-github-release.yaml` workflow. A session in which `gh` cannot reach GitHub, whether it is signed out or offline, fails the `GitHub Releases can be compared with release tags` row with the reason, and the comparison row beneath it does not run. [Publishing](publishing.md#release-kit-create-github-release) describes `--all-tags`, which creates the missing Releases.
 
 `--sources` is the form that keeps working when release-kit publishes further kits.
 
