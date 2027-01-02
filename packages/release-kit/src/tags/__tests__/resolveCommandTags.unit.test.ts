@@ -49,7 +49,7 @@ vi.mock(import('../../config/loadConfig.ts'), async (importOriginal) => ({
 import type { ReleaseKitConfig } from '../../config/config-schema.ts';
 import { makeEmptyWorkspace, makeResolvedPackages, makeSinglePackage } from '../../test-utils/workspace-resolutions.ts';
 import type { WorkspaceConfig } from '../../types.ts';
-import { resolveCommandTags } from '../resolveCommandTags.ts';
+import { resolveCommandTags, resolveCommandTagSets } from '../resolveCommandTags.ts';
 import type { ResolvedTag } from '../resolveReleaseTags.ts';
 
 const EXCLUDE_CLI_CONFIG: ReleaseKitConfig = { workspaces: [{ dir: 'cli', shouldExclude: true }] };
@@ -412,6 +412,18 @@ describe(resolveCommandTags, () => {
     it('validates --tags against the resolved candidates', () => {
       expect(resolveCommandTags(['cli-v0.5.0'], undefined, { candidateTags: CANDIDATES })).toStrictEqual([TAGS[1]]);
       expect(() => resolveCommandTags(['cli-v9.9.9'], undefined, { candidateTags: CANDIDATES })).toThrow(UsageError);
+    });
+
+    it('returns every unexcluded tag beside a --tags selection, reporting the exclusions once', () => {
+      using silent = silenceConsole(['warn']);
+
+      const result = resolveCommandTagSets(['nmr-core-v1.3.0'], EXCLUDE_CLI_CONFIG, { candidateTags: CANDIDATES });
+
+      expect(result).toStrictEqual({
+        selected: [TAGS[0]],
+        all: TAGS.filter((t) => t.dir !== 'cli'),
+      });
+      expect(silent.warn).not.toHaveBeenCalled();
     });
 
     it('rejects the combination with shouldPreviewUntaggedHead', () => {

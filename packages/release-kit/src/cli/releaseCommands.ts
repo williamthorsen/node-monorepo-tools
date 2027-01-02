@@ -162,7 +162,7 @@ export const publish = defineCommand({
 export const createGithubRelease = defineCommand({
   summary: 'Create GitHub Releases from changelog.json for tags on HEAD, or for every tag without one',
   description:
-    'Create GitHub Releases from changelog.json for tags on HEAD. With --all-tags, consider instead every release tag pushed to GitHub that does not have a Release, to create the Releases that earlier runs missed. Every tag whose changelog has all-audience content gets a Release, including the tag of a private (package.json#private) workspace and a project tag. In GitHub Actions, each tag that does not get a Release produces a warning annotation that names the tag and the reason.',
+    'Create GitHub Releases from changelog.json for tags on HEAD. With --all-tags, consider instead every release tag pushed to GitHub that does not have a Release, to create the Releases that earlier runs missed, oldest first, marking latest only a Release on the newest release commit. A Release never creates a tag: gh fails for a tag that has not been pushed. Every tag whose changelog has all-audience content gets a Release, including the tag of a private (package.json#private) workspace and a project tag. In GitHub Actions, each tag that does not get a Release produces a warning annotation that names the tag and the reason.',
   examples: [
     { command: '{invocation}', description: 'Create a Release for each release tag on HEAD' },
     {

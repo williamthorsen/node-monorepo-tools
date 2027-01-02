@@ -106,7 +106,7 @@ describe(createGithubRelease, () => {
     );
     expect(result).toStrictEqual({
       status: 'created',
-      dryRunArgs: ['release', 'create', 'v1.0.0', '--title', 'v1.0.0', '--notes', expect.any(String)],
+      dryRunArgs: ['release', 'create', 'v1.0.0', '--title', 'v1.0.0', '--notes', expect.any(String), '--verify-tag'],
     });
     expect(gh.createRelease).not.toHaveBeenCalled();
   });
@@ -124,6 +124,22 @@ describe(createGithubRelease, () => {
     );
 
     expect(gh.createRelease).toHaveBeenCalledExactlyOnceWith('v1.0.0', expect.any(String), { isStdoutReserved: false });
+  });
+
+  it('asks gh to keep the Release from latest, live and in a dry run', ({ tree }) => {
+    const changelogJsonPath = tree.writeJson('changelog.json', sampleEntries);
+
+    createGithubRelease({ tag: 'v1.0.0', changelogJsonPath, isDryRun: false, isLatestSuppressed: true }, gh);
+    const dryRun = createGithubRelease(
+      { tag: 'v1.0.0', changelogJsonPath, isDryRun: true, isLatestSuppressed: true },
+      gh,
+    );
+
+    expect(gh.createRelease).toHaveBeenCalledExactlyOnceWith('v1.0.0', expect.any(String), {
+      isLatestSuppressed: true,
+      isStdoutReserved: false,
+    });
+    expect(dryRun).toMatchObject({ dryRunArgs: expect.arrayContaining(['--latest=false']) });
   });
 
   it('passes only all-audience sections in the release notes', ({ tree }) => {

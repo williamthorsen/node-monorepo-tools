@@ -153,7 +153,7 @@ A tag that the release workflow pushes with `GITHUB_TOKEN` does not start any wo
 
 - `release.yaml` grants `actions: write` and references `workflow/release-v2`.
 - `publish.yaml` and `create-github-release.yaml` declare a `workflow_dispatch` trigger beside their tag-push trigger.
-- Their job runs only when the ref is a tag (`if: github.ref_type == 'tag'`), so that a dispatch from a branch does not publish.
+- `publish.yaml`'s job runs only when the ref is a tag (`if: github.ref_type == 'tag'`), so that a dispatch from a branch does not publish. `create-github-release.yaml` passes the tag only when the ref is a tag, so that a dispatch from a branch [backfills the missing Releases](#backfilling-github-releases) instead.
 
 A repo whose workflows came from an older release-kit gets all three from `release-kit update-templates`. Until it runs, its `release.yaml` stays on `workflow/release-v1`, which does not dispatch the tag workflows; when a repo moves to v2 without the triggers, the release run fails after pushing and names the workflow that GitHub refused to dispatch.
 
@@ -171,3 +171,13 @@ gh workflow run release.yaml -f only=arrays,strings -f bump=minor
 ```
 
 Or use the GitHub UI: Actions > Release > Run workflow.
+
+### Backfilling GitHub Releases
+
+A repo that released without GitHub Releases, or whose Release runs failed, can create the missing Releases from the notes that its `changelog.json` keeps for every past release. Dispatch the Create GitHub release workflow from a branch, which runs `release-kit create-github-release --all-tags` at that branch in CI and needs no local token:
+
+```sh
+gh workflow run create-github-release.yaml --ref main
+```
+
+Or run the same command locally, previewing it first with `--dry-run`. [Publishing](publishing.md#release-kit-create-github-release) describes which tags get a Release and which Release it marks latest.
