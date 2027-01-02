@@ -98,19 +98,6 @@ A `project` block whose window covers the whole repo only because every workspac
 
 - `release-kit push` pushes the project tag with the release commit, including when the project tag is the only release tag on HEAD.
 - `release-kit publish` never publishes the project tag, because the project does not have an npm package. When `--tags` names it, `publish` warns `Skipping v0.13.0: a project tag is not an npm package.` and publishes nothing for it.
-- `release-kit create-github-release` creates a GitHub Release for the project tag from `./.meta/changelog.json`, whatever the root `package.json#private` says. A private workspace's tag is still skipped, as [Publishing](publishing.md#publishability-filter) describes.
+- `release-kit create-github-release` creates a GitHub Release for the project tag from `./.meta/changelog.json`, as it does for every workspace tag, private or not (see [Publishing](publishing.md#release-kit-create-github-release)).
 
-The `create-github-release.yaml` workflow that `release-kit init` scaffolds for a monorepo triggers only on `'*-v[0-9]*.[0-9]*.[0-9]*'`, which requires a literal `-v` and does not match a `v<version>` project tag. Add the project pattern to its tag filter:
-
-```yaml
-on:
-  push:
-    tags:
-      - '*-v[0-9]*.[0-9]*.[0-9]*'
-      - 'v[0-9]*.[0-9]*.[0-9]*'
-  workflow_dispatch:
-```
-
-A GitHub tag filter matches from the start of the tag, so `'v[0-9]*.[0-9]*.[0-9]*'` does not match a workspace tag such as `core-v1.0.0`. A custom `tagPrefix` needs its own pattern, such as `'app-v[0-9]*.[0-9]*.[0-9]*'` for `tagPrefix: 'app-v'`. `publish.yaml` does not need the project pattern, because `publish` skips the project tag.
-
-When every workspace sets `private: true`, `init` does not create `create-github-release.yaml` (see [Releasing](releasing.md)). A project-release repo of that shape adds the workflow itself, with the `workflow_dispatch` trigger and the tag guard that [Starting the tag workflows](releasing.md#starting-the-tag-workflows) requires, so that the release workflow can start it.
+The `create-github-release.yaml` workflow that `release-kit init` scaffolds for a monorepo triggers on workspace tags and on project tags with the default `v` prefix, and `init` scaffolds it even when every workspace is private. A custom `tagPrefix` of the form `{name}-v`, such as `app-v`, matches the workspace pattern. A prefix without `-v`, such as `release-`, matches neither, so that repo adds its own pattern to the workflow's tag filter; the kit's "create-github-release.yaml matches template" check then reports the difference.
