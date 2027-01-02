@@ -323,7 +323,7 @@ function compareVersions(a: readonly number[], b: readonly number[]): number {
 async function fetchNodeReleaseIndex(): Promise<unknown> {
   const response = await fetch(NODE_RELEASE_INDEX_URL, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const body: unknown = await response.json();
+  const body = await response.json();
   return body;
 }
 

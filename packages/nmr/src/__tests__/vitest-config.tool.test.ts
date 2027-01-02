@@ -595,7 +595,7 @@ function buildWorkerCounts(projectNames: readonly string[], workerCount: number)
 /** Reads the test files that the run collected, relative to the project root. */
 function readCollectedTestFiles(tree: TempTree): string[] {
   const results = readJsonObject(tree, 'results.json');
-  const testResults: unknown = 'testResults' in results ? results.testResults : undefined;
+  const testResults = 'testResults' in results ? results.testResults : undefined;
 
   if (!Array.isArray(testResults)) {
     throw new TypeError('the JSON reporter did not write a testResults array');
@@ -616,7 +616,7 @@ function readCoveredFiles(tree: TempTree): string[] {
 
 /** Reads a JSON file in the tree, rejecting any content that is not an object. */
 function readJsonObject(tree: TempTree, entryPath: string): object {
-  const parsedJson: unknown = tree.readJson(entryPath);
+  const parsedJson = tree.readJson(entryPath);
 
   if (parsedJson === null || typeof parsedJson !== 'object') {
     throw new TypeError(`expected a JSON object in ${entryPath}`);

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { getDefaultRootScripts, type ScriptRegistry, type StepSpec } from '@williamthorsen/nmr/scripts';
+import { getDefaultRootScripts, type ScriptRegistry } from '@williamthorsen/nmr/scripts';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
@@ -102,7 +102,7 @@ function toHookNames(command: string, phase: 'post' | 'pre', registry: ScriptReg
 /** Names the commands of a composite's steps; a string script or a missing entry yields none. */
 function toStepNames(value: ScriptRegistry[string] | undefined): string[] {
   if (value === undefined || typeof value === 'string') return [];
-  return value.map((step: string | StepSpec) => (typeof step === 'string' ? step : step.run));
+  return value.map((step) => (typeof step === 'string' ? step : step.run));
 }
 
 // endregion | Helpers

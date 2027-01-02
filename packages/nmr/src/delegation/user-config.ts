@@ -127,9 +127,7 @@ function validateDelegateField(value: Record<string, unknown>, configPath: strin
  */
 function validateHosts(value: unknown, configPath: string): HostList {
   const names =
-    Array.isArray(value) && value.every((host) => typeof host === 'string')
-      ? value.map((host: string) => host.trim())
-      : [];
+    Array.isArray(value) && value.every((host) => typeof host === 'string') ? value.map((host) => host.trim()) : [];
   const [first, ...rest] = new Set(names);
   if (first === undefined || names.includes('')) {
     throw new UserError(

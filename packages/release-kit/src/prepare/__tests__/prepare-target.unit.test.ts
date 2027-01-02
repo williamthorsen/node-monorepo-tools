@@ -48,7 +48,6 @@ vi.mock(import('../../release-notes/planReleaseNotesPreviews.ts'), () => ({
   planReleaseNotesPreviews: mockPlanReleaseNotesPreviews,
 }));
 
-import type { ReleaseHistory } from '../../changelog/buildChangelogEntries.ts';
 import type { OverrideContext } from '../../changelog/changelog-overrides.ts';
 import { DEFAULT_CHANGELOG_JSON_CONFIG } from '../../config/defaults.ts';
 import { makeFakeGit } from '../../test-utils/makeFakeGit.ts';
@@ -525,7 +524,7 @@ describe(buildSkippedTargetResult, () => {
 
 /** Builds the arguments of a direct minor release of `core`, overriding the given fields. */
 function makeArgs(overrides: Partial<PlanTargetReleaseArgs> = {}): PlanTargetReleaseArgs {
-  const history: ReleaseHistory = makeReleaseHistory({ ...FEATURE_HISTORY });
+  const history = makeReleaseHistory({ ...FEATURE_HISTORY });
   return {
     target: CORE_TARGET,
     settings: SETTINGS,
