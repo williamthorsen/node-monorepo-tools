@@ -41,11 +41,12 @@ export interface CollectBuildInfoOptions {
  * A host that leaves the environment empty takes `NODE_ENV`, else `development`. Git supplies the commit time and dirty
  * state on every host, and the other commit fields that the host leaves empty, provided that its `HEAD` is the commit
  * that the host reported. On a GitHub pull request whose payload does not name the head, git supplies nothing, because
- * its `HEAD` is the merge commit. The repository comes from the host's variables, else the manifest's `repository`, else git's
- * `origin` remote. The release tag is the first of `{unscoped name}-v{version}` and, when `cwd` is the repository's top
- * level, `v{version}` that git has as a tag, or `{tagPrefix}{version}` alone when `tagPrefix` is set; a clone that did not
- * fetch tags, as a shallow clone on a build host often does not, leaves it absent. Release notes are the public sections of the manifest version's entry in `.meta/changelog.json`, or,
- * when that file lacks the version, its section of `CHANGELOG.md`.
+ * its `HEAD` is the merge commit. The repository comes from the host's variables, else the manifest's `repository`,
+ * else git's `origin` remote. The release tag is the first of `{unscoped name}-v{version}` and, when `cwd` is the
+ * repository's top level, `v{version}` that git has as a tag, or `{tagPrefix}{version}` alone when `tagPrefix` is set;
+ * a clone that did not fetch tags, as a shallow clone on a build host often does not, leaves it absent. Release notes
+ * are the public sections of the manifest version's entry in `.meta/changelog.json`, or, when that file lacks the
+ * version, its section of `CHANGELOG.md`.
  */
 export function collectBuildInfo(options: CollectBuildInfoOptions = {}): BuildInfo {
   return collectBuildInfoWith(readGitFacts, options);

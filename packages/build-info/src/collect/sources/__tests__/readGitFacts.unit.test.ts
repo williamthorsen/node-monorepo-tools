@@ -127,7 +127,7 @@ function respondWith(output: Readonly<Record<string, string | undefined>>): void
       throw new TypeError('Expected a git command');
     }
     const key = `${command} ${String(option)}`;
-    const response = key in output ? output[key] : output[command];
+    const response = output[Object.hasOwn(output, key) ? key : command];
     if (response === undefined) {
       throw new Error('Command failed with exit code 128');
     }
