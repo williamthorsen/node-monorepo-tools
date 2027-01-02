@@ -174,7 +174,7 @@ Or use the GitHub UI: Actions > Release > Run workflow.
 
 ### Backfilling GitHub Releases
 
-A repo that released without GitHub Releases, or whose Release runs failed, can create the missing Releases from the notes that its `changelog.json` keeps for every past release. Dispatch the Release workflow from a branch, which runs `release-kit create-github-release --all-tags` at that branch in CI and needs no local token:
+A repo that released without GitHub Releases, or whose Release runs failed, can create the missing Releases from the notes that its `changelog.json` keeps for every past release. Dispatch the Create GitHub release workflow from a branch, which runs `release-kit create-github-release --all-tags` at that branch in CI and needs no local token:
 
 ```sh
 gh workflow run create-github-release.yaml --ref main

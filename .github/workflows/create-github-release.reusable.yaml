@@ -81,7 +81,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # Run the release-kit at the tag, whose CLI flags the published version may lack.
+      # Run the release-kit at the checked-out ref, whose CLI flags the published version may lack.
       - name: Build release-kit from source
         if: ${{ github.repository == 'williamthorsen/node-monorepo-tools' }}
         run: pnpm --filter @williamthorsen/release-kit... run prepare

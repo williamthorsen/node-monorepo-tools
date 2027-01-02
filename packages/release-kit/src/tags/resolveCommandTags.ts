@@ -112,7 +112,7 @@ export function resolveCommandTagSets(
           );
   }
 
-  const all = resolvedTags.filter((t) => t.kind !== 'package' || !excludedPaths.has(t.workspacePath));
+  const all = resolvedTags.filter((t) => !isExcludedTag(t, excludedPaths));
 
   // Validate --tags against resolved tag names (full tag name, not dir).
   const selected = dropExcludedTags(
@@ -147,7 +147,7 @@ function dropExcludedTags(
   const retainedTags: ResolvedTag[] = [];
   const droppedTags: ResolvedTag[] = [];
   for (const resolvedTag of resolvedTags) {
-    if (resolvedTag.kind === 'package' && excludedPaths.has(resolvedTag.workspacePath)) {
+    if (isExcludedTag(resolvedTag, excludedPaths)) {
       droppedTags.push(resolvedTag);
     } else {
       retainedTags.push(resolvedTag);
@@ -166,6 +166,11 @@ function dropExcludedTags(
     }
   }
   return retainedTags;
+}
+
+/** Reports whether `resolvedTag` is the tag of a workspace that the config excludes. */
+function isExcludedTag(resolvedTag: ResolvedTag, excludedPaths: ReadonlySet<string>): boolean {
+  return resolvedTag.kind === 'package' && excludedPaths.has(resolvedTag.workspacePath);
 }
 
 /** Reads the `version` of a workspace's `package.json`, throwing when the manifest does not set one. */
