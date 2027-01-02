@@ -10,6 +10,8 @@ export function makeFakeGh(overrides: Partial<Gh> = {}): FakeGh {
   return {
     createRelease: vi.fn(overrides.createRelease ?? (() => {})),
     isAvailable: vi.fn(overrides.isAvailable ?? (() => true)),
+    listReleaseTags: vi.fn(overrides.listReleaseTags ?? (() => [])),
+    listRemoteTags: vi.fn(overrides.listRemoteTags ?? (() => [])),
     runWorkflow: vi.fn(overrides.runWorkflow ?? (() => {})),
   };
 }

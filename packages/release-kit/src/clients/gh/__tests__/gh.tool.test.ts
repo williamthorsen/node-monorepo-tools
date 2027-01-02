@@ -12,4 +12,10 @@ describe('realGh', () => {
 
     expect(realGh.isAvailable()).toBe(false);
   });
+
+  it('throws, naming the gh call, when it cannot list the remote tags', () => {
+    vi.stubEnv('PATH', '');
+
+    expect(() => realGh.listRemoteTags()).toThrow('gh api --paginate repos/{owner}/{repo}/tags failed:');
+  });
 });
