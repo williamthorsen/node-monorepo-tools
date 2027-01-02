@@ -48,10 +48,10 @@ export async function recordHostPass(options: {
   key: string;
   monorepoRoot: string;
   ref: EntryRef;
-  retainedOutput: RetainedOutput | undefined;
   retention: Retention | undefined;
   snapshot: TreeSnapshot;
   stderr: Writable;
+  transcript: string | undefined;
 }): Promise<void> {
   const { env, host, key, ref, retention, snapshot, stderr } = options;
 
@@ -83,8 +83,8 @@ export async function recordHostPass(options: {
     },
     env,
     ref,
-    retainedOutput: options.retainedOutput,
     stderr,
+    transcript: options.transcript,
   });
 }
 
@@ -163,6 +163,7 @@ export async function recordPass(options: {
     treeHash: snapshot.treeId,
   });
 
+  const transcript = options.retainedOutput === undefined ? undefined : composeTranscript(options.retainedOutput);
   const isWritten = await writePass({
     entry: {
       key: options.key,
@@ -178,8 +179,8 @@ export async function recordPass(options: {
     },
     env,
     ref,
-    retainedOutput: options.retainedOutput,
     stderr,
+    transcript,
   });
   if (isWritten) {
     await writePassManifestEntry({
@@ -191,6 +192,7 @@ export async function recordPass(options: {
       monorepoRoot,
       replay: retention?.replay,
       stderr,
+      transcript,
       treeHash: snapshot.treeId,
     });
   }
@@ -285,11 +287,10 @@ async function writePass(options: {
   entry: CheckCacheEntry;
   env: NodeJS.ProcessEnv;
   ref: EntryRef;
-  retainedOutput: RetainedOutput | undefined;
   stderr: Writable;
+  transcript: string | undefined;
 }): Promise<boolean> {
-  const { entry, env, ref, stderr } = options;
-  const transcript = options.retainedOutput === undefined ? undefined : composeTranscript(options.retainedOutput);
+  const { entry, env, ref, stderr, transcript } = options;
 
   try {
     // Record the transcript ahead of the entry, so that a reader never dates one run's bytes by another run's

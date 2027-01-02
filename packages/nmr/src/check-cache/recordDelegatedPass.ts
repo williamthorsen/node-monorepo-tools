@@ -1,6 +1,7 @@
 import path from 'node:path';
 
 import type { HostRunResult } from '../delegation/delegate-host.ts';
+import { cleanTranscript, composeTranscript } from '../helpers/transcript.ts';
 import { type RunPlan, VERSION } from '../invocation.ts';
 import type { OutputChannels } from '../output-channel.ts';
 import { resolveTreeSnapshot, type TreeSnapshot, writeDebugNote } from './check-cache.ts';
@@ -27,8 +28,10 @@ export interface Gate {
  * Each valid entry of the host's pass manifest is recorded as a pass that the host earned at the entry's scope. It is
  * keyed on this machine's inputs and the host's command string, so that an entry whose string differs from what would
  * run here is never recalled, and its excerpts are keyed on this invocation's presentation, for which the host styled
- * them. The invocation's own entry supplies only the retention of the invocation's pass, which is recorded last, so
- * that a reader never sees a composite's pass ahead of its constituents' passes.
+ * them. The invocation's own entry supplies the retention and the transcript of the invocation's pass, which is
+ * recorded last, so that a reader never sees a composite's pass ahead of its constituents' passes. Without an own
+ * entry that reports a transcript, as from a host whose nmr predates the field, the pass records what the host
+ * streamed here.
  */
 export async function recordDelegatedPass(
   plan: RunPlan,
@@ -64,11 +67,11 @@ export async function recordDelegatedPass(
     workspacePackageDirs: context.workspacePackageDirs,
   });
   const ownScope = formatManifestScope(monorepoRoot, anchorDir);
-  let ownReplay: ReplayLine[] | undefined;
+  let ownEntry: PassManifestEntry | undefined;
   for (const entry of entries) {
     if (entry.scope === ownScope && entry.command === command) {
       if (entry.commandString === plan.commandString) {
-        ownReplay = entry.replay;
+        ownEntry = entry;
       }
       continue;
     }
@@ -84,10 +87,13 @@ export async function recordDelegatedPass(
     key: gate.key,
     monorepoRoot,
     ref: { anchorDir, command, monorepoRoot },
-    retainedOutput: hostRun.retainedOutput,
-    retention: composeRetention(gate.retentionKey, ownReplay, plan.runId),
+    retention: composeRetention(gate.retentionKey, ownEntry?.replay, plan.runId),
     snapshot: gate.snapshot,
     stderr,
+    transcript:
+      ownEntry?.transcript === undefined
+        ? composeTranscript(hostRun.retainedOutput)
+        : readReportedTranscript(ownEntry.transcript),
   });
 }
 
@@ -99,8 +105,16 @@ function composeRetention(key: string, replay: ReplayLine[] | undefined, runId: 
 }
 
 /**
- * Records a pass that the host reported at another scope or for another command, without a transcript: the stream
- * that this machine retained is the invocation's own.
+ * Returns the transcript that an entry reports in the form that nmr persists, treating an empty one as none. The
+ * report is untrusted, so the transcript is cleaned here rather than on the host's word.
+ */
+function readReportedTranscript(transcript: string | null | undefined): string | undefined {
+  return typeof transcript === 'string' && transcript !== '' ? cleanTranscript(transcript) : undefined;
+}
+
+/**
+ * Records a pass that the host reported at another scope or for another command, with the transcript that its entry
+ * reports. The stream that this machine retained is the invocation's own, so it never stands in for one.
  */
 async function recordLearnedPass(plan: RunPlan, gate: Gate, host: string, entry: PassManifestEntry): Promise<void> {
   const { context, env, stderr } = plan.invocation;
@@ -130,7 +144,6 @@ async function recordLearnedPass(plan: RunPlan, gate: Gate, host: string, entry:
     key: keyed.key,
     monorepoRoot,
     ref: { anchorDir, command: entry.command, monorepoRoot },
-    retainedOutput: undefined,
     retention: composeRetention(
       computeRetentionKey({ channels: gate.channels, env, passKey: keyed.key }),
       entry.replay,
@@ -138,6 +151,7 @@ async function recordLearnedPass(plan: RunPlan, gate: Gate, host: string, entry:
     ),
     snapshot: gate.snapshot,
     stderr,
+    transcript: readReportedTranscript(entry.transcript),
   });
 }
 

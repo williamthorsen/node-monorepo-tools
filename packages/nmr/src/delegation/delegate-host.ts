@@ -131,7 +131,7 @@ export async function runInvocationOnHost(
 
 /**
  * Runs a plan's command on the host, once the gate has found no pass to recall. Returns what the run produced, its
- * output included so that a pass can be recorded with its transcript, and leaves the verdict to the caller.
+ * output included for a host that does not report its pass's transcript, and leaves the verdict to the caller.
  */
 export async function runPlanOnHost(plan: RunPlan, target: RemoteTarget): Promise<HostRunResult> {
   return delegate({

@@ -13,6 +13,7 @@ import { OUTPUT_STYLE_ENV_VAR } from '../../output-style.ts';
 import { runCli } from '../../runCli.ts';
 import { writeBuildDigest } from '../../test-utils/check-cache-gate-fixtures.ts';
 import { initRepo } from '../../test-utils/initRepo.ts';
+import { COMMAND_VERBOSITY_ENV_VAR } from '../../verbosity.ts';
 import { createFakeRemote, type FakeRemote } from '../test-utils/createFakeRemote.ts';
 
 describe('a delegation behind the check-result cache', () => {
@@ -100,6 +101,44 @@ describe('a delegation behind the check-result cache', () => {
 
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toMatch(/^repo: test — recorded .* on box$/m);
+    expect(result.stdout).toContain('remote stdout');
+  });
+
+  it("prints the transcript of the host's pass under --log, rather than what the host streamed", async () => {
+    const [test] = await captureEntries(['--no-delegate', 'test']);
+    const manifest = [{ ...test, transcript: 'lint warning: max-lines\n3 passed\n' }];
+
+    const run = await runNmr(['--delegate-to', 'box', 'test'], {
+      [COMMAND_VERBOSITY_ENV_VAR]: 'quiet',
+      FAKE_RUN_MANIFEST: JSON.stringify(manifest),
+    });
+    const result = await runNmr(['--log', 'test']);
+
+    expect(run.stdout).not.toContain('lint warning');
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toMatch(/^repo: test — recorded .* on box$/m);
+    expect(result.stdout).toContain('lint warning: max-lines');
+    expect(result.stdout).not.toContain('remote stdout');
+  });
+
+  it('strips the escape sequences from a transcript that the host reports', async () => {
+    const [test] = await captureEntries(['--no-delegate', 'test']);
+    const manifest = [{ ...test, transcript: '\u{1B}[33mlint warning\u{1B}[39m\n3 passed\n' }];
+
+    await runNmr(['--delegate-to', 'box', 'test'], { FAKE_RUN_MANIFEST: JSON.stringify(manifest) });
+    const result = await runNmr(['--log', 'test']);
+
+    expect(result.stdout).toContain('lint warning\n3 passed');
+    expect(result.stdout).not.toContain('\u{1B}[33m');
+  });
+
+  it('records what the host streamed when its entry does not report a transcript', async () => {
+    const [test] = await captureEntries(['--no-delegate', 'test']);
+    const { transcript: _omitted, ...manifestEntry } = test ?? {};
+
+    await runNmr(['--delegate-to', 'box', 'test'], { FAKE_RUN_MANIFEST: JSON.stringify([manifestEntry]) });
+    const result = await runNmr(['--log', 'test']);
+
     expect(result.stdout).toContain('remote stdout');
   });
 
@@ -194,9 +233,11 @@ describe('a delegation behind the check-result cache', () => {
       expect(countRemoteRuns()).toBe(1);
     });
 
-    it("prints a learned constituent's excerpt under --log, naming the host", async () => {
+    it("prints a learned constituent's excerpt under --log when it reports no transcript", async () => {
       const [check] = await captureEntries(['--no-delegate', 'check']);
-      const manifest = [{ ...check, replay: [{ command: 'check', excerpt: 'check summary', scope: 'repo' }] }];
+      const manifest = [
+        { ...check, replay: [{ command: 'check', excerpt: 'check summary', scope: 'repo' }], transcript: null },
+      ];
       await runNmr(['--delegate-to', 'box', 'ci'], { FAKE_RUN_MANIFEST: JSON.stringify(manifest) });
 
       const result = await runNmr(['--log', 'check']);
@@ -204,6 +245,29 @@ describe('a delegation behind the check-result cache', () => {
       expect(result.exitCode).toBe(0);
       expect(result.stdout).toMatch(/^repo: check — recorded .* on box$/m);
       expect(result.stdout).toContain('check summary');
+      expect(result.stdout).not.toContain('remote stdout');
+    });
+
+    it("prints a learned constituent's transcript under --log, naming the host", async () => {
+      const [check] = await captureEntries(['--no-delegate', 'check']);
+      const manifest = [{ ...check, transcript: 'check output from the host\n' }];
+      await runNmr(['--delegate-to', 'box', 'ci'], { FAKE_RUN_MANIFEST: JSON.stringify(manifest) });
+
+      const result = await runNmr(['--log', 'check']);
+
+      expect(result.exitCode).toBe(0);
+      expect(result.stdout).toMatch(/^repo: check — recorded .* on box$/m);
+      expect(result.stdout).toContain('check output from the host');
+    });
+
+    it('records no transcript when the entry for the invocation reports none', async () => {
+      const [ci] = await captureEntries(['--no-delegate', 'ci']);
+      await runNmr(['--delegate-to', 'box', 'ci'], {
+        FAKE_RUN_MANIFEST: JSON.stringify([{ ...ci, transcript: null }]),
+      });
+
+      const result = await runNmr(['--log', 'ci']);
+
       expect(result.stdout).not.toContain('remote stdout');
     });
 
@@ -243,22 +307,22 @@ describe('a delegation behind the check-result cache', () => {
       expect(entry?.retention).toBeUndefined();
       expect(checkResult.stdout).toMatch(/^PASS repo: check: passed on box in /m);
     });
-
-    /**
-     * Runs a command here with the pass manifest enabled and returns the entries that it reported, which a fake host
-     * then reports as its own. The cache is cleared afterward, so that the passes earned here do not answer later runs.
-     */
-    async function captureEntries(args: string[], cwd = repo): Promise<Array<Record<string, unknown>>> {
-      const manifestDir = fs.mkdtempSync(path.join(workspace.dir, 'manifest-'));
-      await runNmr(args, { [PASS_MANIFEST_DIR_ENV_VAR]: manifestDir }, cwd);
-      await removeCheckCache(repo);
-
-      return fs
-        .readdirSync(manifestDir)
-        .map((name): unknown => JSON.parse(fs.readFileSync(path.join(manifestDir, name), 'utf8')))
-        .filter((entry) => isRecord(entry));
-    }
   });
+
+  /**
+   * Runs a command here with the pass manifest enabled and returns the entries that it reported, which a fake host
+   * then reports as its own. The cache is cleared afterward, so that the passes earned here do not answer later runs.
+   */
+  async function captureEntries(args: string[], cwd = repo): Promise<Array<Record<string, unknown>>> {
+    const manifestDir = fs.mkdtempSync(path.join(workspace.dir, 'manifest-'));
+    await runNmr(args, { [PASS_MANIFEST_DIR_ENV_VAR]: manifestDir }, cwd);
+    await removeCheckCache(repo);
+
+    return fs
+      .readdirSync(manifestDir)
+      .map((name): unknown => JSON.parse(fs.readFileSync(path.join(manifestDir, name), 'utf8')))
+      .filter((entry) => isRecord(entry));
+  }
 
   /** Counts the commands that the fake host ran, as distinct from its installs. */
   function countRemoteRuns(): number {

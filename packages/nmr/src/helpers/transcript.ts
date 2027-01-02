@@ -10,6 +10,10 @@ import type { RetainedOutput } from '../runner.ts';
  */
 export const TRANSCRIPT_LIMIT_BYTES = 262_144;
 
+/** The longest transcript, in bytes, that `composeTranscript` returns: the limit plus the longest elision marker. */
+export const MAX_TRANSCRIPT_BYTES =
+  TRANSCRIPT_LIMIT_BYTES + Buffer.byteLength(formatElisionMarker(Number.MAX_SAFE_INTEGER));
+
 /**
  * Matches the escape sequences that a command writes when it colors output not sent to a terminal: a control
  * sequence, and an operating-system command such as the one in which a hyperlink is wrapped.

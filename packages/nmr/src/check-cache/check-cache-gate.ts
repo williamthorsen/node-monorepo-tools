@@ -27,7 +27,7 @@ import { type BuildOutputState, findStaleBuildOutput, readBuildOutputState } fro
 import { certifyRetention, type CheckCacheEntry, readCheckCacheEntry, type ReplayLine } from './check-cache-entries.ts';
 import { computeCacheKey, computeRetentionKey } from './check-cache-key.ts';
 import { recordPass } from './check-cache-record.ts';
-import { writePassManifestEntry } from './pass-manifest.ts';
+import { reportRecalledPass } from './pass-manifest.ts';
 import { type Gate, recordDelegatedPass } from './recordDelegatedPass.ts';
 
 /**
@@ -368,7 +368,7 @@ async function recallPass(plan: RunPlan, gate: Gate): Promise<GatedResult | unde
   }
   // A pass that a host earned is not this run's work, so the run does not report it to the machine that delegated it.
   if (entry.host === undefined) {
-    await writePassManifestEntry({
+    await reportRecalledPass({
       anchorDir,
       command,
       commandString: plan.commandString,
