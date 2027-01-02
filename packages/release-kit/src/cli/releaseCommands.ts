@@ -162,7 +162,7 @@ export const publish = defineCommand({
 export const createGithubRelease = defineCommand({
   summary: 'Create GitHub Releases from changelog.json for tags on HEAD',
   description:
-    "Create GitHub Releases from changelog.json for tags on HEAD. Private (package.json#private) workspaces are skipped with a warning, and the command doesn't create a Release for them. A project tag gets a Release even when the root package is private.",
+    'Create GitHub Releases from changelog.json for tags on HEAD. Every tag whose changelog has all-audience content gets a Release, including the tag of a private (package.json#private) workspace and a project tag.',
   flags: {
     ...CONFIG_FLAG,
     isDryRun: { type: 'boolean', long: 'dry-run', description: 'Preview without creating releases' },

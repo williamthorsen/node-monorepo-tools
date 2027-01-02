@@ -4,10 +4,9 @@ import { describeChangelogFileProblem } from '../changelog/changelog-entries.ts'
 import { deriveReleaseNotesConfig } from '../config/deriveReleaseNotesConfig.ts';
 import { loadUsableConfig } from '../config/loadValidatedConfig.ts';
 import { prefixUserError } from '../portable/user-error-chaining.ts';
-import { formatPrivateSkip } from '../tags/formatPrivateSkip.ts';
 import { resolveCommandTags } from '../tags/resolveCommandTags.ts';
-import type { ResolvedTag } from '../tags/resolveReleaseTags.ts';
 import { createGithubReleases, type SkippedReleaseTag } from './createGithubRelease.ts';
+
 export interface CreateGithubReleaseCommandOptions {
   configPath: string | undefined;
   isDryRun: boolean;
@@ -20,8 +19,7 @@ export interface CreateGithubReleaseCommandOptions {
  * Runs the CLI `create-github-release` command: creates GitHub Releases from `changelog.json` for the tags on HEAD, or
  * a comma-separated `--tags` subset, without publishing to npm.
  *
- * A private workspace's tag is skipped with a warning and doesn't get a Release; an all-private tag set is a clean
- * no-op. A project tag gets a Release whatever the root `package.json#private` says.
+ * Every tag whose changelog has all-audience content gets a Release, whatever its `package.json#private` says.
  */
 export async function createGithubReleaseCommand({
   configPath,
@@ -32,16 +30,8 @@ export async function createGithubReleaseCommand({
   const userConfig = await loadUsableConfig(styles.stderr, configPath);
 
   const resolvedTags = resolveCommandTags(tags, userConfig);
-
-  // A private package is versioned and tagged but doesn't get a GitHub Release.
-  const releasableTags = resolvedTags.filter(isReleasable);
-  for (const resolvedTag of resolvedTags) {
-    if (!isReleasable(resolvedTag)) {
-      console.warn(formatPrivateSkip(resolvedTag));
-    }
-  }
-
-  if (releasableTags.length === 0) {
+  // The config may exclude the workspace of every tag on HEAD.
+  if (resolvedTags.length === 0) {
     return;
   }
 
@@ -49,7 +39,7 @@ export async function createGithubReleaseCommand({
 
   let outcome;
   try {
-    outcome = createGithubReleases(releasableTags, changelogJsonOutputPath, isDryRun, { sectionOrder });
+    outcome = createGithubReleases(resolvedTags, changelogJsonOutputPath, isDryRun, { sectionOrder });
   } catch (error: unknown) {
     throw prefixUserError('Failed to create GitHub Releases', error);
   }
@@ -87,14 +77,6 @@ function describeFileProblem(skippedTag: SkippedReleaseTag): string | undefined 
     default:
       return undefined;
   }
-}
-
-/**
- * Reports whether the tag gets a GitHub Release: a directory or project tag always does, and a package tag when it is
- * public.
- */
-function isReleasable(resolvedTag: ResolvedTag): boolean {
-  return resolvedTag.kind !== 'package' || resolvedTag.isPublishable;
 }
 
 // endregion | Helpers
