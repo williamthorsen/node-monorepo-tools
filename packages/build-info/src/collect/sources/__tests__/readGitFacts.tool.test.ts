@@ -37,6 +37,18 @@ describe('readGitFacts (tool)', () => {
     expect(readGitFacts(tree.dir).dirty).toBe(true);
   });
 
+  it('reports which tag candidates exist, and whether the directory is top-level', () => {
+    using tree = createTree({ 'README.md': '# app\n', 'packages/web/package.json': '{}' });
+    git(tree, 'init', '--quiet', '--initial-branch=main');
+    git(tree, 'add', '--all');
+    git(tree, 'commit', '--quiet', '--message', 'Add the readme');
+    git(tree, 'tag', 'web-v1.0.0');
+    const tagCandidates = ['web-v1.0.0', 'v1.0.0'];
+
+    expect(readGitFacts(tree.dir, { tagCandidates })).toMatchObject({ existingTags: ['web-v1.0.0'], isTopLevel: true });
+    expect(readGitFacts(`${tree.dir}/packages/web`, { tagCandidates })).toMatchObject({ isTopLevel: false });
+  });
+
   it('returns no facts outside a repository', () => {
     using tree = createTree({ 'package.json': '{}' });
     // Keep git from discovering a repository that encloses the temporary directory.
