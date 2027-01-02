@@ -197,12 +197,12 @@
           "path": "../src/init/parseJsonRecord.ts"
         },
         {
-          "hash": "5950f562",
+          "hash": "3345cdbd",
           "kind": "module",
           "path": "../src/init/scaffold.ts"
         },
         {
-          "hash": "0cf07bed",
+          "hash": "b00fcdda",
           "kind": "module",
           "path": "../src/init/templates.ts"
         },
