@@ -1,5 +1,38 @@
 [
   {
+    "version": "0.5.0",
+    "date": "2027-01-02",
+    "sections": [
+      {
+        "title": "🎉 Features",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Adds an optional `releaseTag` field to `BuildInfo`, which `collectBuildInfo` and `buildInfoPlugin` fill with the release-kit tag of the build's version that git has, trying the workspace tag `{unscoped name}-v{version}` first and then, at the repository's top level only, the project tag `v{version}`, or only `{tagPrefix}{version}` when the new `tagPrefix` option is set. (#1473)",
+            "hash": "ddd40da0fade02da026f747e5d57bef8cf96b743",
+            "entry": 1
+          },
+          {
+            "description": "Exports `getReleaseUrl`, which returns the GitHub release page of the build's `releaseTag`, or `undefined` when the build does not record a tag or a repository on GitHub. (#1473)",
+            "hash": "ddd40da0fade02da026f747e5d57bef8cf96b743",
+            "entry": 2
+          }
+        ]
+      },
+      {
+        "title": "📚 Documentation",
+        "audience": "dev",
+        "items": [
+          {
+            "description": "Adds a link in the `build-info` README to `@williamthorsen/build-info-react` in showroom for rendering a `BuildInfo` in React. (#1422)",
+            "hash": "20b0380d329f6500697c558aeabead26b499a82a",
+            "entry": 3
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.4.3",
     "date": "2026-12-09",
     "sections": [

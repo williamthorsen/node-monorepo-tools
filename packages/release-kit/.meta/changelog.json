@@ -1,5 +1,67 @@
 [
   {
+    "version": "18.10.0",
+    "date": "2027-01-02",
+    "sections": [
+      {
+        "title": "🎉 Features",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Makes `release-kit create-github-release` create a GitHub Release for the tag of a workspace whose `package.json` sets `private: true`, which the command previously skipped with a warning. (#1467)",
+            "hash": "72b9db69b689cb3d8fac9dbd8c5370425240679f",
+            "entry": 1
+          },
+          {
+            "description": "Makes `release-kit create-github-release` print a warning annotation in GitHub Actions for each tag that does not get a Release, naming the tag and the reason, such as a missing `changelog.json` or an entry without any all-audience content. (#1467)",
+            "hash": "72b9db69b689cb3d8fac9dbd8c5370425240679f",
+            "entry": 2
+          },
+          {
+            "description": "Adds the project-tag pattern `v[0-9]*.[0-9]*.[0-9]*` to the tag filter of the monorepo `create-github-release.yaml` that `release-kit init` scaffolds and `release-kit update-templates` refreshes, so that a project tag such as `v0.5.0` starts the workflow. (#1467)",
+            "hash": "72b9db69b689cb3d8fac9dbd8c5370425240679f",
+            "entry": 3
+          },
+          {
+            "description": "Makes `release-kit init` and `release-kit update-templates` create `create-github-release.yaml` in a repository whose packages are all private, which both commands previously skipped together with `publish.yaml`. (#1467)",
+            "hash": "72b9db69b689cb3d8fac9dbd8c5370425240679f",
+            "entry": 4
+          },
+          {
+            "description": "Adds a check to release-kit's `default` readyup kit that reads tags and Releases from GitHub through `gh` and fails when a release tag whose changelog has all-audience content lacks a GitHub Release. (#1469)",
+            "hash": "f8405be44eba6f0d0bfd22feb155226667ac33c4",
+            "entry": 1
+          },
+          {
+            "description": "Adds `--all-tags` to `release-kit create-github-release`, which creates a GitHub Release for every release tag pushed to GitHub that lacks one, rather than only for the tags on HEAD. (#1469)",
+            "hash": "f8405be44eba6f0d0bfd22feb155226667ac33c4",
+            "entry": 2
+          },
+          {
+            "description": "Adds `--json` to `release-kit create-github-release`, which prints the created, skipped, and already-released tags as one JSON document on stdout and sends the output of `gh` to stderr. (#1469)",
+            "hash": "f8405be44eba6f0d0bfd22feb155226667ac33c4",
+            "entry": 3
+          },
+          {
+            "description": "Makes a branch dispatch of the `create-github-release.yaml` workflow scaffolded by `release-kit init` run `release-kit create-github-release --all-tags` rather than skip the job, which creates the Release of every release tag pushed to GitHub that lacks one, and makes the reusable workflow's `tag` input optional to support it (`release-kit update-templates` rewrites an existing copy). (#1470)",
+            "hash": "7a6966f6d4bca07f70c8d715a41b58b46f00a272",
+            "entry": 1
+          },
+          {
+            "description": "Makes `release-kit create-github-release --all-tags` create the missing Releases oldest commit first and pass `--latest=false` on each Release whose tag is not on the newest release commit, so that a backfill leaves the newest version's Release marked latest. (#1470)",
+            "hash": "7a6966f6d4bca07f70c8d715a41b58b46f00a272",
+            "entry": 2
+          },
+          {
+            "description": "Passes `--verify-tag` to `gh release create`, so that `release-kit create-github-release` fails for a tag that has not been pushed to GitHub rather than creating that tag. (#1470)",
+            "hash": "7a6966f6d4bca07f70c8d715a41b58b46f00a272",
+            "entry": 3
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "18.9.2",
     "date": "2027-01-02",
     "sections": [

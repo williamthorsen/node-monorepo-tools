@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.5.0 — 2027-01-02
+
+### 🎉 Features
+
+- Adds an optional `releaseTag` field to `BuildInfo`, which `collectBuildInfo` and `buildInfoPlugin` fill with the release-kit tag of the build's version that git has, trying the workspace tag `{unscoped name}-v{version}` first and then, at the repository's top level only, the project tag `v{version}`, or only `{tagPrefix}{version}` when the new `tagPrefix` option is set. (#1473)
+- Exports `getReleaseUrl`, which returns the GitHub release page of the build's `releaseTag`, or `undefined` when the build does not record a tag or a repository on GitHub. (#1473)
+
+### 📚 Documentation
+
+- Adds a link in the `build-info` README to `@williamthorsen/build-info-react` in showroom for rendering a `BuildInfo` in React. (#1422)
+
 ## 0.4.3 — 2026-12-09
 
 ### 📦 Dependencies

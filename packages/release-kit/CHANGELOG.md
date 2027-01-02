@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## 18.10.0 — 2027-01-02
+
+### 🎉 Features
+
+- Makes `release-kit create-github-release` create a GitHub Release for the tag of a workspace whose `package.json` sets `private: true`, which the command previously skipped with a warning. (#1467)
+- Makes `release-kit create-github-release` print a warning annotation in GitHub Actions for each tag that does not get a Release, naming the tag and the reason, such as a missing `changelog.json` or an entry without any all-audience content. (#1467)
+- Adds the project-tag pattern `v[0-9]*.[0-9]*.[0-9]*` to the tag filter of the monorepo `create-github-release.yaml` that `release-kit init` scaffolds and `release-kit update-templates` refreshes, so that a project tag such as `v0.5.0` starts the workflow. (#1467)
+- Makes `release-kit init` and `release-kit update-templates` create `create-github-release.yaml` in a repository whose packages are all private, which both commands previously skipped together with `publish.yaml`. (#1467)
+- Adds a check to release-kit's `default` readyup kit that reads tags and Releases from GitHub through `gh` and fails when a release tag whose changelog has all-audience content lacks a GitHub Release. (#1469)
+- Adds `--all-tags` to `release-kit create-github-release`, which creates a GitHub Release for every release tag pushed to GitHub that lacks one, rather than only for the tags on HEAD. (#1469)
+- Adds `--json` to `release-kit create-github-release`, which prints the created, skipped, and already-released tags as one JSON document on stdout and sends the output of `gh` to stderr. (#1469)
+- Makes a branch dispatch of the `create-github-release.yaml` workflow scaffolded by `release-kit init` run `release-kit create-github-release --all-tags` rather than skip the job, which creates the Release of every release tag pushed to GitHub that lacks one, and makes the reusable workflow's `tag` input optional to support it (`release-kit update-templates` rewrites an existing copy). (#1470)
+- Makes `release-kit create-github-release --all-tags` create the missing Releases oldest commit first and pass `--latest=false` on each Release whose tag is not on the newest release commit, so that a backfill leaves the newest version's Release marked latest. (#1470)
+- Passes `--verify-tag` to `gh release create`, so that `release-kit create-github-release` fails for a tag that has not been pushed to GitHub rather than creating that tag. (#1470)
+
 ## 18.9.2 — 2027-01-02
 
 ### 📦 Dependencies
