@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { isBuildInfo } from '../../contract/parse.ts';
 import { collectBuildInfoWith } from '../collectBuildInfo.ts';
-import type { GitFacts } from '../sources/readGitFacts.ts';
+import type { GitFacts, ReadGitFactsOptions } from '../sources/readGitFacts.ts';
 
 const FIXTURES_DIR = path.join(import.meta.dirname, 'fixtures');
 const BARE_APP = path.join(FIXTURES_DIR, 'app-bare');
@@ -146,7 +146,7 @@ describe(collectBuildInfoWith, () => {
 
     const info = collectBuildInfoWith(readGit, { cwd: MARKDOWN_APP, now: NOW, env: { NODE_ENV: 'production' } });
 
-    expect(readGit).toHaveBeenCalledWith(MARKDOWN_APP);
+    expect(readGit).toHaveBeenCalledWith(MARKDOWN_APP, { tagCandidates: ['fixture-app-v0.7.0', 'v0.7.0'] });
     expect(info.host).toBe('local');
     expect(info.environment).toBe('production');
     expect(info.commit).toStrictEqual({ ...omitRemote(GIT_FACTS), shortSha: 'abc1234' });
@@ -185,6 +185,54 @@ describe(collectBuildInfoWith, () => {
 
     expect(readGit).not.toHaveBeenCalled();
     expect(info.commit).toBeUndefined();
+    expect(info).not.toHaveProperty('releaseTag');
+  });
+
+  describe('release tag', () => {
+    it.each<[description: string, facts: GitFacts, expected: string | undefined]>([
+      [
+        'the workspace tag when it exists',
+        { existingTags: ['fixture-app-v0.7.0', 'v0.7.0'], isTopLevel: true },
+        'fixture-app-v0.7.0',
+      ],
+      ['the project tag at the top level', { existingTags: ['v0.7.0'], isTopLevel: true }, 'v0.7.0'],
+      ['no project tag below the top level', { existingTags: ['v0.7.0'], isTopLevel: false }, undefined],
+      ['no tag when none exists', { existingTags: [], isTopLevel: true }, undefined],
+    ])('records %s', (_description, facts, expected) => {
+      const info = collectBuildInfoWith(fakeGitReader(facts), { cwd: BARE_APP, now: NOW, env: {} });
+
+      expect(info.releaseTag).toBe(expected);
+    });
+
+    it('derives the workspace tag from the unscoped package name', () => {
+      using tree = createTempTree({ 'package.json': JSON.stringify({ name: '@acme/web', version: '1.2.0' }) });
+      const readGit = fakeGitReader({ existingTags: ['web-v1.2.0'] });
+
+      const info = collectBuildInfoWith(readGit, { cwd: tree.dir, now: NOW, env: {} });
+
+      expect(readGit).toHaveBeenCalledWith(tree.dir, { tagCandidates: ['web-v1.2.0', 'v1.2.0'] });
+      expect(info.releaseTag).toBe('web-v1.2.0');
+    });
+
+    it('looks only for the tag that tagPrefix names, at any level', () => {
+      const readGit = fakeGitReader({ existingTags: ['apps/web@0.7.0'], isTopLevel: false });
+
+      const info = collectBuildInfoWith(readGit, { cwd: BARE_APP, now: NOW, env: {}, tagPrefix: 'apps/web@' });
+
+      expect(readGit).toHaveBeenCalledWith(BARE_APP, { tagCandidates: ['apps/web@0.7.0'] });
+      expect(info.releaseTag).toBe('apps/web@0.7.0');
+    });
+
+    it('places the release tag after the environment', () => {
+      const info = collectBuildInfoWith(fakeGitReader({ existingTags: ['fixture-app-v0.7.0'] }), {
+        cwd: BARE_APP,
+        now: NOW,
+        env: {},
+      });
+
+      expect(Object.keys(info).slice(5, 7)).toStrictEqual(['environment', 'releaseTag']);
+      expect(isBuildInfo(info)).toBe(true);
+    });
   });
 
   it('defaults the build time to the time of the call', () => {
@@ -203,7 +251,7 @@ describe(collectBuildInfoWith, () => {
 
 /** Returns a git reader that reports `facts` for any directory. */
 function fakeGitReader(facts: GitFacts) {
-  return vi.fn<(cwd: string) => GitFacts>(() => facts);
+  return vi.fn<(cwd: string, options: Required<ReadGitFactsOptions>) => GitFacts>(() => facts);
 }
 
 /** Returns the git facts without the remote, which the commit does not report. */

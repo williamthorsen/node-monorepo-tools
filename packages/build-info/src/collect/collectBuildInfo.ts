@@ -3,8 +3,8 @@ import { compactRecord } from '../portable/compactRecord.ts';
 import { readHostFacts } from './hosts/readHostFacts.ts';
 import type { HostEnv, HostFacts } from './hosts/types.ts';
 import { parseRepositoryUrl } from './sources/parseRepositoryUrl.ts';
-import { type GitFacts, readGitFacts } from './sources/readGitFacts.ts';
-import { readManifest } from './sources/readManifest.ts';
+import { type GitFacts, readGitFacts, type ReadGitFactsOptions } from './sources/readGitFacts.ts';
+import { type Manifest, readManifest } from './sources/readManifest.ts';
 import { findReleaseNotes } from './sources/readReleaseNotes.ts';
 
 /** Options of `collectBuildInfo`. */
@@ -17,6 +17,11 @@ export interface CollectBuildInfoOptions {
   now?: Date;
   /** Whether to run git for the fields that the host leaves empty. Defaults to `true`. */
   shouldReadGit?: boolean;
+  /**
+   * The prefix of the version's release tag, for a release-kit config that declares its own `tagPrefix`. When set, the
+   * release tag is `{tagPrefix}{version}`; otherwise collection tries the tags that release-kit derives.
+   */
+  tagPrefix?: string;
 }
 
 /**
@@ -37,7 +42,9 @@ export interface CollectBuildInfoOptions {
  * state on every host, and the other commit fields that the host leaves empty, provided that its `HEAD` is the commit
  * that the host reported. On a GitHub pull request whose payload does not name the head, git supplies nothing, because
  * its `HEAD` is the merge commit. The repository comes from the host's variables, else the manifest's `repository`, else git's
- * `origin` remote. Release notes are the public sections of the manifest version's entry in `.meta/changelog.json`, or,
+ * `origin` remote. The release tag is the first of `{unscoped name}-v{version}` and, when `cwd` is the repository's top
+ * level, `v{version}` that git has as a tag, or `{tagPrefix}{version}` alone when `tagPrefix` is set; a clone that did not
+ * fetch tags, as a shallow clone on a build host often does not, leaves it absent. Release notes are the public sections of the manifest version's entry in `.meta/changelog.json`, or,
  * when that file lacks the version, its section of `CHANGELOG.md`.
  */
 export function collectBuildInfo(options: CollectBuildInfoOptions = {}): BuildInfo {
@@ -46,12 +53,14 @@ export function collectBuildInfo(options: CollectBuildInfoOptions = {}): BuildIn
 
 /** Collects the `BuildInfo` as `collectBuildInfo` does, reading git through `readGit`. */
 export function collectBuildInfoWith(
-  readGit: (cwd: string) => GitFacts,
-  { cwd = process.cwd(), env = process.env, now, shouldReadGit = true }: CollectBuildInfoOptions = {},
+  readGit: (cwd: string, options: Required<ReadGitFactsOptions>) => GitFacts,
+  { cwd = process.cwd(), env = process.env, now, shouldReadGit = true, tagPrefix }: CollectBuildInfoOptions = {},
 ): BuildInfo {
   const manifest = readManifest(cwd);
   const host = readHostFacts(env);
-  const git = shouldReadGit ? readGit(cwd) : {};
+  const tagCandidates = buildTagCandidates(manifest, tagPrefix);
+  const git = shouldReadGit ? readGit(cwd, { tagCandidates }) : {};
+  const releaseTag = selectReleaseTag(tagCandidates, git);
 
   return {
     schemaVersion: 1,
@@ -60,6 +69,7 @@ export function collectBuildInfoWith(
     buildTime: (now ?? new Date()).toISOString(),
     host: host.host,
     environment: host.environment,
+    ...(releaseTag !== undefined && { releaseTag }),
     ...compactRecord<Pick<BuildInfo, 'commit' | 'deployment' | 'releaseNotes' | 'repository' | 'runtime'>>({
       commit: buildCommit(host.commit ?? {}, host.excludesGitCommit === true ? {} : git),
       repository:
@@ -96,6 +106,34 @@ function buildCommit(hostCommit: NonNullable<HostFacts['commit']>, git: GitFacts
       dirty: gitCommit.dirty,
     }),
   };
+}
+
+/**
+ * Returns the release tags to look for: `{tagPrefix}{version}` when a prefix is given, else release-kit's workspace tag
+ * followed by its project tag.
+ */
+function buildTagCandidates({ name, version }: Manifest, tagPrefix: string | undefined): string[] {
+  if (tagPrefix !== undefined) {
+    return [`${tagPrefix}${version}`];
+  }
+  const unscopedName = name.startsWith('@') ? name.slice(name.indexOf('/') + 1) : name;
+  return [`${unscopedName}-v${version}`, `v${version}`];
+}
+
+/**
+ * Returns the first candidate that git has as a tag. The second candidate, the project tag, counts only at the
+ * repository's top level, because a workspace's version is its own and matches a project tag only by coincidence.
+ */
+function selectReleaseTag(candidates: string[], git: GitFacts): string | undefined {
+  const existing = new Set(git.existingTags);
+  const [workspaceTag, projectTag] = candidates;
+  if (workspaceTag !== undefined && existing.has(workspaceTag)) {
+    return workspaceTag;
+  }
+  if (projectTag !== undefined && existing.has(projectTag) && git.isTopLevel === true) {
+    return projectTag;
+  }
+  return undefined;
 }
 
 // endregion | Helpers
