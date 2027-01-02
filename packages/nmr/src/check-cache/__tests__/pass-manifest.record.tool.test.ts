@@ -45,6 +45,7 @@ describe('the pass manifest', () => {
         durationMs: expect.any(Number),
         replay: [{ command: COMMAND, excerpt: '27 passed (27)', scope: path.basename(repo) }],
         scope: '.',
+        transcript: '27 passed (27)\n',
         treeHash: expect.any(String),
       });
     }

@@ -6,12 +6,28 @@ import { disposeOnTestFinished } from '@williamthorsen/toolbelt.vitest';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { MAX_EXCERPT_BYTES } from '../../helpers/deriveExcerpt.ts';
+import { MAX_TRANSCRIPT_BYTES } from '../../helpers/transcript.ts';
 import { DEBUG_ENV_VAR, PASS_MANIFEST_DIR_ENV_VAR } from '../check-cache.ts';
-import { type PassManifestEntry, validatePassManifest, writePassManifestEntry } from '../pass-manifest.ts';
+import {
+  isReportingPasses,
+  type PassManifestEntry,
+  validatePassManifest,
+  writePassManifestEntry,
+} from '../pass-manifest.ts';
 
 const ROOT = '/repo';
 
 const TREE_ID = 'tree-id';
+
+describe(isReportingPasses, () => {
+  it.each([
+    ['set', { [PASS_MANIFEST_DIR_ENV_VAR]: '/manifest' }, true],
+    ['empty', { [PASS_MANIFEST_DIR_ENV_VAR]: '' }, false],
+    ['unset', {}, false],
+  ])('reports whether the manifest directory is named when the variable is %s', (_label, env, expected) => {
+    expect(isReportingPasses(env)).toBe(expected);
+  });
+});
 
 describe(validatePassManifest, () => {
   it('keeps a valid entry at the root and at a workspace package', () => {
@@ -26,6 +42,7 @@ describe(validatePassManifest, () => {
     ['a negative duration', { durationMs: -1 }],
     ['a replay line without an excerpt', { replay: [{ command: 'test', scope: 'a' }] }],
     ['a replay that is not a list', { replay: 'test passed' }],
+    ['a transcript that is neither a string nor null', { transcript: 42 }],
   ])('drops an entry with %s', (_label, overrides) => {
     expect(validate([makeEntry(overrides)])).toStrictEqual([]);
   });
@@ -62,6 +79,19 @@ describe(validatePassManifest, () => {
     const overBound = makeEntry({
       replay: [{ command: 'test', excerpt: 'é'.repeat(MAX_EXCERPT_BYTES / 2 + 1), scope: 'repo' }],
     });
+
+    expect(validate([atBound, overBound])).toStrictEqual([atBound]);
+  });
+
+  it('keeps an entry whose transcript is a string, null, or absent', () => {
+    const entries = [makeEntry({ transcript: 'RUN v3\n3 passed' }), makeEntry({ transcript: null }), makeEntry()];
+
+    expect(validate(entries)).toStrictEqual(entries);
+  });
+
+  it('drops an entry that reports a transcript longer than a pass records, and keeps one at the bound', () => {
+    const atBound = makeEntry({ transcript: 'x'.repeat(MAX_TRANSCRIPT_BYTES) });
+    const overBound = makeEntry({ transcript: 'x'.repeat(MAX_TRANSCRIPT_BYTES + 1) });
 
     expect(validate([atBound, overBound])).toStrictEqual([atBound]);
   });
@@ -108,6 +138,7 @@ describe(writePassManifestEntry, () => {
           durationMs: 1200,
           replay: [{ command: 'test', excerpt: '3 passed', scope: 'a' }],
           scope: 'packages/a',
+          transcript: '3 passed',
           treeHash: 'tree-id',
         },
         expect.objectContaining({ command: 'ci', scope: '.' }),
@@ -124,6 +155,12 @@ describe(writePassManifestEntry, () => {
       expect.not.objectContaining({ replay: expect.anything() }),
       expect.not.objectContaining({ replay: expect.anything() }),
     ]);
+  });
+
+  it('writes a null transcript when the pass persisted none', async () => {
+    await writeEntry({ transcript: undefined });
+
+    expect(readEntries()).toStrictEqual([expect.objectContaining({ transcript: null })]);
   });
 
   it('does not write anything when the variable is unset', async () => {
@@ -154,6 +191,7 @@ describe(writePassManifestEntry, () => {
       monorepoRoot: tree.dir,
       replay: [{ command: 'test', excerpt: '3 passed', scope: 'a' }],
       stderr: new PassThrough(),
+      transcript: '3 passed',
       treeHash: 'tree-id',
       ...overrides,
     });

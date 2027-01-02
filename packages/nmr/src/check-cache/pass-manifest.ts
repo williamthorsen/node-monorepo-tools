@@ -8,6 +8,7 @@ import { isRecord } from '@williamthorsen/nmr-core';
 import { describeError } from '@williamthorsen/toolbelt.errors';
 
 import { MAX_EXCERPT_BYTES } from '../helpers/deriveExcerpt.ts';
+import { MAX_TRANSCRIPT_BYTES } from '../helpers/transcript.ts';
 import type { CheckCacheConfig } from '../types.ts';
 import { isCacheableCommand, PASS_MANIFEST_DIR_ENV_VAR, writeDebugNote } from './check-cache.ts';
 import { isReplayLine, type ReplayLine } from './check-cache-entries.ts';
@@ -24,6 +25,11 @@ export interface PassManifestEntry {
   replay?: ReplayLine[];
   /** The scope's directory, in the form that `formatManifestScope` renders. */
   scope: string;
+  /**
+   * The transcript that the pass persisted, or `null` when it persisted none. Absent only from an entry that an nmr
+   * predating the field wrote.
+   */
+  transcript?: string | null;
   treeHash: string;
 }
 
@@ -34,11 +40,18 @@ export function formatManifestScope(monorepoRoot: string, anchorDir: string): st
   return scope === '' ? '.' : scope.split(path.sep).join('/');
 }
 
+/** Reports whether this process runs under a host session that collects the passes that it records or recalls. */
+export function isReportingPasses(env: NodeJS.ProcessEnv): boolean {
+  const manifestDir = env[PASS_MANIFEST_DIR_ENV_VAR];
+
+  return manifestDir !== undefined && manifestDir !== '';
+}
+
 /**
  * Returns the entries of a host's pass manifest that this machine may record, dropping each of the others with a debug
  * note. The manifest is untrusted, so an entry is kept only when it has the entry's shape, names the monorepo root or
  * one of its workspace packages by a relative path, names a command that is cacheable here, describes `treeId`, and
- * replays only excerpts that a pass could have recorded.
+ * replays only excerpts and reports only a transcript that a pass could have recorded.
  *
  * A manifest of more entries than any run produces is rejected whole, so that a hostile one cannot fill the cache.
  */
@@ -83,6 +96,7 @@ export async function writePassManifestEntry(options: {
   monorepoRoot: string;
   replay: ReplayLine[] | undefined;
   stderr: Writable;
+  transcript: string | undefined;
   treeHash: string;
 }): Promise<void> {
   const { command, env, stderr } = options;
@@ -97,6 +111,7 @@ export async function writePassManifestEntry(options: {
     durationMs: options.durationMs,
     ...(options.replay !== undefined && options.replay.length > 0 && { replay: options.replay }),
     scope: formatManifestScope(options.monorepoRoot, options.anchorDir),
+    transcript: options.transcript ?? null,
     treeHash: options.treeHash,
   };
 
@@ -136,6 +151,9 @@ function findRejection(
   if (entry.replay?.some((line) => Buffer.byteLength(line.excerpt) > MAX_EXCERPT_BYTES) === true) {
     return `${command} replays an excerpt longer than a pass records`;
   }
+  if (typeof entry.transcript === 'string' && Buffer.byteLength(entry.transcript) > MAX_TRANSCRIPT_BYTES) {
+    return `${command} reports a transcript longer than a pass records`;
+  }
 
   return undefined;
 }
@@ -151,6 +169,7 @@ function isPassManifestEntry(value: unknown): value is PassManifestEntry {
     value['durationMs'] >= 0 &&
     (value['replay'] === undefined || (Array.isArray(value['replay']) && value['replay'].every(isReplayLine))) &&
     typeof value['scope'] === 'string' &&
+    (value['transcript'] === undefined || value['transcript'] === null || typeof value['transcript'] === 'string') &&
     typeof value['treeHash'] === 'string'
   );
 }

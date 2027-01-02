@@ -1,6 +1,7 @@
 import path from 'node:path';
 
 import type { HostRunResult } from '../delegation/delegate-host.ts';
+import { composeTranscript } from '../helpers/transcript.ts';
 import { type RunPlan, VERSION } from '../invocation.ts';
 import type { OutputChannels } from '../output-channel.ts';
 import { resolveTreeSnapshot, type TreeSnapshot, writeDebugNote } from './check-cache.ts';
@@ -84,10 +85,10 @@ export async function recordDelegatedPass(
     key: gate.key,
     monorepoRoot,
     ref: { anchorDir, command, monorepoRoot },
-    retainedOutput: hostRun.retainedOutput,
     retention: composeRetention(gate.retentionKey, ownReplay, plan.runId),
     snapshot: gate.snapshot,
     stderr,
+    transcript: composeTranscript(hostRun.retainedOutput),
   });
 }
 
@@ -130,7 +131,6 @@ async function recordLearnedPass(plan: RunPlan, gate: Gate, host: string, entry:
     key: keyed.key,
     monorepoRoot,
     ref: { anchorDir, command: entry.command, monorepoRoot },
-    retainedOutput: undefined,
     retention: composeRetention(
       computeRetentionKey({ channels: gate.channels, env, passKey: keyed.key }),
       entry.replay,
@@ -138,6 +138,7 @@ async function recordLearnedPass(plan: RunPlan, gate: Gate, host: string, entry:
     ),
     snapshot: gate.snapshot,
     stderr,
+    transcript: undefined,
   });
 }
 
