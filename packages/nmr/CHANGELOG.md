@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2.11.3 — 2027-01-02
+
+### 🐛 Bug fixes
+
+- Fixes the issue that `nmr --log <command>` printed only its header for a command delegated to a host under quiet verbosity, by recording the full transcript from the host's pass for that command and for each constituent that the host reports, or the output streamed by the host when the host's `nmr` does not report a transcript. (#1462)
+
 ## 2.11.2 — 2027-01-02
 
 ### 🐛 Bug fixes
