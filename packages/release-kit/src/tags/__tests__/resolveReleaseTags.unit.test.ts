@@ -158,6 +158,34 @@ describe(resolveReleaseTags, () => {
     expect(silent.warn).not.toHaveBeenCalled();
   });
 
+  describe('candidate tags', () => {
+    it('resolves the given tags without reading HEAD', () => {
+      const workspaces = [makeWorkspace({ dir: 'core', tagPrefix: 'core-v' })];
+
+      expect(
+        resolveReleaseTags({ workspaces, project: { tagPrefix: 'v' }, tags: ['core-v1.0.0', 'v0.1.0', 'other'], git }),
+      ).toStrictEqual([
+        { tag: 'core-v1.0.0', kind: 'package', dir: 'core', workspacePath: 'packages/core', isPublishable: true },
+        { tag: 'v0.1.0', kind: 'project', dir: '', workspacePath: '.', isPublishable: false },
+      ]);
+      expect(git.listTagsAtHead).not.toHaveBeenCalled();
+    });
+
+    it('keeps every single-package version tag without warning', () => {
+      using silent = silenceConsole(['warn']);
+
+      expect(resolveReleaseTags({ tags: ['v1.0.0', 'v1.1.0'], git }).map((resolved) => resolved.tag)).toStrictEqual([
+        'v1.0.0',
+        'v1.1.0',
+      ]);
+      expect(silent.warn).not.toHaveBeenCalled();
+    });
+
+    it('returns an empty array for an empty list', () => {
+      expect(resolveReleaseTags({ workspaces: [], tags: [], git })).toStrictEqual([]);
+    });
+  });
+
   describe('project tags', () => {
     const project = { tagPrefix: 'v' };
 

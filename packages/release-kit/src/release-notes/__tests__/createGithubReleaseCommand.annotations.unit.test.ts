@@ -79,7 +79,7 @@ describe(createGithubReleaseCommand, () => {
     it('prints a warning annotation for each tag that does not get a Release in GitHub Actions', async () => {
       using silent = silenceConsole(['info', 'warn']);
       vi.stubEnv('GITHUB_ACTIONS', 'true');
-      mockCreateGithubReleases.mockReturnValue({ createdTags: [], skippedTags: SKIPPED_TAGS });
+      mockCreateGithubReleases.mockReturnValue({ createdTags: [], dryRunCommands: [], skippedTags: SKIPPED_TAGS });
 
       await createGithubReleaseCommand(makeCreateGithubReleaseOptions({ styles: PLAIN_STYLES }));
 
@@ -94,7 +94,7 @@ describe(createGithubReleaseCommand, () => {
 
     it('does not print an annotation outside GitHub Actions', async () => {
       using silent = silenceConsole(['info', 'warn']);
-      mockCreateGithubReleases.mockReturnValue({ createdTags: [], skippedTags: SKIPPED_TAGS });
+      mockCreateGithubReleases.mockReturnValue({ createdTags: [], dryRunCommands: [], skippedTags: SKIPPED_TAGS });
 
       await createGithubReleaseCommand(makeCreateGithubReleaseOptions({ styles: PLAIN_STYLES }));
 

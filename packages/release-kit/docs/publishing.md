@@ -80,6 +80,16 @@ The issue closes itself: When a publish of the same tags succeeds, whether throu
 
 ## `release-kit create-github-release`
 
-Creates GitHub Releases from `changelog.json` for tags on HEAD. Independent of `npm publish`: Every tag whose changelog has all-audience content gets a Release, whether its package was published, is private, or is a project. A tag without such content, or whose `changelog.json` is missing or unreadable, does not get one; in GitHub Actions, the command then prints a warning annotation that names the tag and the reason, so that a run that created nothing is visible on the run's summary.
+Creates GitHub Releases from `changelog.json` for tags on HEAD, or with `--all-tags` for every release tag without one. Independent of `npm publish`: Every tag whose changelog has all-audience content gets a Release, whether its package was published, is private, or is a project. A tag without such content, or whose `changelog.json` is missing or unreadable, does not get one; in GitHub Actions, the command then prints a warning annotation that names the tag and the reason, so that a run that created nothing is visible on the run's summary.
 
 When `--tags` is omitted, every release tag pointing at HEAD is processed. The CLI requires the `gh` CLI on `PATH` and `contents: write` permission. The bundled `create-github-release.reusable.yaml` GitHub Actions workflow runs this command in CI.
+
+`--all-tags` replaces the tags on HEAD with every release tag pushed to GitHub that does not have a Release yet, a draft counting as one, which creates the Releases that earlier runs missed. It reads the repository's tags and Releases from GitHub through `gh`, so a tag that has not been pushed is not considered. `--tags` then narrows the selection among those tags, and a named tag that already has a Release is reported rather than rejected. Preview the backfill with `release-kit create-github-release --all-tags --dry-run`.
+
+`--json` prints one document on stdout, and sends `gh`'s own output and any workflow annotation to stderr:
+
+```json
+{ "isDryRun": true, "created": ["core-v1.4.0"], "skipped": [{ "tag": "core-v1.3.0", "reason": "no-audience-content" }], "alreadyReleased": ["core-v1.2.0"] }
+```
+
+`created` lists the tags that got a Release, or that would get one under `--dry-run`; `skipped` lists each tag that did not, with a `reason` of `missing-file`, `unreadable-file`, `no-entry`, `no-audience-content`, or `empty-body`; `alreadyReleased` lists the tags that `--all-tags` passed over, and is empty without it. Each array is sorted by tag. The exit code reports whether the run succeeded, not whether any tag lacks a Release.

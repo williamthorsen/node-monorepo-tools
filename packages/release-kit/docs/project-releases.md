@@ -94,7 +94,7 @@ A `project` block whose window covers the whole repo only because every workspac
 
 ## Publishing and GitHub Releases
 
-`push`, `publish`, and `create-github-release` resolve the project tag on HEAD through the `tagPrefix` of the `project` block or the `releases` composite, alongside the workspace tags:
+`push`, `publish`, and `create-github-release` resolve the project tag on HEAD (and `create-github-release --all-tags` every project tag pushed to GitHub) through the `tagPrefix` of the `project` block or the `releases` composite, alongside the workspace tags:
 
 - `release-kit push` pushes the project tag with the release commit, including when the project tag is the only release tag on HEAD.
 - `release-kit publish` never publishes the project tag, because the project does not have an npm package. When `--tags` names it, `publish` warns `Skipping v0.13.0: a project tag is not an npm package.` and publishes nothing for it.

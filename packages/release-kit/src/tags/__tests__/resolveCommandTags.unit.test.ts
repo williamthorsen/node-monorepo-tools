@@ -381,6 +381,46 @@ describe(resolveCommandTags, () => {
     });
   });
 
+  describe('with candidate tags', () => {
+    const CANDIDATES = ['nmr-core-v1.3.0', 'cli-v0.5.0', 'release-kit-v2.1.0', 'unrelated'];
+
+    it('passes the candidates to resolveReleaseTags in place of the tags on HEAD', () => {
+      resolveCommandTags(undefined, undefined, { candidateTags: CANDIDATES });
+
+      expect(mockResolveReleaseTags).toHaveBeenCalledWith(expect.objectContaining({ tags: CANDIDATES }));
+    });
+
+    it('returns an empty list rather than throwing when no candidate is a release tag', () => {
+      mockResolveReleaseTags.mockReturnValue([]);
+
+      expect(resolveCommandTags(undefined, undefined, { candidateTags: [] })).toStrictEqual([]);
+    });
+
+    it('reports the excluded tags in one summary line', () => {
+      using silent = silenceConsole(['warn']);
+      mockResolveReleaseTags.mockReturnValue([
+        ...TAGS,
+        { tag: 'cli-v0.4.0', kind: 'package', dir: 'cli', workspacePath: 'packages/cli', isPublishable: true },
+      ]);
+
+      const result = resolveCommandTags(undefined, EXCLUDE_CLI_CONFIG, { candidateTags: CANDIDATES });
+
+      expect(result).toStrictEqual(TAGS.filter((t) => t.dir !== 'cli'));
+      expect(listConsoleLines(silent.warn)).toStrictEqual(['Skipped 2 tag(s) of excluded workspaces: cli.']);
+    });
+
+    it('validates --tags against the resolved candidates', () => {
+      expect(resolveCommandTags(['cli-v0.5.0'], undefined, { candidateTags: CANDIDATES })).toStrictEqual([TAGS[1]]);
+      expect(() => resolveCommandTags(['cli-v9.9.9'], undefined, { candidateTags: CANDIDATES })).toThrow(UsageError);
+    });
+
+    it('rejects the combination with shouldPreviewUntaggedHead', () => {
+      expect(() =>
+        resolveCommandTags(undefined, undefined, { candidateTags: [], shouldPreviewUntaggedHead: true }),
+      ).toThrow('cannot be combined');
+    });
+  });
+
   describe('when HEAD does not have any release tags and the caller asks for a preview', () => {
     const PREVIEW_LINE =
       'HEAD does not have any release tags; previewing every publishable package at its manifest version.';
