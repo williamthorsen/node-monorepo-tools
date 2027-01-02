@@ -104,7 +104,7 @@ describe('a delegation behind the check-result cache', () => {
     expect(result.stdout).toContain('remote stdout');
   });
 
-  it("prints the transcript that the host's pass recorded under --log, rather than what the host streamed", async () => {
+  it("prints the transcript of the host's pass under --log, rather than what the host streamed", async () => {
     const [test] = await captureEntries(['--no-delegate', 'test']);
     const manifest = [{ ...test, transcript: 'lint warning: max-lines\n3 passed\n' }];
 
