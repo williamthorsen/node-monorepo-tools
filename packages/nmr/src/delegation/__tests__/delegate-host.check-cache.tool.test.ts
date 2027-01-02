@@ -121,6 +121,17 @@ describe('a delegation behind the check-result cache', () => {
     expect(result.stdout).not.toContain('remote stdout');
   });
 
+  it('strips the escape sequences from a transcript that the host reports', async () => {
+    const [test] = await captureEntries(['--no-delegate', 'test']);
+    const manifest = [{ ...test, transcript: '\u{1B}[33mlint warning\u{1B}[39m\n3 passed\n' }];
+
+    await runNmr(['--delegate-to', 'box', 'test'], { FAKE_RUN_MANIFEST: JSON.stringify(manifest) });
+    const result = await runNmr(['--log', 'test']);
+
+    expect(result.stdout).toContain('lint warning\n3 passed');
+    expect(result.stdout).not.toContain('\u{1B}[33m');
+  });
+
   it('records what the host streamed when its entry does not report a transcript', async () => {
     const [test] = await captureEntries(['--no-delegate', 'test']);
     const { transcript: _omitted, ...manifestEntry } = test ?? {};
