@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2.11.2 — 2027-01-02
+
+### 🐛 Bug fixes
+
+- Fixes the issue that `nmr upgrade` could not run its trust-policy check, and exited 1, when the repo's `taze.config.ts` or other `taze.config.*` file imported a local module. (#1460)
+
 ## 2.11.1 — 2027-01-02
 
 ### 🐛 Bug fixes

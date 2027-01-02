@@ -1,5 +1,22 @@
 [
   {
+    "version": "2.11.2",
+    "date": "2027-01-02",
+    "sections": [
+      {
+        "title": "🐛 Bug fixes",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Fixes the issue that `nmr upgrade` could not run its trust-policy check, and exited 1, when the repo's `taze.config.ts` or other `taze.config.*` file imported a local module. (#1460)",
+            "hash": "46b70bb776d9cd1dd2cc2c405545dab3ef64f5e0",
+            "entry": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.11.1",
     "date": "2027-01-02",
     "sections": [
