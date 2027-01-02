@@ -1,7 +1,7 @@
 import path from 'node:path';
 
 import type { HostRunResult } from '../delegation/delegate-host.ts';
-import { composeTranscript } from '../helpers/transcript.ts';
+import { cleanTranscript, composeTranscript } from '../helpers/transcript.ts';
 import { type RunPlan, VERSION } from '../invocation.ts';
 import type { OutputChannels } from '../output-channel.ts';
 import { resolveTreeSnapshot, type TreeSnapshot, writeDebugNote } from './check-cache.ts';
@@ -104,9 +104,12 @@ function composeRetention(key: string, replay: ReplayLine[] | undefined, runId: 
   return replay === undefined ? undefined : { key, replay, runId };
 }
 
-/** Returns the transcript that an entry reports, treating an empty one as none. */
+/**
+ * Returns the transcript that an entry reports in the form that nmr persists, treating an empty one as none. The
+ * report is untrusted, so the transcript is cleaned here rather than on the host's word.
+ */
 function readReportedTranscript(transcript: string | null | undefined): string | undefined {
-  return transcript === null || transcript === '' ? undefined : transcript;
+  return typeof transcript === 'string' && transcript !== '' ? cleanTranscript(transcript) : undefined;
 }
 
 /**
