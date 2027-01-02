@@ -190,7 +190,7 @@
           "path": "lib/catalog.ts"
         },
         {
-          "hash": "17c6b4fc",
+          "hash": "5069138f",
           "kind": "module",
           "path": "lib/github.ts"
         },
@@ -393,7 +393,7 @@
       "readyupVersion": "0.48.1",
       "source": "kits/default.ts",
       "sourceHash": "9fd61bf4",
-      "targetHash": "460d0cba"
+      "targetHash": "1c43fed9"
     }
   ]
 }

@@ -77,6 +77,8 @@ describe(findSelfHostedRunnerFailures, () => {
   it.each([
     ['@v7', 'predates CI_RUNS_ON'],
     ['@main', 'cannot be determined'],
+    ['@workflow/code-quality-pnpm-v7', 'predates CI_RUNS_ON'],
+    ['@workflow/audit-v8', 'cannot be determined'],
   ])('reports a code-quality caller pinned %s', (ref, message) => {
     const dir = buildRepo({ '.github/workflows/code-quality.yaml': CODE_QUALITY_V8.replace('@v8', () => ref) });
 
@@ -87,6 +89,15 @@ describe(findSelfHostedRunnerFailures, () => {
     const dir = buildRepo({ '.github/workflows/code-quality.yaml': CODE_QUALITY_V8.replace('@v8', '@v9.1.0') });
 
     expect(findSelfHostedRunnerFailures(READY_FACTS, UNSET, dir)).toStrictEqual([]);
+  });
+
+  it('accepts the pointer tag of v8 or later under a self-hosted selection', () => {
+    const dir = buildRepo({
+      '.github/workflows/code-quality.yaml': CODE_QUALITY_V8.replace('@v8', '@workflow/code-quality-pnpm-v8'),
+    });
+    const selection: RunnerSelection = { kind: 'self-hosted', labels: ['thor-x1-370-runners'] };
+
+    expect(findSelfHostedRunnerFailures(READY_FACTS, selection, dir)).toStrictEqual([]);
   });
 
   it('reports a code-quality caller that passes runs-on', () => {
