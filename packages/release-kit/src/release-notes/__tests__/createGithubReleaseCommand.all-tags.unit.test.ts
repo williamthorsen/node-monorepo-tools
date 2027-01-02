@@ -66,7 +66,8 @@ describe('createGithubReleaseCommand with --all-tags', () => {
     applyCreateGithubReleaseCommandDefaults();
     vi.stubEnv('GITHUB_ACTIONS', '');
     gh = makeFakeGh({
-      listRemoteTags: () => ['v1.2.0', 'v1.1.0', 'v1.0.0', 'unrelated'],
+      listRemoteTags: () =>
+        ['v1.2.0', 'v1.1.0', 'v1.0.0', 'unrelated'].map((name) => ({ name, committedAt: undefined })),
       listReleaseTags: () => ['v1.0.0'],
     });
     mockResolveReleaseTags.mockReturnValue(RESOLVED);

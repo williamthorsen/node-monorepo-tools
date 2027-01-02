@@ -104,7 +104,7 @@ function describeSkipReason(skippedTag: SkippedReleaseTag): string {
 /** Reads the tags pushed to GitHub and the tags that already have a Release, failing with the operation named. */
 function readGithubTags(gh: Gh): { remoteTags: string[]; releasedTags: Set<string> } {
   try {
-    return { remoteTags: gh.listRemoteTags(), releasedTags: new Set(gh.listReleaseTags()) };
+    return { remoteTags: gh.listRemoteTags().map((t) => t.name), releasedTags: new Set(gh.listReleaseTags()) };
   } catch (error: unknown) {
     throw chainUserError('Failed to read the tags and Releases of the repository from GitHub', error);
   }

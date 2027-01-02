@@ -106,7 +106,7 @@ describe(createGithubRelease, () => {
     );
     expect(result).toStrictEqual({
       status: 'created',
-      dryRunArgs: ['release', 'create', 'v1.0.0', '--title', 'v1.0.0', '--notes', expect.any(String)],
+      dryRunArgs: ['release', 'create', 'v1.0.0', '--title', 'v1.0.0', '--notes', expect.any(String), '--verify-tag'],
     });
     expect(gh.createRelease).not.toHaveBeenCalled();
   });
